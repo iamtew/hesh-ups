@@ -177,27 +177,38 @@
     return state.slots.filter(function (s) { return s.id === id; })[0];
   }
 
+  // Fire id. Lowercase, runs outside a-z0-9 become one dash. Same rule as slotSlug in slots.go.
+  function slotSlug(label) {
+    return String(label || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+
   // Unique label for a new top-level slot. Bag is adjective × noun; when that
-  // is used up, the same shape plus a number.
+  // is used up, the same shape plus a number. Skip a name whose slug is already an id.
   function freshSlotLabel() {
     var adjs = ["soggy", "feral", "haunted", "crispy", "nervous", "majestic", "expired", "luminous", "suspicious", "damp", "heroic", "sleepy", "shiny", "polite", "wobbly", "urgent", "velvet", "cosmic", "grumpy", "buttery", "tiny", "loud", "fancy", "lost"];
     var nouns = ["pigeon", "toaster", "goblin", "potato", "sock", "waffle", "badger", "lantern", "comet", "accordion", "muffin", "raccoon", "cactus", "kettle", "penguin", "nugget", "trombone", "pickle", "otter", "beacon", "dumpling", "maraca", "turnip", "yodel"];
     function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
     var used = {};
+    var taken = { stop_all: 1 };
     state.slots.forEach(function (s) {
       if (s.label) used[String(s.label).toLowerCase()] = 1;
+      if (s.id) taken[s.id] = 1;
     });
+    function freeName(name) {
+      var slug = slotSlug(name);
+      return slug && !used[name.toLowerCase()] && !taken[slug];
+    }
     var free = [];
     adjs.forEach(function (a) {
       nouns.forEach(function (n) {
         var name = cap(a) + " " + cap(n);
-        if (!used[name.toLowerCase()]) free.push(name);
+        if (freeName(name)) free.push(name);
       });
     });
     if (free.length) return free[Math.floor(Math.random() * free.length)];
     var base = cap(adjs[Math.floor(Math.random() * adjs.length)]) + " " + cap(nouns[Math.floor(Math.random() * nouns.length)]);
     var n = 2;
-    while (used[(base + " " + n).toLowerCase()]) n++;
+    while (!freeName(base + " " + n)) n++;
     return base + " " + n;
   }
 
@@ -351,7 +362,20 @@
   function persist(old, body) {
     return putSlot(body).then(function () {
       if (body.id === old.id) return;
-      return fetch("/api/slots/" + encodeURIComponent(old.id), { method: "DELETE" });
+      // Delete of a group removes its members. Point them at the new id first.
+      var kids = state.slots.filter(function (c) { return c.parent_id === old.id; });
+      var chain = Promise.resolve();
+      kids.forEach(function (c) {
+        chain = chain.then(function () {
+          var copy = {};
+          Object.keys(c).forEach(function (k) { copy[k] = c[k]; });
+          copy.parent_id = body.id;
+          return putSlot(copy);
+        });
+      });
+      return chain.then(function () {
+        return fetch("/api/slots/" + encodeURIComponent(old.id), { method: "DELETE" });
+      });
     }).then(function () {
       sel = body.id;
       return load();
@@ -585,6 +609,10 @@
     s.h = Math.round(h);
     s.z = Math.round(+document.getElementById("f-z").value || 0);
     s.label = document.getElementById("f-label").value;
+    if (!s.parent_id) {
+      var idEl = document.getElementById("f-id");
+      if (idEl) idEl.value = slotSlug(s.label);
+    }
     var ft = document.getElementById("f-text");
     if (ft) s.text_template = ft.value;
     var fth = document.getElementById("f-theme");
@@ -707,7 +735,7 @@
       html += '<button type="button" class="where member" id="f-parent">In group · ' + esc((parent && (parent.label || parent.id)) || s.parent_id) + "</button>";
     }
     html +=
-      '<label>id <input id="f-id" value="' + esc(s.id) + '"></label>' +
+      '<label>id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
       '<label>label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
       '<div class="geom">' +
       '<label>x <input id="f-x" type="number" value="' + s.x + '"></label>' +
@@ -829,14 +857,26 @@
 
   function readForm(s) {
     var durEl = document.getElementById("f-dur");
-    var nid = document.getElementById("f-id").value.trim();
-    if (nid !== s.id) {
-      if (!confirm("Changing id creates a new slot; the old URL will 404. Continue?")) return null;
+    var label = document.getElementById("f-label").value;
+    var nid = s.id;
+    if (!s.parent_id) {
+      nid = slotSlug(label);
+      if (!nid) {
+        setStatus("Label needs a letter or number");
+        return null;
+      }
+      if (nid === "stop_all" || (nid !== s.id && slotById(nid))) {
+        setStatus("Id already used");
+        return null;
+      }
+      if (nid !== s.id) {
+        if (!confirm("Changing id creates a new slot; the old URL will 404. Continue?")) return null;
+      }
     }
     var kind = val("f-kind", s.media_kind);
     var body = {
       id: nid,
-      label: document.getElementById("f-label").value,
+      label: label,
       x: +document.getElementById("f-x").value,
       y: +document.getElementById("f-y").value,
       w: +document.getElementById("f-w").value,
@@ -1083,14 +1123,15 @@
   });
 
   document.getElementById("add-slot").addEventListener("click", function () {
+    var label = freshSlotLabel();
+    var id = slotSlug(label);
     var n = 1;
-    while (slotById("slot-" + n)) n++;
-    var id = "slot-" + n;
+    state.slots.forEach(function (s) { if ((s.z || 0) >= n) n = s.z + 1; });
     fetch("/api/slots/" + id, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        id: id, label: freshSlotLabel(), x: 80, y: 80, w: 320, h: 180, z: n,
+        id: id, label: label, x: 80, y: 80, w: 320, h: 180, z: n,
         media_kind: "text", media_path: "", text_template: "New slot", playback: "once",
         duration_ms: DEFAULT_DURATION_MS, volume: 100, enabled: true, parent_id: "", theme: "plain",
       }),
