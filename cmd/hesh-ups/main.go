@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 )
@@ -33,6 +34,8 @@ func run() error {
 	addr := srv.setting("bind") + ":" + srv.setting("port")
 	if _, err := srv.Serve(addr); err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		log.Println(err)
+		messageBox("hesh-ups", err.Error())
 		os.Exit(1)
 	}
 	if os.Getenv("HESH_UPS_HTTP") == "1" {

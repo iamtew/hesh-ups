@@ -1205,6 +1205,17 @@ func TestShowKinds(t *testing.T) {
 	}
 }
 
+func TestDistIsGUI(t *testing.T) {
+	just := mustRead(t, filepath.Join("..", "..", "Justfile"))
+	if !strings.Contains(just, `-H windowsgui`) {
+		t.Fatal("just build must be windowsgui")
+	}
+	src := mustRead(t, "main.go")
+	if !strings.Contains(src, `messageBox("hesh-ups"`) {
+		t.Fatal("listen failure must show a dialog")
+	}
+}
+
 // These strings are the bugs that already shipped once: a transformed canvas
 // blanks video, a muted first play() is silent in OBS, and WebView2 blocks
 // sound unless the autoplay switch is set before the window exists.

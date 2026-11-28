@@ -13,7 +13,7 @@ run:
 # compile dist/hesh-ups.exe
 build:
     if (-not (Test-Path dist)) { New-Item -ItemType Directory -Path dist | Out-Null }
-    $env:CGO_ENABLED='0'; go build -ldflags "-X main.version={{version}}" -o dist/hesh-ups.exe ./cmd/hesh-ups
+    $env:CGO_ENABLED='0'; go build -ldflags "-H windowsgui -X main.version={{version}}" -o dist/hesh-ups.exe ./cmd/hesh-ups
 
 # go vet then go test
 test:
