@@ -247,8 +247,33 @@
     });
   }
 
+  // Geometry and eye saves share a queue with label renames. A rename deletes the
+  // old id; a save that is already in flight must not create that id again.
+  var writes = Promise.resolve();
+  function afterWrites(fn) {
+    var job = writes.then(fn, fn);
+    writes = job.then(function () {}, function () {});
+    return job;
+  }
+
   function saveSlot(slot) {
-    return putSlot(slot).then(load);
+    var snap = {};
+    Object.keys(slot).forEach(function (k) { snap[k] = slot[k]; });
+    return afterWrites(function () {
+      var cur = slotById(snap.id);
+      if (!cur) {
+        cur = slotById(sel);
+        if (!cur) return;
+        cur.x = snap.x;
+        cur.y = snap.y;
+        cur.w = snap.w;
+        cur.h = snap.h;
+        cur.z = snap.z;
+        cur.enabled = snap.enabled;
+        return putSlot(cur).then(load);
+      }
+      return putSlot(snap).then(load);
+    });
   }
 
   function fileDurationKind(kind) {
@@ -360,25 +385,28 @@
   }
 
   function persist(old, body) {
-    return putSlot(body).then(function () {
-      if (body.id === old.id) return;
-      // Delete of a group removes its members. Point them at the new id first.
-      var kids = state.slots.filter(function (c) { return c.parent_id === old.id; });
-      var chain = Promise.resolve();
-      kids.forEach(function (c) {
-        chain = chain.then(function () {
-          var copy = {};
-          Object.keys(c).forEach(function (k) { copy[k] = c[k]; });
-          copy.parent_id = body.id;
-          return putSlot(copy);
+    var from = old.id;
+    return afterWrites(function () {
+      return putSlot(body).then(function () {
+        if (body.id === from) return;
+        // Delete of a group removes its members. Point them at the new id first.
+        var kids = state.slots.filter(function (c) { return c.parent_id === from; });
+        var chain = Promise.resolve();
+        kids.forEach(function (c) {
+          chain = chain.then(function () {
+            var copy = {};
+            Object.keys(c).forEach(function (k) { copy[k] = c[k]; });
+            copy.parent_id = body.id;
+            return putSlot(copy);
+          });
         });
+        return chain.then(function () {
+          return fetch("/api/slots/" + encodeURIComponent(from), { method: "DELETE" });
+        });
+      }).then(function () {
+        sel = body.id;
+        return load();
       });
-      return chain.then(function () {
-        return fetch("/api/slots/" + encodeURIComponent(old.id), { method: "DELETE" });
-      });
-    }).then(function () {
-      sel = body.id;
-      return load();
     });
   }
 
@@ -608,10 +636,12 @@
     s.w = Math.round(w);
     s.h = Math.round(h);
     s.z = Math.round(+document.getElementById("f-z").value || 0);
-    s.label = document.getElementById("f-label").value;
+    // Label stays the saved one until persist. A drag save must not stick a
+    // typed label onto the old fire id.
+    var typed = document.getElementById("f-label").value;
     if (!s.parent_id) {
       var idEl = document.getElementById("f-id");
-      if (idEl) idEl.value = slotSlug(s.label);
+      if (idEl) idEl.value = typed === (s.label || "") ? s.id : slotSlug(typed);
     }
     var ft = document.getElementById("f-text");
     if (ft) s.text_template = ft.value;
@@ -632,10 +662,15 @@
         });
       }
     }
+    var shown = typed || s.id;
+    if (el) {
+      var name = el.querySelector(".chrome-name");
+      if (name) name.textContent = shown;
+    }
     var li = list.querySelector('li[data-id="' + s.id + '"]');
     if (li) {
       var sp = li.querySelector("span");
-      if (sp) sp.textContent = s.label || s.id;
+      if (sp) sp.textContent = shown;
     }
   }
 
@@ -870,7 +905,11 @@
         return null;
       }
       if (nid !== s.id) {
-        if (!confirm("Changing id creates a new slot; the old URL will 404. Continue?")) return null;
+        if (!confirm("Changing id creates a new slot; the old URL will 404. Continue?")) {
+          document.getElementById("f-label").value = s.label || "";
+          applyInspectorPreview();
+          return null;
+        }
       }
     }
     var kind = val("f-kind", s.media_kind);
