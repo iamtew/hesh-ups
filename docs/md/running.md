@@ -1,6 +1,16 @@
 # Running
 
-Install the zip or MSI from the [latest Release](https://github.com/iamtew/hesh-ups/releases/latest) (`hesh-ups.exe` only). Windows may warn on an unsigned installer — More info → Run anyway. First run creates `%APPDATA%\hesh-ups\` (SQLite, log, `media/`).
+## Install
+
+Download the zip or MSI from the [latest Release](https://github.com/iamtew/hesh-ups/releases/latest). Payload is `hesh-ups.exe` only. First run creates `%APPDATA%\hesh-ups\` (SQLite, log, `media/`).
+
+The build is **not code-signed**. Windows treats it as uncommon. That is expected.
+
+Work-around, in this order:
+
+1. Browser (Edge/Chrome): **Keep** / **Keep anyway** on the download bar — not Discard.
+2. MSI or first run of the exe: **Windows protected your PC** → **More info** → **Run anyway**.
+3. Zip: extract, then the same SmartScreen box on first launch if Windows still marked the file.
 
 **Open window** needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). **Open in browser** still works without it. A second start shows a dialog (port `18745` already in use) — use the tray icon that is already there.
 
