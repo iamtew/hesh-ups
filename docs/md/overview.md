@@ -1,19 +1,13 @@
 # Overview
 
-hesh-ups is a named, laid-out overlay for OBS. One operator, one Windows box, localhost.
+hesh-ups puts popups on your OBS stream. You place each one once, on your own PC. A link shows it.
 
-Lay out named boxes on the Composer plot. Each slot is media and/or a text template. Hit a URL and that slot appears on stream. [Triggers](triggers.md) fires those URLs and copies them into Streamer.bot or Stream Deck. Composer outlines are not the stream picture.
+A **slot** is one popup: text, a picture, a gif, a video, a sound, or a group of those. You lay them out in [Composer](composer.md). [Triggers](triggers.md) fires them, and copies the link into Streamer.bot or Stream Deck. The dashed boxes in Composer are your layout. Viewers do not see those boxes.
 
-## Jobs
-
-| Who | Job |
-| --- | --- |
-| You | Plot slots in Composer. Fire and Stop from Triggers or HTTP. One Browser Source. |
-| Streamer.bot (or anything that can open a URL) | The brain: chat, bits, decks. This app does not parse Twitch. |
-| Viewer | The slot appears at its position. Spam the same URL: that slot restarts, it does not stack. |
+Hit the same link again and that slot starts over. It does not stack a second copy. Other slots can be on screen at the same time.
 
 ## Not this app
 
-Twitch, TTS, donations, goals, chat boxes. Those stay in Streamer.bot. No Linux/macOS. HTTP URLs are the integration — not a Streamer.bot or Stream Deck plugin.
+Twitch chat, TTS, donations, goals, and chat boxes stay in Streamer.bot. hesh-ups does not read chat. Windows only.
 
-Next: [Running](running.md). Then [Composer](composer.md), [Triggers](triggers.md), [Overlay](overlay.md). Wiring: [HTTP](http.md), [OBS](obs.md).
+Next: [Running](running.md).

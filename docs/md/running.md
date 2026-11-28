@@ -2,34 +2,34 @@
 
 ## Install
 
-Download the zip or MSI from the [latest Release](https://github.com/iamtew/hesh-ups/releases/latest). Payload is `hesh-ups.exe` only. First run creates `%APPDATA%\hesh-ups\` (SQLite, log, `media/`).
+Download the zip or the installer from the [latest Release](https://github.com/iamtew/hesh-ups/releases/latest). You get `hesh-ups.exe`. The first time it runs, it makes a folder for your layouts and media files.
 
-The build is **not code-signed**. Windows treats it as uncommon. That is expected.
+Windows may warn you. The app is not from the Microsoft Store, so that warning is normal.
 
-Work-around, in this order:
+If it does:
 
-1. Browser (Edge/Chrome): **Keep** / **Keep anyway** on the download bar — not Discard.
-2. MSI or first run of the exe: **Windows protected your PC** → **More info** → **Run anyway**.
-3. Zip: extract, then the same SmartScreen box on first launch if Windows still marked the file.
+1. In the browser (Edge or Chrome): **Keep** / **Keep anyway** on the download bar — not Discard.
+2. Installer or first run: **Windows protected your PC** → **More info** → **Run anyway**.
+3. Zip: unzip, then the same box on first launch if Windows still flags the file.
 
-**Open window** needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). **Open in browser** still works without it. A second start shows a dialog (port `18745` already in use) — use the tray icon that is already there.
+**Open window** needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (a Microsoft piece most PCs already have). **Open in browser** works without it. If you start hesh-ups again and it says it is already running, use the tray icon.
 
 ## First stream
 
-1. Launch **hesh-ups** from the Start Menu. Tray icon, no console.
-2. In OBS: Tools → WebSocket Server Settings → enable. Copy the password into Composer **Settings → OBS**. If the OBS pill stays disconnected, the password or host is wrong.
-3. **Create/update Browser Source**. That puts `hesh-ups` on every scene in the current collection.
-4. Composer: **+** a slot, **Test**. Tray **Overlay preview** and the OBS source should show it.
-5. Tray **Triggers**: **Copy fire URL** into Streamer.bot or Stream Deck. Leave the fire token empty unless you set one.
+1. Open **hesh-ups** from the Start Menu. Tray icon, no black window.
+2. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
+3. **Create/update Browser Source**. That puts `hesh-ups` on every scene.
+4. In Composer: **+** a slot, then **Test**. Tray **Overlay preview** and the OBS source should show it.
+5. Tray **Triggers**: **Copy fire URL** into Streamer.bot or Stream Deck. Leave the token in Settings empty unless you set one on purpose.
 
 ## Tray
 
-- Composer — plot of named boxes (`/composer/`); Open window (WebView) or Open in browser
-- Triggers — fire/stop every top-level slot and copy trigger URLs (`/triggers/`); Open window (WebView) or Open in browser
-- Overlay preview — program (same page OBS loads, empty until fire); Open window or Open in browser
+- Composer — place the boxes. **Open window** or **Open in browser**
+- Triggers — Fire, Stop, and copy the links. **Open window** or **Open in browser**
+- Overlay preview — what OBS shows. Empty until something fires. **Open window** or **Open in browser**
 - OBS connected / disconnected
 - Run at login
 - Open data folder
 - Exit
 
-Add **one** Browser Source named `hesh-ups` (Composer can create it): URL `http://127.0.0.1:18745/overlay/`, size = canvas (default 1920×1080), Control audio via OBS on. Bind is localhost. Port `18745`.
+You only add **one** Browser Source, named `hesh-ups`. Composer can create it. Address `http://127.0.0.1:18745/overlay/`. Size matches your canvas (1920×1080 unless you changed it). Turn on **Control audio via OBS**. That address only works on this PC.
