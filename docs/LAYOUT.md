@@ -244,7 +244,7 @@ packaging/
 
 Install: `%LOCALAPPDATA%\Programs\hesh-ups`. Payload is **`hesh-ups.exe` only**. UpgradeCode (permanent): `8f3c2a91-6b4e-4d17-9c08-e2a1b7f04d63`. Start Menu shortcut is an optional feature, default on. MSI MUST NOT create, migrate, or delete the SQLite file. MUST NOT install a `web/` directory.
 
-`wix` on PATH (`dotnet tool install -g wix`).
+`wix` on PATH (`dotnet tool install -g wix --version 5.0.2`; `wix extension add -g WixToolset.UI.wixext/5.0.2`). Do not use WiX 7 (OSMF EULA).
 
 ---
 

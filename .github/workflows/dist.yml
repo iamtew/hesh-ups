@@ -19,8 +19,8 @@ jobs:
       - uses: extractions/setup-just@v2
       - name: WiX
         run: |
-          dotnet tool install -g wix
-          wix extension add -g WixToolset.UI.wixext
+          dotnet tool install -g wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
       - name: build-dist
         run: just build-dist
       - name: upload
