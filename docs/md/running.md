@@ -22,7 +22,7 @@ Work-around, in this order:
 4. Composer: **+** a slot, **Test**. Tray **Overlay preview** and the OBS source should show it.
 5. Tray **Triggers**: **Copy fire URL** into Streamer.bot or Stream Deck. Leave the fire token empty unless you set one.
 
-Systray:
+## Tray
 
 - Composer — plot of named boxes (`/composer/`); Open window (WebView) or Open in browser
 - Triggers — fire/stop every top-level slot and copy trigger URLs (`/triggers/`); Open window (WebView) or Open in browser
