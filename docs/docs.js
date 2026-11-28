@@ -1,13 +1,13 @@
 (function () {
   var pages = [
     { id: "overview", title: "Overview", group: "Start", icon: "home" },
-    { id: "running", title: "Running", group: "Start", icon: "player-play" },
-    { id: "credits", title: "Credits", group: "Start", icon: "certificate" },
+    { id: "running", title: "Running", group: "Start", icon: "device-desktop" },
     { id: "composer", title: "Composer", group: "Surfaces", icon: "layout-board" },
     { id: "triggers", title: "Triggers", group: "Surfaces", icon: "player-play" },
     { id: "overlay", title: "Overlay", group: "Surfaces", icon: "stack-2" },
     { id: "http", title: "HTTP", group: "Build", icon: "world" },
     { id: "obs", title: "OBS", group: "Build", icon: "video" },
+    { id: "credits", title: "Credits", group: "About", icon: "certificate" },
   ];
 
   function icon(name) {
@@ -73,8 +73,9 @@
       return item.id === id;
     })[0];
     document.title = page.title + " — hesh-ups";
+    window.scrollTo(0, 0);
     article.innerHTML = '<p class="muted">Loading…</p>';
-    fetch("md/" + id + ".md")
+    fetch("md/" + id + ".md", { cache: "no-store" })
       .then(function (res) {
         if (!res.ok) throw new Error(String(res.status));
         return res.text();
