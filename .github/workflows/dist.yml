@@ -27,8 +27,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dist
-          path: dist/hesh-ups-*
+          path: |
+            dist/hesh-ups-*.zip
+            dist/hesh-ups-*.msi
       - name: release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/hesh-ups-*
+          files: |
+            dist/hesh-ups-*.zip
+            dist/hesh-ups-*.msi
