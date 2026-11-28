@@ -5,6 +5,9 @@ on:
     tags:
       - "*"
 
+permissions:
+  contents: write
+
 jobs:
   dist:
     runs-on: windows-latest
@@ -26,3 +29,7 @@ jobs:
         with:
           name: dist
           path: dist/hesh-ups-*
+      - name: release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/hesh-ups-*

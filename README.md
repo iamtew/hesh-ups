@@ -4,6 +4,8 @@
 
 Named, laid-out popup overlay for OBS. One operator, one Windows box, localhost HTTP.
 
+Install: [latest Release](https://github.com/iamtew/hesh-ups/releases/latest) (Windows zip or MSI).
+
 ```
 just run
 just test

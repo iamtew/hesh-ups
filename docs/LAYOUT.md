@@ -71,7 +71,7 @@ packaging/
 | --- | --- |
 | `.cursor/` | Cursor rules for this repo |
 | `.editorconfig` | If editors need it beyond `.gitattributes` |
-| `.github/workflows/dist.yml` | Required for a GitHub Release: `just build-dist` on tag |
+| `.github/workflows/dist.yml` | Required for a GitHub Release: `just build-dist` on tag, attach zip+MSI |
 | `assets/logo.png` | Product logo/icon master (square). `just icon` derives docs/composer/tray/exe copies. Never overwrite the master. |
 | `assets/logo.af` | Affinity Studio source for `logo.png`. |
 | `docs/md/credits.md` | Third-party notices (Pages chapter; not a root `CREDITS.md`) |
@@ -288,7 +288,7 @@ MUST NOT add recipes that emit a website outside `docs/`.
 
 ## 11. README and AGENTS
 
-README: one paragraph, `just run` / `just test` / `just build-dist`, links to `docs/md/overview.md` and `docs/index.html`, license.
+README: one paragraph, latest Release, `just run` / `just test` / `just build-dist`, links to `docs/md/overview.md` and `docs/index.html`, license. Landing Download is that same Release URL.
 
 AGENTS.md: `docs/SPEC.md` + this layout; Meat Bag is the user; `master`; **ship it** = commit + push; no PRs unless asked.
 
