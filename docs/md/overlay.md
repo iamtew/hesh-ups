@@ -1,21 +1,17 @@
 # Overlay
 
-`GET /overlay/` is a transparent page. OBS Browser Source loads it. Tray **Overlay preview** (window or browser) is the same page — program only, empty until a slot fires. The Composer stage is a plot, not this page.
+This is the see-through page OBS shows. Tray **Overlay preview** is the same page. It stays empty until a slot fires. The Composer canvas is your layout, not this page.
 
-Add **one** Browser Source the size of the canvas (default 1920×1080). A layout save moves slots on the open overlay; you do not reload the Browser Source.
+Add **one** Browser Source the size of your canvas (1920×1080 unless you changed it). When you move a box and save, the stream updates. You do not reload the source.
 
-## Audio
+## Sound
 
-Audio and video play in this page unmuted at the slot volume, so OBS hears the track. OBS `reroute_audio` sends that into the mixer. Composer plot preview is silent on purpose. In a normal browser, click Overlay preview once if sound is blocked.
+Video and audio play at the slot’s volume, so OBS hears them. Turn on **Control audio via OBS** on the source. Preview inside Composer is silent on purpose. In a normal browser, click Overlay preview once if you hear nothing.
 
-## Motion and hide
+## Motion and how long
 
-Motion is CSS (~200ms): fade, slide, or scale per slot. Video, audio, and a group that contains them show immediately — opacity and transform on an ancestor blank the media element in Chromium.
+Each slot can fade, slide, or scale in.
 
-Play-once video/audio hide when the file ends (unless a duration holds the last frame). Loop repeats until hide or max duration. Sticky image/text stays until hide. A group with no duration hides when its last play-once clip ends, unless a member is set to loop.
+Play once: a video or sound hides when the file ends, unless a duration is holding the last frame. Loop: it repeats until Stop or the time runs out. A picture or text with no duration stays until Stop. A group with no duration hides when its last one-shot clip ends, unless a member is set to loop.
 
-## How it is drawn
-
-The canvas box is canvas pixels, scaled with CSS `zoom` to fit the viewport; a matching OBS source stays 1:1 (`zoom` unset). Slots sit at `x,y,w,h` with `z-index`. Show/stop arrives over WebSocket (`/ws`). Reconnect drops slots that are no longer visible.
-
-Text slots are a banner pane (`theme`: plain or glass) with type knobs (`look`: size, fill, stroke, align, fit). Groups show their members inside the group box.
+Text can look plain or like glass, with size, color, outline, align, and fit. A group shows its members inside the group box.

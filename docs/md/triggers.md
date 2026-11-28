@@ -1,19 +1,19 @@
 # Triggers
 
-Open from the tray (WebView or system browser): `http://127.0.0.1:18745/triggers/`.
+Open it from the tray while you are live: **Open window** or **Open in browser**.
 
-This is the operate list: every **top-level** slot (a group is one row). It is not the Composer plot. Lay out boxes in [Composer](composer.md); fire them here or from Streamer.bot / Stream Deck using the copied URLs.
+This is the list of every top-level slot. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here, or paste the copied link into Streamer.bot or Stream Deck.
 
 | Control | What it does |
 | --- | --- |
-| **Fire** | Same popup URL as production, sample `{user}` → Ada (same as Composer **Test**). Retrigger while live restarts the slot. |
-| **Stop** | Takes that slot down (`/api/popup/{id}/stop`). Labels stay Fire and Stop; they do not swap. |
-| **Fire all** | Every enabled top-level slot with Ada. |
-| **Stop all** | Panic clear (`/api/popup/stop_all`). Two buttons, not a toggle. |
-| **Copy fire URL** / **Copy stop URL** | Paste into Streamer.bot or Stream Deck HTTP. Token, if set, is `?token=` on the paste. The paste does not include `user=Ada` — that is Test only. |
+| **Fire** | Shows that slot, with the sample name Ada (same as Composer **Test**). Fire it again while it is up and it starts over. |
+| **Stop** | Takes that slot down. The buttons stay Fire and Stop. They do not swap. |
+| **Fire all** | Fires every slot that is turned on, with Ada. |
+| **Stop all** | Clears everything. Two buttons, not one toggle. |
+| **Copy fire URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. If you set a token in Settings, the link already includes it. The paste does not include the test name Ada. |
 
-Green live mark = that slot is on air. Disabled slots stay on the list, dimmed; fire 404s until the Composer eye is on.
+A green mark means that slot is on stream. Slots with the eye off stay on the list, dimmed, and will not show.
 
-Group members are not rows. Fire the group id.
+Group members are not their own rows. Fire the group.
 
-Query keys (`user`, `amount`, `duration_ms`, …) are on [HTTP](http.md).
+Words in `{curly braces}` in your text are filled from the link. See [HTTP](http.md).

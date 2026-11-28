@@ -1,54 +1,56 @@
 # Composer
 
-Open from the tray (WebView or system browser). Three panes: layers, canvas, inspector. File menu → **Settings** (or the OBS pill) for OBS and Run at login.
+Open it from the tray: **Open window** or **Open in browser**.
 
-## Plot vs program
+Three areas: the list of slots, the canvas, and the panel on the right. File menu → **Settings**, or click **OBS offline** / **OBS connected**, for OBS and Run at login.
 
-The stage is a **plot**: named dashed boxes for where popups live. It is not the stream picture.
+## Layout vs stream
 
-Click a layer or box to **preview** that graphic (sample `{user}` → Ada, same as **Test**). Select a group to preview the whole group.
+The dashed boxes are where popups will sit. They are not what viewers see.
 
-**Test** takes it to **program** (same fire URL as Streamer.bot). Olive mark = on air. **Stop**, duration, or clip end takes it down. The plot box stays unless you deselect.
+Click a slot to preview it. Sample text uses the name Ada, the same as **Test**. Click a group to preview the whole group.
 
-Tray **Overlay preview** and the OBS Browser Source are program only: empty until fire. Grid, handles, names, and GROUP tags are composer chrome — never drawn in OBS.
+**Test** puts it on stream. An olive mark means it is on. **Stop**, the timer, or the end of the clip takes it down. The box stays on the canvas.
+
+Tray **Overlay preview** and the OBS source stay empty until you Test or the link is opened. The grid, handles, names, and GROUP tags stay in Composer. OBS does not draw them.
 
 ## Add a slot
 
-**+** adds a text slot. Type is the first inspector control. Drag boxes on the letterboxed canvas. Snap and grid (thirds, center, safe) are composer-only.
+**+** adds a text slot. The type is the first control in the panel. Drag the box to move it. Snap and the grid (thirds, center, safe area) are only in Composer.
 
-Eye toggles enabled. Off hides that box on the stage (group eye hides every member) and 404s fire. A disabled member is skipped when the group fires. The row stays in the list, dimmed.
+The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-Save, Test, Stop, Copy URL, Duplicate, and Trash stay pinned at the bottom of the inspector. Ctrl+S / Cmd+S saves. Position saves on pointer up, not while dragging.
+Save, Test, Stop, Copy URL, Duplicate, and Trash stay at the bottom of the panel while you scroll. Ctrl+S saves. A drag saves when you let go.
 
 ## Types
 
-Each slot is one kind. The inspector only shows knobs for that kind.
+Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | Template plus theme (plain or glass), size, weight, fill, stroke, align, fit (shrink long names into the box) |
-| **image** / **gif** | A file under `media/` |
-| **video** / **audio** | File, playback (once or loop), volume |
-| **group** | A box; members live inside it |
+| **text** | The words, a look (plain or glass), size, weight, color, outline, align, and fit (long names shrink into the box) |
+| **image** / **gif** | A file |
+| **video** / **audio** | A file, once or loop, and volume |
+| **group** | A box. Other slots live inside it |
 
-Fireable slots pick motion: fade, slide, or scale.
+Slots you can fire also pick a motion: fade, slide, or scale.
 
 ## Groups
 
-A **group** is a box. Add members inside it (positions relative to the group). Fire / Stop / Copy URL is the group id; members are not their own triggers. Duration lives on the group.
+A **group** is one box. Add members inside it. **Fire**, **Stop**, and **Copy URL** use the group. Members are not their own links. How long it stays is set on the group.
 
-Composer chrome only: group boxes are dashed teal with a GROUP tag; members are olive dashed with IN {group}; the inspector banner says Group or In group (click to select the parent). Overlay/OBS does not draw that chrome.
+In Composer, a group box is dashed teal with a GROUP tag. Members are dashed olive with IN and the group name. Click the banner in the panel to select the parent. OBS does not draw those tags.
 
-**Duplicate** copies a top-level slot (and a group’s members).
+**Duplicate** copies a top-level slot. A group copies its members too.
 
-## Duration and playback
+## How long it stays
 
-Optional max `duration_ms` on the fireable slot. Blank or 0 is sticky until **Stop** / **Stop all**. New slots default to 5000 ms so Test does not stick forever. Assigning a video, audio, or gif file sets `duration_ms` to that file’s length. **Reset** restores that length, or 5000 for other kinds.
+The field is `duration_ms` (milliseconds). Blank, or 0, stays until **Stop** or **Stop all**. New slots start at 5000, which is five seconds, so Test does not stick. A video, audio, or gif file sets that field to the file’s length. **Reset** puts that length back, or 5000 for other kinds.
 
-Playback: once or loop (video/audio). An olive mark shows a slot that is on screen.
+Video and audio: once, or loop. An olive mark means the slot is on screen.
 
-## Test and the rest of the desk
+## Test
 
-**Test** hits the same trigger URL as production. **Stop** next to it. Copy that URL into Streamer.bot, or use the all-slots list on [Triggers](triggers.md) (`/triggers/`).
+**Test** uses the same link Streamer.bot will use. **Stop** is next to it. Copy that link, or use the full list on [Triggers](triggers.md).
 
-Scene switch and **Stop all** are on the top bar. OBS host, password, and Browser Source live in Settings, not the slot inspector.
+Scene switch and **Stop all** are on the top bar. OBS password and the Browser Source live in Settings, not on the slot.
