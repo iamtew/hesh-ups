@@ -1,13 +1,13 @@
 # OBS
 
-obs-websocket v5 on `127.0.0.1:4455`. Password in Composer **Settings → OBS**, or click the OBS pill. The app reconnects in the background.
+hesh-ups talks to OBS on this PC. The password goes in Composer **Settings → OBS**, or click **OBS offline** / **OBS connected**. If the connection drops, hesh-ups tries again on its own.
 
-1. In OBS: Tools → WebSocket Server Settings → enable. Copy the password.
-2. Paste it into Composer **Settings → OBS**. If the OBS pill stays disconnected, the password or host is wrong.
-3. **Create/update Browser Source** on that Settings page (or `POST /api/obs/browser-source`). That creates or updates the named source and puts it on **every scene** in the collection that does not already have it.
+1. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password.
+2. Paste it into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
+3. **Create/update Browser Source** on that Settings page. That creates or updates the source named `hesh-ups` and puts it on every scene that does not already have it.
 
-One input; no auto show/hide. If the named source already exists as a different kind, hesh-ups will not overwrite it.
+One source. It does not hide itself between popups. If something else is already named `hesh-ups` and it is not a Browser Source, hesh-ups leaves it alone.
 
-URL for that source: `http://127.0.0.1:18745/overlay/`, size = canvas (default 1920×1080), Control audio via OBS on.
+The source address is `http://127.0.0.1:18745/overlay/`. Size matches your canvas (1920×1080 unless you changed it). Turn on **Control audio via OBS**.
 
-Scene switch is separate from fire: Composer top-bar picker or `GET` / `POST` `/api/obs/scene/{name}`.
+Switching scenes is not the same as Fire. Use the scene menu on the Composer top bar.

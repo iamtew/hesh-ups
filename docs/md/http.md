@@ -1,37 +1,28 @@
 # HTTP
 
-Bind `127.0.0.1:18745`. GET and POST both work on fire/stop so “open URL” clients work. Copy those URLs from [Triggers](triggers.md) (tray **Triggers**).
+You copy these links from [Triggers](triggers.md). You do not type them.
 
-## Popup
+Fire a slot named `follow`, and fill `{user}` with Ada:
 
-| Job | Path | Example |
-| --- | --- | --- |
-| Fire | `/api/popup/{id}` | `http://127.0.0.1:18745/api/popup/follow?user=Ada` |
-| Stop | `/api/popup/{id}/stop` | `http://127.0.0.1:18745/api/popup/follow/stop` |
-| Stop all | `/api/popup/stop_all` | `http://127.0.0.1:18745/api/popup/stop_all` |
+`http://127.0.0.1:18745/api/popup/follow?user=Ada`
 
-A group id fires the whole group. Member ids 404.
+Stop that slot: the same link with `/stop` on the end. **Stop all** is `http://127.0.0.1:18745/api/popup/stop_all`.
 
-## Query keys
+A group link fires the whole group. Links for slots inside a group do not work on their own.
 
-Query keys fill `{placeholders}` in the slot text. `{user}`, `{amount}`, `{message}` are conventional, not special.
+These addresses only work on the PC running hesh-ups.
 
-| Key | Role |
+## Extras on the link
+
+Anything after `?` can fill `{curly braces}` in the text. `{user}`, `{amount}`, and `{message}` are the usual ones. They are not special — a `{name}` in the text is filled by `name=` on the link.
+
+| Add | What it does |
 | --- | --- |
-| `user`, `amount`, `message`, … | Fill `{placeholders}` in text |
-| `duration_ms` | Override max duration for this fire |
-| `media` | File under `media/` for this fire |
-| `volume` | 0–100 for this fire |
+| `user`, `amount`, `message`, … | Fills that word in the text |
+| `duration_ms` | How long this time, in milliseconds |
+| `media` | A different file for this time |
+| `volume` | 0–100 for this time |
 
-## Token
+If you set a token in Composer **Settings**, the link Triggers copies already includes it. Leave the token empty unless you want that.
 
-If settings `token` is set, fire / stop / stop_all / scene need `Authorization: Bearer` or `?token=`. Copied URLs from Triggers include `?token=` when a token is set.
-
-## Status
-
-| Job | Path |
-| --- | --- |
-| Health | `GET /api/health` |
-| Live view | `GET /api/state` |
-
-OBS scene switch is `GET` or `POST` `/api/obs/scene/{name}` — not tied to popup fire. See [OBS](obs.md).
+Changing scenes is separate. See [OBS](obs.md).
