@@ -1073,13 +1073,15 @@ func TestDuplicateGroup(t *testing.T) {
 	}
 	getJSON(t, ts, "/api/state", &st)
 	kids := 0
+	var kidID string
 	for _, sl := range st.Slots {
 		if sl.ParentID == "raid-copy" {
 			kids++
+			kidID = sl.ID
 		}
 	}
-	if kids != 1 {
-		t.Fatalf("kids %d %+v", kids, st.Slots)
+	if kids != 1 || kidID != "raid-copy-1" {
+		t.Fatalf("kids %d id %q %+v", kids, kidID, st.Slots)
 	}
 	res, b = doJSON(t, "POST", ts+"/api/slots/raid/duplicate", nil)
 	if res.StatusCode != 200 {

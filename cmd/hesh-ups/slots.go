@@ -432,13 +432,19 @@ func idTaken(s *Server, id string) bool {
 }
 
 func (s *Server) uniqueSlotID(base string) string {
+	if base != "" && base != "stop_all" {
+		if _, ok := s.getSlot(base); !ok {
+			return base
+		}
+	}
 	n := 2
-	id := base + "-2"
 	for {
-		if _, ok := s.getSlot(id); !ok {
-			return id
+		id := fmt.Sprintf("%s-%d", base, n)
+		if id != "stop_all" {
+			if _, ok := s.getSlot(id); !ok {
+				return id
+			}
 		}
 		n++
-		id = fmt.Sprintf("%s-%d", base, n)
 	}
 }
