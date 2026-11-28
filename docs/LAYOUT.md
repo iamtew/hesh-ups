@@ -23,6 +23,7 @@ This bootstrap directory (`scratchpad/hesh-ups-bootstrap/`) is notes. It MUST NO
 | --- | --- | --- |
 | `cmd/hesh-ups/` | Idiomatic Go for a single binary. Import path is `…/cmd/hesh-ups`, not `…/src`. | GOPATH-era `src/`. Also avoiding `internal/` + `pkg/` + `api/` with one executable. |
 | `docs/` = Pages | GitHub’s supported project site. | A second tree (`site/`, `gh-pages`, MkDocs `public/`). Root `index.html` (that is a *user* Pages site, different product). |
+| Meat Bag launch | Dist/MSI/shortcut/autostart are the product: GUI-subsystem exe, tray, no hostage console. `just run` is Clanker-only. | Shipping `go run` / console PE because agents live in a terminal. |
 | App UI in `cmd/hesh-ups/web/` | Same package as `main`. `//go:embed all:web`. Dist is the exe. | Loose `webroot/` at repo root. Shipping a `web/` folder. AppData “override” skins. |
 | DB in `%APPDATA%` | MSI upgrade must not delete slots. | SQLite next to the exe (jb2 does that; wrong here). |
 | `VERSION` file + ldflags | WiX/Just can read a file without Git. Binary can print the same number. | Zip named `0.0.1` while `/api/health` says `dev`. |
@@ -264,8 +265,8 @@ PowerShell. `default` → `just --list`.
 
 | Recipe | MUST |
 | --- | --- |
-| `run` | from repo root: `go run ./cmd/hesh-ups` |
-| `build` | ldflags version → `dist/hesh-ups.exe` |
+| `run` | from repo root: `go run ./cmd/hesh-ups` (Clanker live check; MAY show a console) |
+| `build` | ldflags version + `-H windowsgui` → `dist/hesh-ups.exe` (Meat Bag exe; no console) |
 | `test` | `go vet ./...` and `go test ./...` (app `Serve` on `127.0.0.1:0`; hesh-ups.md R1–R23) |
 | `fmt` | `go fmt ./...` |
 | `package` | `build` → `dist/hesh-ups.exe` only |
@@ -289,7 +290,9 @@ MUST NOT add recipes that emit a website outside `docs/`.
 
 README: one paragraph, `just run` / `just test` / `just build-dist`, links to `docs/md/overview.md` and `docs/index.html`, license.
 
-AGENTS.md: `docs/SPEC.md` + this layout; `master`; **ship it** = commit + push; no PRs unless asked.
+AGENTS.md: `docs/SPEC.md` + this layout; Meat Bag is the user; `master`; **ship it** = commit + push; no PRs unless asked.
+
+`.cursor/rules/meat-bag.mdc`: shipped process MUST NOT need a console. `just run` is not the product.
 
 ---
 

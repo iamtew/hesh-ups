@@ -1,0 +1,20 @@
+---
+description: Product is for Meat Bags; Clanker launch habits must not leak into the exe
+alwaysApply: true
+---
+
+# Meat Bag is the user
+
+The operator is a Meat Bag at a desk. Clankers test and develop. They do not get a second product, a second lifecycle, or a second UI.
+
+Judge a change by how the Meat Bag starts, uses, and stops it: Start Menu, shortcut, tray, Exit. Not by how a Clanker attaches a shell.
+
+## Do not ship Clanker computers
+
+- `just run` / `go run` / env overrides (`HESH_UPS_DB`, `HESH_UPS_HTTP`) are **dev and live-check only**. They MUST NOT define how the shipped exe lives.
+- The product process MUST keep running with **no console**. Closing a terminal MUST NOT quit the tray. An empty window the Meat Bag has to leave open is a bug.
+- Logs: the file in SPEC. Stderr is for a Clanker who already has a console, not a reason to create one.
+- Agent live check may use `just run` (attached terminal). Dist / MSI / shortcut / Run at login use the GUI-subsystem exe.
+
+Wrong: console PE because `go run` is convenient, then calling that the app.
+Right: `-H windowsgui` on `just build`; Clankers keep `just run` for themselves.

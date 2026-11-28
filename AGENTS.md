@@ -2,6 +2,8 @@
 
 Source of truth: [docs/SPEC.md](docs/SPEC.md) (behavior) and [docs/LAYOUT.md](docs/LAYOUT.md) (where files live). Do not invent a second product.
 
+The operator is a Meat Bag. Clankers test and develop. Do not design the shipped exe around how a Clanker uses a computer (attached `go run` terminal, env overrides, a console that must stay open). Product launch is Start Menu / shortcut / tray. `.cursor/rules/meat-bag.mdc`.
+
 Work on `master`. Do not open a PR or a side branch unless asked.
 
 ## Ship it

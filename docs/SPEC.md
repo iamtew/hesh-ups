@@ -4,6 +4,8 @@ Dynamic popup overlay for OBS. One operator, one Windows box, localhost.
 
 This document **is** the product. Seed the Go repo from it and ship that. Do not invent a second app (Twitch parser, TTS, StreamElements clone). Do not leave “v1 later” holes in this file.
 
+The operator is a **Meat Bag**. Clankers test and develop; they MUST NOT leak shell-attached, env-driven, or console-hosted habits into the shipped app. How the Meat Bag starts, uses, and stops hesh-ups (Start Menu, shortcut, tray, Exit) is the product. `just run` / `go run` / `HESH_UPS_*` are not.
+
 ## Goal
 
 A systray Go app that:
@@ -92,7 +94,9 @@ Just for build/test. Do not add a second WS lib or a Wails/Fyne shell.
 
 HTTP server and OBS client run on goroutines. **`systray.Run` is `main()`.** The tray click loop must not wait on WebView `Run()` (spawn a goroutine per window). Several surfaces may be open at once; a second Open window for the same surface is a no-op. If WebView2 is missing: a native error dialog, then exit. Do not hang.
 
-Log: append `%APPDATA%\hesh-ups\hesh-ups.log` (or next to `HESH_UPS_DB`). Rotate at 2 MiB, keep one `.log.1`. Stderr still gets bind failures.
+The **shipped** exe (Start Menu, zip, MSI, Run at login) is a Windows GUI process (`-H windowsgui`). It MUST run from the tray with no console. Closing a terminal MUST NOT quit it. `just run` MAY attach a console for Clankers; that is not the product.
+
+Log: append `%APPDATA%\hesh-ups\hesh-ups.log` (or next to `HESH_UPS_DB`). Rotate at 2 MiB, keep one `.log.1`. Stderr still gets bind failures when a console already exists (Clanker `just run`). Do not create a console so stderr has somewhere to go.
 
 ---
 
