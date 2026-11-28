@@ -26,6 +26,6 @@ Outline subset only (not the full set). Sprite: [vendor/tabler/icons.svg](../ven
 
 [IBM Plex Sans](https://github.com/IBM/plex) `@ibm/plex-sans` v2.0.0, SIL OFL 1.1. Copyright © 2017 IBM Corp., with Reserved Font Name "Plex". Pages UI face (body, nav, tables). Regular and SemiBold `.woff2` at [vendor/fonts/ibm-plex-sans/](../vendor/fonts/ibm-plex-sans/). License: [vendor/fonts/ibm-plex-sans/LICENSE.txt](../vendor/fonts/ibm-plex-sans/LICENSE.txt). No CDN.
 
-## hesh-ups
+## Hesh Ups
 
 Product code and docs: MIT (`LICENSE` at the repo root).

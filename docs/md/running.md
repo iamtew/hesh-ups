@@ -12,11 +12,11 @@ If it does:
 2. Installer or first run: **Windows protected your PC** → **More info** → **Run anyway**.
 3. Zip: unzip, then the same box on first launch if Windows still flags the file.
 
-**Open window** needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (a Microsoft piece most PCs already have). **Open in browser** works without it. If you start hesh-ups again and it says it is already running, use the tray icon.
+**Open window** needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (a Microsoft piece most PCs already have). **Open in browser** works without it. If you start Hesh Ups again and it says it is already running, use the tray icon.
 
 ## First stream
 
-1. Open **hesh-ups** from the Start Menu. Tray icon, no black window.
+1. Open **Hesh Ups** from the Start Menu. Tray icon, no black window.
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
 3. **Create/update Browser Source**. That puts `hesh-ups` on every scene.
 4. In Composer: **+** a slot, then **Test**. Tray **Overlay preview** and the OBS source should show it.

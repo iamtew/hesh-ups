@@ -72,7 +72,7 @@
     var page = pages.filter(function (item) {
       return item.id === id;
     })[0];
-    document.title = page.title + " — hesh-ups";
+    document.title = page.title + " — Hesh Ups";
     window.scrollTo(0, 0);
     article.innerHTML = '<p class="muted">Loading…</p>';
     fetch("md/" + id + ".md", { cache: "no-store" })

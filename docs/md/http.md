@@ -10,7 +10,7 @@ Stop that slot: the same link with `/stop` on the end. **Stop all** is `http://1
 
 A group link fires the whole group. Links for slots inside a group do not work on their own.
 
-These addresses only work on the PC running hesh-ups.
+These addresses only work on the PC running Hesh Ups.
 
 ## Extras on the link
 
