@@ -18,7 +18,9 @@ jobs:
           go-version: "1.26"
       - uses: extractions/setup-just@v2
       - name: WiX
-        run: dotnet tool install -g wix
+        run: |
+          dotnet tool install -g wix
+          wix extension add -g WixToolset.UI.wixext
       - name: build-dist
         run: just build-dist
       - name: upload
