@@ -177,6 +177,30 @@
     return state.slots.filter(function (s) { return s.id === id; })[0];
   }
 
+  // Unique label for a new top-level slot. Bag is adjective × noun; when that
+  // is used up, the same shape plus a number.
+  function freshSlotLabel() {
+    var adjs = ["soggy", "feral", "haunted", "crispy", "nervous", "majestic", "expired", "luminous", "suspicious", "damp", "heroic", "sleepy", "shiny", "polite", "wobbly", "urgent", "velvet", "cosmic", "grumpy", "buttery", "tiny", "loud", "fancy", "lost"];
+    var nouns = ["pigeon", "toaster", "goblin", "potato", "sock", "waffle", "badger", "lantern", "comet", "accordion", "muffin", "raccoon", "cactus", "kettle", "penguin", "nugget", "trombone", "pickle", "otter", "beacon", "dumpling", "maraca", "turnip", "yodel"];
+    function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+    var used = {};
+    state.slots.forEach(function (s) {
+      if (s.label) used[String(s.label).toLowerCase()] = 1;
+    });
+    var free = [];
+    adjs.forEach(function (a) {
+      nouns.forEach(function (n) {
+        var name = cap(a) + " " + cap(n);
+        if (!used[name.toLowerCase()]) free.push(name);
+      });
+    });
+    if (free.length) return free[Math.floor(Math.random() * free.length)];
+    var base = cap(adjs[Math.floor(Math.random() * adjs.length)]) + " " + cap(nouns[Math.floor(Math.random() * nouns.length)]);
+    var n = 2;
+    while (used[(base + " " + n).toLowerCase()]) n++;
+    return base + " " + n;
+  }
+
   function load() {
     return fetch("/api/state").then(function (r) {
       if (!r.ok) throw new Error("down");
@@ -1066,7 +1090,7 @@
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        id: id, label: "New slot", x: 80, y: 80, w: 320, h: 180, z: n,
+        id: id, label: freshSlotLabel(), x: 80, y: 80, w: 320, h: 180, z: n,
         media_kind: "text", media_path: "", text_template: "New slot", playback: "once",
         duration_ms: DEFAULT_DURATION_MS, volume: 100, enabled: true, parent_id: "", theme: "plain",
       }),
