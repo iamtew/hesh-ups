@@ -23,7 +23,7 @@ This bootstrap directory (`scratchpad/hesh-ups-bootstrap/`) is notes. It MUST NO
 | --- | --- | --- |
 | `cmd/hesh-ups/` | Idiomatic Go for a single binary. Import path is `…/cmd/hesh-ups`, not `…/src`. | GOPATH-era `src/`. Also avoiding `internal/` + `pkg/` + `api/` with one executable. |
 | `docs/` = Pages | GitHub’s supported project site. | A second tree (`site/`, `gh-pages`, MkDocs `public/`). Root `index.html` (that is a *user* Pages site, different product). |
-| Meat Bag launch | Dist/MSI/shortcut/autostart are the product: GUI-subsystem exe, tray, no hostage console. `just run` is Clanker-only. | Shipping `go run` / console PE because agents live in a terminal. |
+| Meat Bag product | Established Windows tray / OBS-adjacent patterns. Dist/MSI/shortcut/autostart are the product. `just run` is Clanker-only. | Clanker-shaped software: agent convenience as UX (example: console PE that dies when the terminal closes). |
 | App UI in `cmd/hesh-ups/web/` | Same package as `main`. `//go:embed all:web`. Dist is the exe. | Loose `webroot/` at repo root. Shipping a `web/` folder. AppData “override” skins. |
 | DB in `%APPDATA%` | MSI upgrade must not delete slots. | SQLite next to the exe (jb2 does that; wrong here). |
 | `VERSION` file + ldflags | WiX/Just can read a file without Git. Binary can print the same number. | Zip named `0.0.1` while `/api/health` says `dev`. |
@@ -292,7 +292,7 @@ README: one paragraph, `just run` / `just test` / `just build-dist`, links to `d
 
 AGENTS.md: `docs/SPEC.md` + this layout; Meat Bag is the user; `master`; **ship it** = commit + push; no PRs unless asked.
 
-`.cursor/rules/meat-bag.mdc`: shipped process MUST NOT need a console. `just run` is not the product.
+`.cursor/rules/meat-bag.mdc`: Meat Bag is the user; established patterns; no Clanker-shaped surprises. Console-hosted tray is one example, not the rule.
 
 ---
 

@@ -7,7 +7,7 @@ alwaysApply: true
 
 Behavior: `docs/SPEC.md`. File layout: `docs/LAYOUT.md`. `AGENTS.md` for ship/tests.
 
-- Meat Bag is the user. Clanker paths stay off the shipped exe. `.cursor/rules/meat-bag.mdc`.
+- Meat Bag product, established patterns, no Clanker-shaped surprises. `.cursor/rules/meat-bag.mdc`.
 - One Windows systray binary. Bind `127.0.0.1`. No Twitch/TTS/chat/goals.
 - Operator language is one family per job. `.cursor/rules/operator-words.mdc`.
 - Pinned deps only. No extra HTTP framework, ORM, second WS lib, obs-websocket helper, Wails, Fyne, npm.

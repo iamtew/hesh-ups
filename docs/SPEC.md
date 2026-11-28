@@ -4,7 +4,7 @@ Dynamic popup overlay for OBS. One operator, one Windows box, localhost.
 
 This document **is** the product. Seed the Go repo from it and ship that. Do not invent a second app (Twitch parser, TTS, StreamElements clone). Do not leave “v1 later” holes in this file.
 
-The operator is a **Meat Bag**. Clankers test and develop; they MUST NOT leak shell-attached, env-driven, or console-hosted habits into the shipped app. How the Meat Bag starts, uses, and stops hesh-ups (Start Menu, shortcut, tray, Exit) is the product. `just run` / `go run` / `HESH_UPS_*` are not.
+The operator is a **Meat Bag**. Clankers test and develop. The product is a normal Windows tray app on one box next to OBS: Start Menu, shortcut, tray, Exit, `%APPDATA%`, localhost HTTP. Use the established pattern for that class. Do not invent a Clanker-shaped lifecycle, UI, or process model (`just run`, `go run`, `HESH_UPS_*`, extra ports, a console the app needs to stay alive). Unexpected behavior for a Meat Bag who never opens a terminal is a bug.
 
 ## Goal
 

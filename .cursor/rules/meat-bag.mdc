@@ -1,20 +1,20 @@
 ---
-description: Product is for Meat Bags; Clanker launch habits must not leak into the exe
+description: Meat Bag product, established patterns, no Clanker-shaped surprises
 alwaysApply: true
 ---
 
-# Meat Bag is the user
+# Meat Bag product
 
-The operator is a Meat Bag at a desk. Clankers test and develop. They do not get a second product, a second lifecycle, or a second UI.
+The operator is a Meat Bag at a desk. Clankers test and develop. They do not get a second product, lifecycle, or UI.
 
-Judge a change by how the Meat Bag starts, uses, and stops it: Start Menu, shortcut, tray, Exit. Not by how a Clanker attaches a shell.
+This is a normal Windows tray app next to OBS: Start Menu, shortcut, tray, Exit, data in `%APPDATA%`, localhost HTTP. Do that the way that class of software already does it. Do not invent a Clanker-shaped variant because `go run`, env vars, extra ports, or an attached shell were convenient.
 
-## Do not ship Clanker computers
+## Systems, not the line you are editing
 
-- `just run` / `go run` / env overrides (`HESH_UPS_DB`, `HESH_UPS_HTTP`) are **dev and live-check only**. They MUST NOT define how the shipped exe lives.
-- The product process MUST keep running with **no console**. Closing a terminal MUST NOT quit the tray. An empty window the Meat Bag has to leave open is a bug.
-- Logs: the file in SPEC. Stderr is for a Clanker who already has a console, not a reason to create one.
-- Agent live check may use `just run` (attached terminal). Dist / MSI / shortcut / Run at login use the GUI-subsystem exe.
+Before you change anything, name the Meat Bag surfaces it hits: install, start, tray, composer, triggers, overlay, OBS, copied URLs, quit, update, data. If you only thought about the function, file, or agent live-check, you missed it. A local win that makes the desk weird is a bug.
 
-Wrong: console PE because `go run` is convenient, then calling that the app.
-Right: `-H windowsgui` on `just build`; Clankers keep `just run` for themselves.
+## Established patterns
+
+Match what a Meat Bag already knows for this kind of app. Unexpected = bug. Dev-only paths (`just run`, `go test`, `HESH_UPS_*`) MUST NOT define the shipped exe.
+
+Example of the failure mode (not the whole rule): a tray app that opens an empty console and dies when that window closes. Wrong because Windows tray apps do not work that way, and because the Clanker `go run` host leaked into the product. Same test for anything else: would a Meat Bag who never opens a terminal be surprised? If yes, do not ship it.
