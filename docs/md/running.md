@@ -1,6 +1,16 @@
 # Running
 
-Install the zip or MSI (`hesh-ups.exe` only). First run creates `%APPDATA%\hesh-ups\` (SQLite, log, `media/`).
+Install the zip or MSI from the [latest Release](https://github.com/iamtew/hesh-ups/releases/latest) (`hesh-ups.exe` only). Windows may warn on an unsigned installer — More info → Run anyway. First run creates `%APPDATA%\hesh-ups\` (SQLite, log, `media/`).
+
+**Open window** needs [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). **Open in browser** still works without it. A second start shows a dialog (port `18745` already in use) — use the tray icon that is already there.
+
+## First stream
+
+1. Launch **hesh-ups** from the Start Menu. Tray icon, no console.
+2. In OBS: Tools → WebSocket Server Settings → enable. Copy the password into Composer **Settings → OBS**. If the OBS pill stays disconnected, the password or host is wrong.
+3. **Create/update Browser Source**. That puts `hesh-ups` on every scene in the current collection.
+4. Composer: **+** a slot, **Test**. Tray **Overlay preview** and the OBS source should show it.
+5. Tray **Triggers**: **Copy fire URL** into Streamer.bot or Stream Deck. Leave the fire token empty unless you set one.
 
 Systray:
 
