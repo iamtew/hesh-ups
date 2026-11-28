@@ -1,3 +1,25 @@
+@font-face {
+  font-family: "Special Elite";
+  src: url("vendor/fonts/special-elite/SpecialElite-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("vendor/fonts/ibm-plex-sans/IBMPlexSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("vendor/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.woff2") format("woff2");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --page-bg: #111;
   --panel-bg: #171717;
@@ -6,6 +28,8 @@
   --muted: #9aa3ab;
   --accent: #008080;
   --accent2: #7f7f00;
+  --font-display: "Special Elite", ui-serif, serif;
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -16,7 +40,7 @@ html, body {
   min-height: 100%;
   background: var(--page-bg);
   color: var(--text);
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 16px/1.5 var(--font-ui);
 }
 
 a { color: var(--accent); }
@@ -33,9 +57,17 @@ a { color: var(--accent); }
   max-width: 42rem;
   padding: 2.5rem 1.5rem 3rem;
 }
+.landing-copy h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.25rem;
+  line-height: 1.2;
+  margin: 0.35rem 0 0.75rem;
+}
 .landing-copy h2 {
-  font-size: 1rem;
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 400;
   margin: 2rem 0 0.6rem;
 }
 .landing-copy ol,
@@ -99,9 +131,15 @@ a { color: var(--accent); }
 .nav-group:first-child { margin-top: 0; }
 
 .doc { flex: 1; padding: 1.5rem 2rem 3rem; max-width: 48rem; }
-.doc h1 { font-size: 1.75rem; font-weight: 650; line-height: 1.2; margin: 0 0 0.75rem; }
-.doc h2 { font-size: 1.15rem; font-weight: 650; margin: 1.75rem 0 0.5rem; }
-.doc h3 { font-size: 1rem; font-weight: 650; margin: 1.25rem 0 0.4rem; }
+.doc h1 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.2;
+  margin: 0 0 0.75rem;
+}
+.doc h2 { font-size: 1.15rem; font-weight: 600; margin: 1.75rem 0 0.5rem; }
+.doc h3 { font-size: 1rem; font-weight: 600; margin: 1.25rem 0 0.4rem; }
 .doc p, .doc li { margin: 0.45rem 0; }
 .doc ul, .doc ol { padding-left: 1.25rem; }
 .doc img { max-width: 100%; }
@@ -124,6 +162,7 @@ a { color: var(--accent); }
 .doc th { color: var(--muted); font-weight: 600; }
 
 .muted { color: var(--muted); }
+.wordmark { font-family: var(--font-display); font-weight: 400; }
 .wordmark .hesh { color: var(--accent); }
 .wordmark .ups { color: var(--accent2); }
 
