@@ -1034,6 +1034,21 @@ func TestLookRoundtrip(t *testing.T) {
 	}
 }
 
+func TestSlotSlug(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"Soggy Pigeon", "soggy-pigeon"},
+		{"  Hello---World  ", "hello-world"},
+		{"!!!", ""},
+		{"stop all", "stop-all"},
+		{"A  B", "a-b"},
+	}
+	for _, c := range cases {
+		if got := slotSlug(c.in); got != c.want {
+			t.Fatalf("%q -> %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
 func TestDuplicateGroup(t *testing.T) {
 	_, ts := testSrv(t)
 	doJSON(t, "PUT", ts+"/api/slots/raid", map[string]any{
@@ -1050,7 +1065,7 @@ func TestDuplicateGroup(t *testing.T) {
 		t.Fatal(res.StatusCode, string(b))
 	}
 	var cp Slot
-	if json.Unmarshal(b, &cp) != nil || cp.ID != "raid-2" {
+	if json.Unmarshal(b, &cp) != nil || cp.ID != "raid-copy" || cp.Label != "Raid copy" {
 		t.Fatal(string(b))
 	}
 	var st struct {
@@ -1059,12 +1074,19 @@ func TestDuplicateGroup(t *testing.T) {
 	getJSON(t, ts, "/api/state", &st)
 	kids := 0
 	for _, sl := range st.Slots {
-		if sl.ParentID == "raid-2" {
+		if sl.ParentID == "raid-copy" {
 			kids++
 		}
 	}
 	if kids != 1 {
 		t.Fatalf("kids %d %+v", kids, st.Slots)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/raid/duplicate", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if json.Unmarshal(b, &cp) != nil || cp.ID != "raid-copy-2" || cp.Label != "Raid copy 2" {
+		t.Fatal(string(b))
 	}
 	res, _ = doJSON(t, "POST", ts+"/api/slots/raid-t/duplicate", nil)
 	if res.StatusCode != 404 {

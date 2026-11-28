@@ -364,12 +364,19 @@ func (s *Server) duplicateSlot(id string) (Slot, int, string, string) {
 	if !ok || sl.ParentID != "" {
 		return Slot{}, 404, "unknown_slot", "unknown slot"
 	}
-	nid := s.uniqueSlotID(sl.ID)
 	cp := sl
-	cp.ID = nid
 	if cp.Label != "" {
-		cp.Label = cp.Label + " copy"
+		base := cp.Label + " copy"
+		cp.Label = base
+		cp.ID = slotSlug(base)
+		for n := 2; cp.ID == "" || cp.ID == "stop_all" || idTaken(s, cp.ID); n++ {
+			cp.Label = fmt.Sprintf("%s %d", base, n)
+			cp.ID = slotSlug(cp.Label)
+		}
+	} else {
+		cp.ID = s.uniqueSlotID(sl.ID)
 	}
+	nid := cp.ID
 	cw, _ := strconv.Atoi(s.setting("canvas_w"))
 	ch, _ := strconv.Atoi(s.setting("canvas_h"))
 	if cw <= 0 {
@@ -399,6 +406,29 @@ func (s *Server) duplicateSlot(id string) (Slot, int, string, string) {
 	}
 	s.broadcastConfig()
 	return cp, 200, "", ""
+}
+
+// Fire id from a label. Lowercase, runs outside a-z0-9 become one dash. Same rule as slotSlug in composer/app.js.
+func slotSlug(label string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(label) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			dash = false
+			continue
+		}
+		if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	return strings.TrimRight(b.String(), "-")
+}
+
+func idTaken(s *Server, id string) bool {
+	_, ok := s.getSlot(id)
+	return ok
 }
 
 func (s *Server) uniqueSlotID(base string) string {
