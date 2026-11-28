@@ -134,11 +134,14 @@ docs/
     http.md
     obs.md
     credits.md            # vendored third-party notices (Pages)
-  vendor/                 # marked + tabler subset; MUST NOT be CDN-only
+  vendor/                 # marked + tabler subset + fonts; MUST NOT be CDN-only
     marked.min.js
     tabler/
       LICENSE
       icons.svg
+    fonts/
+      special-elite/      # SpecialElite-Regular.woff2 + LICENSE.txt
+      ibm-plex-sans/      # Regular + SemiBold .woff2 + LICENSE.txt
 ```
 
 `icons.svg` MUST exist if the HTML references it; otherwise omit.
@@ -154,7 +157,7 @@ docs/
 | `overlay.md` | Canvas, overlay page, WebSocket |
 | `http.md` | Trigger URLs, token, hide |
 | `obs.md` | obs-websocket, source setup, scenes |
-| `credits.md` | Vendored Tabler + marked notices |
+| `credits.md` | Vendored Tabler + marked + fonts notices |
 
 ### 5.3 SPEC
 
