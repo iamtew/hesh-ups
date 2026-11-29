@@ -576,6 +576,24 @@
     if (s && s.media_kind === "group") membersOf(s.id).forEach(paintSlot);
   }
 
+  // Overlay lays out in canvas pixels then zooms. Plot boxes are % of the
+  // letterboxed stage, so the fill is canvas-sized and zoomed to the box.
+  function fitFill(el, s) {
+    var fill = el.querySelector(":scope > .box-fill");
+    if (!fill || !s) return;
+    var w = s.w || 1;
+    var z = el.clientWidth / w;
+    fill.style.width = s.w + "px";
+    fill.style.height = s.h + "px";
+    fill.style.zoom = isFinite(z) && z > 0 ? String(z) : "1";
+  }
+
+  function fitFills() {
+    boxes.querySelectorAll(".box").forEach(function (el) {
+      fitFill(el, slotById(el.dataset.id));
+    });
+  }
+
   function fillBox(el, s) {
     stopThemes(el);
     var parent = s.parent_id ? slotById(s.parent_id) : null;
@@ -590,24 +608,28 @@
       + (parent ? " child" : "")
       + (host ? " host" : "");
     el.removeAttribute("data-theme");
-    el.querySelectorAll("img, video, .banner-content, .chrome-tag, .chrome-name").forEach(function (n) { n.remove(); });
+    el.querySelectorAll(":scope > .box-fill, :scope > .chrome-tag, :scope > .chrome-name").forEach(function (n) { n.remove(); });
     var before = el.querySelector(".handle");
     function add(node) {
       if (before) el.insertBefore(node, before);
       else el.appendChild(node);
     }
-    if (filled) {
+    if (filled && (s.media_kind === "image" || s.media_kind === "gif" || (s.media_kind === "video" && s.media_path) || s.media_kind === "text")) {
+      var fill = document.createElement("div");
+      fill.className = "box-fill";
+      fill.style.width = s.w + "px";
+      fill.style.height = s.h + "px";
       if (s.media_kind === "image" || s.media_kind === "gif") {
         var img = document.createElement("img");
         img.src = "/media/" + s.media_path;
-        add(img);
+        fill.appendChild(img);
       } else if (s.media_kind === "video" && s.media_path) {
         var v = document.createElement("video");
         v.muted = true;
         v.autoplay = true;
         v.src = "/media/" + s.media_path;
         if (s.playback === "loop") v.loop = true;
-        add(v);
+        fill.appendChild(v);
       } else if (s.media_kind === "text") {
         var theme = s.theme || "plain";
         el.setAttribute("data-theme", theme);
@@ -617,11 +639,13 @@
         t.className = "banner-text";
         t.innerHTML = previewText(s.text_template);
         wrap.appendChild(t);
-        add(wrap);
+        fill.appendChild(wrap);
         var fx = themeFx();
         if (theme !== "plain" && fx[theme] && fx[theme].start) fx[theme].start(wrap);
-        if (window.applyLook) window.applyLook(el, s.look);
       }
+      add(fill);
+      if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
+      fitFill(el, s);
     }
     var name = document.createElement("div");
     name.className = "chrome-name";
@@ -737,9 +761,9 @@
       if (!stageShown(s)) return;
       var el = document.createElement("div");
       el.dataset.id = s.id;
+      host.appendChild(el);
       placeBox(el, s);
       fillBox(el, s);
-      host.appendChild(el);
       if (s.media_kind === "group") {
         membersOf(s.id).forEach(function (c) { addBox(c, el); });
       }
@@ -1380,10 +1404,14 @@
     var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
     if (el) {
       placeBox(el, s);
+      fitFill(el, s);
       if (s.media_kind === "group") {
         membersOf(s.id).forEach(function (c) {
           var cel = el.querySelector(':scope > .box[data-id="' + c.id + '"]');
-          if (cel) placeBox(cel, c);
+          if (cel) {
+            placeBox(cel, c);
+            fitFill(cel, c);
+          }
         });
       }
     }
@@ -1394,6 +1422,11 @@
     drag = null;
     if (s) saveSlot(s);
   });
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(fitFills).observe(stage);
+  }
+  window.addEventListener("resize", fitFills);
 
   fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
     document.getElementById("file-version").textContent = h.version || "";
