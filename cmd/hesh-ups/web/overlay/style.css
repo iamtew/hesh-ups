@@ -6,6 +6,11 @@ html, body {
   background: transparent;
 }
 
+/* Tray/browser only. No !important — OBS injects transparent body CSS. */
+html.is-preview body {
+  background: radial-gradient(ellipse at 50% 42%, #222 0%, #111 70%, #1a1a1a 100%);
+}
+
 #canvas {
   position: absolute;
   left: 0;

@@ -10,6 +10,86 @@
   var audioUnlocked = /OBS/i.test(navigator.userAgent);
   var pendingSound = [];
 
+  // Same eight signals as detectOBS.js. Gate is UA "obs" or score >= 5:
+  // score >= 3 alone matches desktop WebView2 (no plugins, no touch, ANGLE).
+  function detectOBS() {
+    var ua = navigator.userAgent.toLowerCase();
+    var uaOBS = ua.indexOf("obs") !== -1;
+    var noPlugins = navigator.plugins.length === 0;
+    var noTouch = !("ontouchstart" in window);
+    var rendererLooksOBS = false;
+    try {
+      var glc = document.createElement("canvas");
+      var gl = glc.getContext("webgl") || glc.getContext("experimental-webgl");
+      if (gl) {
+        var info = gl.getExtension("WEBGL_debug_renderer_info");
+        if (info) {
+          var renderer = gl.getParameter(info.UNMASKED_RENDERER_WEBGL).toLowerCase();
+          rendererLooksOBS =
+            renderer.indexOf("swiftshader") !== -1 ||
+            renderer.indexOf("angle") !== -1 ||
+            renderer.indexOf("software") !== -1;
+        }
+      }
+    } catch (e) {}
+    var audioLooksOBS = false;
+    try {
+      var actx = new AudioContext();
+      audioLooksOBS = actx.baseLatency != null && actx.baseLatency < 0.01;
+    } catch (e) {}
+    var storageWorks = true;
+    try {
+      localStorage.setItem("obs_test", "1");
+      localStorage.removeItem("obs_test");
+    } catch (e) {
+      storageWorks = false;
+    }
+    var clipboardAllowed = true;
+    var permP;
+    try {
+      permP = navigator.permissions.query({ name: "clipboard-read" });
+    } catch (e) {
+      clipboardAllowed = false;
+      permP = Promise.resolve(null);
+    }
+    return Promise.resolve(permP)
+      .then(function (perm) {
+        if (perm) clipboardAllowed = perm.state !== "denied";
+      })
+      .catch(function () {
+        clipboardAllowed = false;
+      })
+      .then(function () {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+          return [];
+        }
+        return navigator.mediaDevices.enumerateDevices();
+      })
+      .catch(function () {
+        return [];
+      })
+      .then(function (devices) {
+        var n = devices && devices.length ? devices.length : 0;
+        var hits = [
+          uaOBS,
+          noPlugins,
+          noTouch,
+          rendererLooksOBS,
+          audioLooksOBS,
+          !storageWorks,
+          !clipboardAllowed,
+          n === 0,
+        ];
+        var score = 0;
+        for (var i = 0; i < hits.length; i++) if (hits[i]) score++;
+        return { uaOBS: uaOBS, score: score };
+      });
+  }
+  detectOBS().then(function (r) {
+    if (r.uaOBS || r.score >= 5) return;
+    document.documentElement.classList.add("is-preview");
+  });
+
   function unlockAudio() {
     audioUnlocked = true;
     pendingSound.forEach(function (el) {

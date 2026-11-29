@@ -27,7 +27,7 @@ hesh-ups is a **named, laid-out overlay**. Streamer.bot (or anything that can hi
 | --- | --- |
 | Operator | Lay out a 1080 (or custom) overlay once in the composer **plot**: drag named boxes, pick a **type**, pick files or write a text template and theme, group media with text in a container, set play-once or loop, optional max duration. Boxes are outlines until selected (**preview**, sample fill) or fired (**program**, olive live mark). |
 | Operator | Open tray **Triggers** to fire/stop every top-level slot and copy its trigger URLs into Streamer.bot / Stream Deck HTTP / a browser. Group members are not fireable. |
-| Operator | Open tray **Overlay preview** to see the same transparent page OBS shows (program only — empty until fire). |
+| Operator | Open tray **Overlay preview** to see program (empty until fire). OBS stays transparent; the tray/browser window uses a dim studio charcoal so the popup is visible. |
 | Operator | Test-fire a slot from the composer (same URL as production), including sample `{user}` text. |
 | Operator | Add **one** transparent Browser Source the size of the canvas (Composer **Create / update Browser Source**, or by hand in OBS) and be done. Audio is routed into OBS (`reroute_audio`). Optional: **Match OBS** so the plot uses OBS canvas pixels; pick which scenes get the source and **Front** / **Back** on the stack. |
 | Viewer | When the URL is hit, that slot (or group) **appears on stream** at its position. |
@@ -53,7 +53,7 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 | Surface | What |
 | --- | --- |
 | Systray | Exit; composer, triggers, and overlay preview (WebView or system browser); OBS connected/disconnected. Menu items use vendored Tabler icons (`.ico`). |
-| Overlay page | `GET /overlay/` — transparent SPA, 100% canvas, **embedded in the exe**. |
+| Overlay page | `GET /overlay/` — SPA, 100% canvas, **embedded in the exe**. Transparent in OBS; studio charcoal in tray/browser preview. |
 | Composer | `GET /composer/` — plot stage + OBS. Same embed. |
 | Triggers | `GET /triggers/` — fire/stop/copy-URL list of top-level slots. Same embed. `/board/` 301s here. |
 | HTTP API | Fire/stop, state, health, OBS source helper. Bind `127.0.0.1`. |
@@ -452,7 +452,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 
 **Layers (left ~240px):** slot list, front = high `z`. Groups nest members in the list. Click selects. Eye toggles `enabled`: off hides the box on the composer stage (a group hides its members) and fire is 404. **+** adds a top-level **text** slot (`label` a unique generated name such as `Soggy Pigeon`, `id` the slug of that label such as `soggy-pigeon`, `theme` `plain`, `text_template` `New slot`, **`duration_ms` 5000**). Trash deletes (`DELETE`; group deletes children). Empty canvas: one hint, no fake sample slot. No jb2 visualizers. Text themes are the embedded banner set, not disk skins.
 
-**Canvas (center):** letterboxed `canvas_w`×`canvas_h` (`aspect-ratio` from those numbers, not a hardcoded 16/9). **Plot**, not program: enabled slots are dashed named boxes. **Select** fills that slot (a group fills its members) with overlay content (image/gif/video + filled `text_template`; `{user}` sample is `Ada`, same as Test). **Live** (`visible`, Test or HTTP) fills the same way plus the olive live mark. Grid, teal handles, layer names, group fill/tags (`GROUP` / `IN {group}`), and inspector group banner are composer chrome — not drawn in OBS. Tray overlay preview stays the transparent OBS page (program only). Pointer math in **canvas pixels**. Framing grid is SVG on the composer only. Selected box: teal outline, eight handles (n/s/e/w/nw/ne/sw/se). Drag move; handles resize. Min size 32×32. Clamp to canvas. Snap 12px to grid lines and to other slot edges/centers when Snap is on. While dragging, update the inspector numbers live; **`PUT /api/slots/{id}` on pointerup** (not per mousemove). Overlay in OBS does not need live follow during drag.
+**Canvas (center):** letterboxed `canvas_w`×`canvas_h` (`aspect-ratio` from those numbers, not a hardcoded 16/9). **Plot**, not program: enabled slots are dashed named boxes. **Select** fills that slot (a group fills its members) with overlay content (image/gif/video + filled `text_template`; `{user}` sample is `Ada`, same as Test). **Live** (`visible`, Test or HTTP) fills the same way plus the olive live mark. Grid, teal handles, layer names, group fill/tags (`GROUP` / `IN {group}`), and inspector group banner are composer chrome — not drawn in OBS. Tray overlay preview is program only (studio charcoal outside OBS; transparent in OBS). Pointer math in **canvas pixels**. Framing grid is SVG on the composer only. Selected box: teal outline, eight handles (n/s/e/w/nw/ne/sw/se). Drag move; handles resize. Min size 32×32. Clamp to canvas. Snap 12px to grid lines and to other slot edges/centers when Snap is on. While dragging, update the inspector numbers live; **`PUT /api/slots/{id}` on pointerup** (not per mousemove). Overlay in OBS does not need live follow during drag.
 
 **Inspector (right ~280px):** slot only — id, **label**, x y w h z (x/y and w/h share a two-column row; typing updates the box live; **`PUT` on change/blur** / pointerup). **type** first (`text` / `image` / `gif` / `video` / `audio` / `group`). Only knobs for that kind: text → template + theme; image/gif → file; video/audio → file + playback + volume; group → member list + Add member. Duration on the fireable slot (not on children). Assigning a video, audio, or gif file sets `duration_ms` to that file’s length. **Reset** restores that length, or 5000 for text, image, and group. **Save** / **Test** / **Stop** / copy trigger URL / **Duplicate** (top-level) / Trash sit in a strip pinned to the bottom of the pane while fields scroll (Ctrl+S / Cmd+S also Save). Test / Stop / copy URL use the group id for members. Text slots also get size, weight, fill, stroke, align, and fit. Fireable slots get motion. Text template field scrolls inside itself past a short max height. Empty selection: “Select a slot”. OBS credentials and autostart live in Settings, not here. Id is read-only. On a top-level slot it is the label in lowercase with dashes, and it updates as the label is typed. Members keep `{parent}-{n}` and are not fire links.
 
@@ -460,7 +460,7 @@ If `/api/state` polling fails, a full-window down banner: application not runnin
 
 Saving a label that changes the id replaces the slot (old fire URL 404s). Warn.
 
-Overlay page: vanilla `web/overlay/index.html` (+ css/js). No frameworks. Transparent; not this chrome.
+Overlay page: vanilla `web/overlay/index.html` (+ css/js). No frameworks. Transparent in OBS; studio charcoal in tray/browser (`html.is-preview`); not this chrome.
 
 ---
 

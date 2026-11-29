@@ -1319,6 +1319,24 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(css, `[data-flat="1"]`) || !strings.Contains(css, "transition: none") {
 		t.Fatal("video slot must not fade or transform")
 	}
+	if !strings.Contains(css, "background: transparent") {
+		t.Fatal("overlay default must stay transparent")
+	}
+	idxPrev := strings.Index(css, "html.is-preview body")
+	if idxPrev < 0 || !strings.Contains(css[idxPrev:], "radial-gradient") {
+		t.Fatal("studio charcoal only under html.is-preview body")
+	}
+	if strings.Contains(css[idxPrev:], "!important") {
+		t.Fatal("preview paint must not beat OBS transparent CSS")
+	}
+	if !strings.Contains(js, "function detectOBS") || !strings.Contains(js, "score >= 5") {
+		t.Fatal("overlay must detect OBS with the eight-signal gate")
+	}
+	addPreview := strings.Index(js, `classList.add("is-preview")`)
+	scoreGate := strings.Index(js, "score >= 5")
+	if addPreview < 0 || scoreGate < 0 || addPreview < scoreGate {
+		t.Fatal("is-preview only after the OBS score")
+	}
 	call := strings.LastIndex(tray, "allowAutoplay()")
 	nw := strings.Index(tray, "webview2.New")
 	if call < 0 || nw < 0 || call > nw || !strings.Contains(tray, "no-user-gesture-required") {
