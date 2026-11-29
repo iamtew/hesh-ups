@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,15 +16,16 @@ import (
 )
 
 type obsClient struct {
-	s      *Server
-	mu     sync.Mutex
-	conn   *websocket.Conn
-	online bool
-	scene  string
-	list   []string
-	wait   map[string]chan obsResp
-	cancel context.CancelFunc
-	kickCh chan struct{}
+	s       *Server
+	mu      sync.Mutex
+	conn    *websocket.Conn
+	online  bool
+	list    []string
+	canvasW int
+	canvasH int
+	wait    map[string]chan obsResp
+	cancel  context.CancelFunc
+	kickCh  chan struct{}
 }
 
 type obsResp struct {
@@ -71,10 +73,10 @@ func (o *obsClient) connected() bool {
 	return o.online
 }
 
-func (o *obsClient) scenes() ([]string, string) {
+func (o *obsClient) info() (scenes []string, w, h int) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return o.list, o.scene
+	return o.list, o.canvasW, o.canvasH
 }
 
 func (o *obsClient) loop(ctx context.Context) {
@@ -87,7 +89,8 @@ func (o *obsClient) loop(ctx context.Context) {
 		o.mu.Lock()
 		o.online = false
 		o.list = nil
-		o.scene = ""
+		o.canvasW = 0
+		o.canvasH = 0
 		if o.conn != nil {
 			o.conn.Close(websocket.StatusNormalClosure, "")
 			o.conn = nil
@@ -175,7 +178,7 @@ func (o *obsClient) session(ctx context.Context) error {
 		o.readLoop(ctx, c)
 		close(done)
 	}()
-	_, _ = o.request("GetSceneList", nil)
+	_ = o.refresh()
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -227,7 +230,6 @@ func (o *obsClient) readLoop(ctx context.Context, c *websocket.Conn) {
 					names = append(names, sc.SceneName)
 				}
 				o.list = names
-				o.scene = sl.CurrentProgramSceneName
 			}
 		}
 		o.mu.Unlock()
@@ -271,21 +273,72 @@ func obsAuth(password, salt, challenge string) string {
 	return base64.StdEncoding.EncodeToString(h2[:])
 }
 
-func (o *obsClient) ensureBrowserSource() error {
+func (o *obsClient) refresh() error {
 	raw, err := o.request("GetSceneList", nil)
 	if err != nil {
 		return err
 	}
 	var sl struct {
-		CurrentProgramSceneName string `json:"currentProgramSceneName"`
-		Scenes                  []struct {
+		Scenes []struct {
 			SceneName string `json:"sceneName"`
 		} `json:"scenes"`
 	}
 	_ = json.Unmarshal(raw, &sl)
-	if len(sl.Scenes) == 0 {
+	names := make([]string, 0, len(sl.Scenes))
+	for _, sc := range sl.Scenes {
+		names = append(names, sc.SceneName)
+	}
+	cw, ch := 0, 0
+	if vs, err := o.request("GetVideoSettings", nil); err == nil {
+		var v struct {
+			BaseWidth  int `json:"baseWidth"`
+			BaseHeight int `json:"baseHeight"`
+		}
+		if json.Unmarshal(vs, &v) == nil {
+			cw, ch = v.BaseWidth, v.BaseHeight
+		}
+	}
+	o.mu.Lock()
+	o.list = names
+	o.canvasW = cw
+	o.canvasH = ch
+	o.mu.Unlock()
+	return nil
+}
+
+func parseAttachScenes(raw string, all []string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return all
+	}
+	var want []string
+	if json.Unmarshal([]byte(raw), &want) != nil {
+		return all
+	}
+	sel := map[string]bool{}
+	for _, n := range want {
+		sel[n] = true
+	}
+	out := make([]string, 0, len(want))
+	for _, n := range all {
+		if sel[n] {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func (o *obsClient) ensureBrowserSource() error {
+	if err := o.refresh(); err != nil {
+		return err
+	}
+	o.mu.Lock()
+	all := append([]string(nil), o.list...)
+	o.mu.Unlock()
+	if len(all) == 0 {
 		return errors.New("no_scenes")
 	}
+	want := parseAttachScenes(o.s.setting("obs_attach_scenes"), all)
 	name := o.s.setting("obs_browser_source")
 	if name == "" {
 		name = "hesh-ups"
@@ -305,38 +358,42 @@ func (o *obsClient) ensureBrowserSource() error {
 	ch, _ := strconv.Atoi(o.s.setting("canvas_h"))
 	port := o.s.setting("port")
 	settings := map[string]any{
-		"url":                    "http://127.0.0.1:" + port + "/overlay/",
-		"width":                  cw,
-		"height":                 ch,
-		"css":                    "body { background-color: rgba(0,0,0,0) !important; margin: 0; overflow: hidden; }",
-		"shutdown":               false,
-		"restart_when_active":    false,
-		"reroute_audio":          true,
-		"fps":                    30,
-		"fps_custom":             false,
-		"webpage_control_level":  1,
+		"url":                   "http://127.0.0.1:" + port + "/overlay/",
+		"width":                 cw,
+		"height":                ch,
+		"css":                   "body { background-color: rgba(0,0,0,0) !important; margin: 0; overflow: hidden; }",
+		"shutdown":              false,
+		"restart_when_active":   false,
+		"reroute_audio":         true,
+		"fps":                   30,
+		"fps_custom":            false,
+		"webpage_control_level": 1,
 	}
-	created := false
+	exists := false
 	for _, in := range il.Inputs {
-		if in.InputName == name {
-			if in.InputKind != "browser_source" {
-				return errors.New("input_wrong_kind")
-			}
-			_, err = o.request("SetInputSettings", map[string]any{
-				"inputName":     name,
-				"overlay":       true,
-				"inputSettings": settings,
-			})
-			if err != nil {
-				return err
-			}
-			created = true
-			break
+		if in.InputName != name {
+			continue
 		}
+		if in.InputKind != "browser_source" {
+			return errors.New("input_wrong_kind")
+		}
+		_, err = o.request("SetInputSettings", map[string]any{
+			"inputName":     name,
+			"overlay":       true,
+			"inputSettings": settings,
+		})
+		if err != nil {
+			return err
+		}
+		exists = true
+		break
 	}
-	if !created {
+	if !exists {
+		if len(want) == 0 {
+			return nil
+		}
 		_, err = o.request("CreateInput", map[string]any{
-			"sceneName":        sl.CurrentProgramSceneName,
+			"sceneName":        want[0],
 			"inputName":        name,
 			"inputKind":        "browser_source",
 			"sceneItemEnabled": true,
@@ -346,7 +403,7 @@ func (o *obsClient) ensureBrowserSource() error {
 			return err
 		}
 	}
-	o.attachSourceToScenes(name, sl.Scenes)
+	o.syncSourceOnScenes(name, all, want)
 	return nil
 }
 
@@ -359,36 +416,85 @@ func sceneHasSource(items []string, name string) bool {
 	return false
 }
 
-func (o *obsClient) attachSourceToScenes(name string, scenes []struct {
-	SceneName string `json:"sceneName"`
-}) {
-	for _, sc := range scenes {
-		raw, err := o.request("GetSceneItemList", map[string]any{"sceneName": sc.SceneName})
+type obsSceneItem struct {
+	SourceName     string `json:"sourceName"`
+	SceneItemId    int    `json:"sceneItemId"`
+	SceneItemIndex int    `json:"sceneItemIndex"`
+}
+
+func (o *obsClient) syncSourceOnScenes(name string, all, want []string) {
+	keep := map[string]bool{}
+	for _, n := range want {
+		keep[n] = true
+	}
+	stack := o.s.setting("obs_stack")
+	if stack != "back" {
+		stack = "front"
+	}
+	for _, scene := range all {
+		raw, err := o.request("GetSceneItemList", map[string]any{"sceneName": scene})
 		if err != nil {
 			continue
 		}
 		var items struct {
-			SceneItems []struct {
-				SourceName string `json:"sourceName"`
-			} `json:"sceneItems"`
+			SceneItems []obsSceneItem `json:"sceneItems"`
 		}
 		_ = json.Unmarshal(raw, &items)
-		names := make([]string, 0, len(items.SceneItems))
+		id := 0
+		found := false
 		for _, it := range items.SceneItems {
-			names = append(names, it.SourceName)
+			if it.SourceName == name {
+				found = true
+				id = it.SceneItemId
+				break
+			}
 		}
-		if sceneHasSource(names, name) {
+		if keep[scene] {
+			if !found {
+				cr, err := o.request("CreateSceneItem", map[string]any{
+					"sceneName":        scene,
+					"sourceName":       name,
+					"sceneItemEnabled": true,
+				})
+				if err != nil {
+					continue
+				}
+				var created struct {
+					SceneItemId int `json:"sceneItemId"`
+				}
+				_ = json.Unmarshal(cr, &created)
+				id = created.SceneItemId
+			}
+			if id != 0 {
+				o.setStack(scene, id, stack)
+			}
 			continue
 		}
-		_, _ = o.request("CreateSceneItem", map[string]any{
-			"sceneName":        sc.SceneName,
-			"sourceName":       name,
-			"sceneItemEnabled": true,
-		})
+		if found {
+			_, _ = o.request("RemoveSceneItem", map[string]any{
+				"sceneName":   scene,
+				"sceneItemId": id,
+			})
+		}
 	}
 }
 
-func (o *obsClient) setScene(name string) error {
-	_, err := o.request("SetCurrentProgramScene", map[string]any{"sceneName": name})
-	return err
+func (o *obsClient) setStack(scene string, id int, stack string) {
+	raw, err := o.request("GetSceneItemList", map[string]any{"sceneName": scene})
+	if err != nil {
+		return
+	}
+	var items struct {
+		SceneItems []obsSceneItem `json:"sceneItems"`
+	}
+	_ = json.Unmarshal(raw, &items)
+	idx := 0
+	if stack != "back" && len(items.SceneItems) > 0 {
+		idx = len(items.SceneItems) - 1
+	}
+	_, _ = o.request("SetSceneItemIndex", map[string]any{
+		"sceneName":      scene,
+		"sceneItemId":    id,
+		"sceneItemIndex": idx,
+	})
 }

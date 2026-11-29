@@ -107,8 +107,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/popup/{id}", s.authed(s.handleFire))
 	mux.HandleFunc("POST /api/obs/browser-source", s.handleBrowserSource)
 	mux.HandleFunc("GET /api/obs/scenes", s.handleScenes)
-	mux.HandleFunc("GET /api/obs/scene/{name}", s.authed(s.handleSwitchScene))
-	mux.HandleFunc("POST /api/obs/scene/{name}", s.authed(s.handleSwitchScene))
 	mux.HandleFunc("GET /ws", s.handleWS)
 	mux.HandleFunc("GET /overlay", redirectSlash)
 	mux.HandleFunc("GET /composer", redirectSlash)
@@ -193,13 +191,13 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.mu.Unlock()
-	scenes, cur := s.obs.scenes()
+	scenes, ow, oh := s.obs.info()
 	if scenes == nil {
 		scenes = []string{}
 	}
 	writeJSON(w, 200, map[string]any{
 		"canvas": map[string]int{"w": cw, "h": ch},
-		"obs":    map[string]any{"connected": s.obs.connected(), "scenes": scenes, "current_scene": cur},
+		"obs":    map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
 		"slots":  slots,
 		"events": s.recentEvents(50),
 	})
@@ -521,7 +519,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		if k == "bind" || k == "port" {
 			restart = true
 		}
-		if strings.HasPrefix(k, "obs_") {
+		if k == "obs_host" || k == "obs_port" || k == "obs_password" {
 			obsKick = true
 		}
 		_ = s.setSetting(k, v)
@@ -601,26 +599,18 @@ func (s *Server) handleBrowserSource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleScenes(w http.ResponseWriter, r *http.Request) {
-	scenes, cur := s.obs.scenes()
+	if s.obs.connected() {
+		_ = s.obs.refresh()
+	}
+	scenes, ow, oh := s.obs.info()
 	if scenes == nil {
 		scenes = []string{}
 	}
-	writeJSON(w, 200, map[string]any{"connected": s.obs.connected(), "scenes": scenes, "current_scene": cur})
-}
-
-func (s *Server) handleSwitchScene(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	if !s.obs.connected() {
-		writeErr(w, 503, "obs_disconnected", "obs disconnected")
-		return
-	}
-	if err := s.obs.setScene(name); err != nil {
-		writeErr(w, 404, "unknown_slot", err.Error())
-		return
-	}
-	_ = s.setSetting("last_scene", name)
-	s.logEvent("scene", "", name, "ok")
-	writeJSON(w, 200, map[string]any{"ok": true})
+	writeJSON(w, 200, map[string]any{
+		"connected": s.obs.connected(),
+		"scenes":    scenes,
+		"canvas":    map[string]int{"w": ow, "h": oh},
+	})
 }
 
 func (s *Server) broadcastConfig() {

@@ -401,6 +401,39 @@ func TestR11OBSOptional(t *testing.T) {
 	if res.StatusCode != 503 {
 		t.Fatal(res.StatusCode)
 	}
+	var sc map[string]any
+	getJSON(t, ts, "/api/obs/scenes", &sc)
+	if sc["connected"] != false {
+		t.Fatal(sc)
+	}
+	can, _ := sc["canvas"].(map[string]any)
+	if can["w"] != float64(0) || can["h"] != float64(0) {
+		t.Fatal(sc)
+	}
+	res, _ = doJSON(t, "POST", ts+"/api/obs/scene/Cam", nil)
+	if res.StatusCode != 404 {
+		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestParseAttachScenes(t *testing.T) {
+	all := []string{"Cam", "BRB", "Starting"}
+	got := parseAttachScenes("", all)
+	if len(got) != 3 || got[0] != "Cam" {
+		t.Fatal(got)
+	}
+	got = parseAttachScenes("[]", all)
+	if len(got) != 0 {
+		t.Fatal(got)
+	}
+	got = parseAttachScenes(`["BRB","Nope"]`, all)
+	if len(got) != 1 || got[0] != "BRB" {
+		t.Fatal(got)
+	}
+	got = parseAttachScenes("not-json", all)
+	if len(got) != 3 {
+		t.Fatal(got)
+	}
 }
 
 func TestR12Snapshot(t *testing.T) {
@@ -782,6 +815,15 @@ func TestGetSettings(t *testing.T) {
 	}
 	if kv["obs_host"] != "127.0.0.1" {
 		t.Fatal(kv["obs_host"])
+	}
+	if kv["obs_stack"] != "front" {
+		t.Fatal(kv["obs_stack"])
+	}
+	if kv["obs_attach_scenes"] != "" {
+		t.Fatal(kv["obs_attach_scenes"])
+	}
+	if _, ok := kv["last_scene"]; ok {
+		t.Fatal("last_scene dropped")
 	}
 }
 
@@ -1281,6 +1323,20 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	nw := strings.Index(tray, "webview2.New")
 	if call < 0 || nw < 0 || call > nw || !strings.Contains(tray, "no-user-gesture-required") {
 		t.Fatal("autoplay policy must be set before any WebView")
+	}
+	if strings.Contains(obs, "SetCurrentProgramScene") {
+		t.Fatal("OBS must not switch scenes")
+	}
+	if !strings.Contains(obs, "GetVideoSettings") || !strings.Contains(obs, "SetSceneItemIndex") {
+		t.Fatal("Match OBS canvas and stack")
+	}
+	comp := mustRead(t, "web/composer/app.js")
+	html := mustRead(t, "web/composer/index.html")
+	if strings.Contains(html, "obs-switch") || strings.Contains(comp, "/api/obs/scene/") {
+		t.Fatal("no scene Switch")
+	}
+	if !strings.Contains(html, "Match OBS") || !strings.Contains(html, "Front") {
+		t.Fatal("Match OBS and Front/Back")
 	}
 	route := strings.Index(obs, `"reroute_audio":`)
 	if route < 0 {
