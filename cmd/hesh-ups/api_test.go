@@ -1374,6 +1374,15 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	comp := mustRead(t, "web/composer/app.js")
 	html := mustRead(t, "web/composer/index.html")
+	if strings.Contains(comp, "stage.style.transform") || strings.Contains(comp, "stage.style.zoom") {
+		t.Fatal("zoom the plot fill, not the stage")
+	}
+	if strings.Contains(comp, "scale(") {
+		t.Fatal("canvas transform scale blanks video")
+	}
+	if !strings.Contains(comp, "fill.style.zoom") {
+		t.Fatal("composer plot fill must layout in canvas pixels then zoom")
+	}
 	if strings.Contains(html, "obs-switch") || strings.Contains(comp, "/api/obs/scene/") {
 		t.Fatal("no scene Switch")
 	}

@@ -8,7 +8,7 @@ Three areas: the list of slots, the canvas, and the panel on the right. File men
 
 ## Layout vs stream
 
-The dashed boxes are where popups will sit. They are not what viewers see.
+The dashed boxes are where popups will sit. They are not what viewers see. The slot name sits above the box, not inside the popup. Click-preview type is laid out in canvas pixels, the same as Overlay.
 
 Click a slot to preview it. Sample text uses the name Ada, the same as **Test**. Click a group to preview the whole group.
 
