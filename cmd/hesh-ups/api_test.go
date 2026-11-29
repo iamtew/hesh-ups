@@ -1359,9 +1359,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 		t.Fatal("is-preview only after the OBS score")
 	}
 	call := strings.LastIndex(tray, "allowAutoplay()")
-	nw := strings.Index(tray, "webview2.New")
+	nw := strings.Index(tray, "webview2.NewWithOptions")
 	if call < 0 || nw < 0 || call > nw || !strings.Contains(tray, "no-user-gesture-required") {
 		t.Fatal("autoplay policy must be set before any WebView")
+	}
+	if !strings.Contains(tray, "LockOSThread") || !strings.Contains(tray, "DataPath") {
+		t.Fatal("each WebView needs its own OS thread and user-data folder")
 	}
 	if strings.Contains(obs, "SetCurrentProgramScene") {
 		t.Fatal("OBS must not switch scenes")

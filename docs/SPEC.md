@@ -93,7 +93,7 @@ Stdlib `net/http`, `database/sql`, `embed`. No ORM. No extra HTTP framework. No 
 
 Just for build/test. Do not add a second WS lib or a Wails/Fyne shell.
 
-HTTP server and OBS client run on goroutines. **`systray.Run` is `main()`.** The tray click loop must not wait on WebView `Run()` (spawn a goroutine per window). Several surfaces may be open at once; a second Open window for the same surface is a no-op. If WebView2 is missing: a native error dialog, then exit. Do not hang.
+HTTP server and OBS client run on goroutines. **`systray.Run` is `main()`.** The tray click loop must not wait on WebView `Run()` (spawn a goroutine per window, `runtime.LockOSThread`). Several surfaces may be open at once; each Open window uses its own WebView2 user-data folder under the data dir (`wv-composer`, `wv-triggers`, `wv-overlay`). A second Open window for the same surface is a no-op. If WebView2 is missing: a native error dialog, then exit. Do not hang.
 
 The **shipped** exe (Start Menu, zip, MSI, Run at login) is a Windows GUI process (`-H windowsgui`). It MUST run from the tray with no console. Closing a terminal MUST NOT quit it. `just run` MAY attach a console for Clankers; that is not the product.
 

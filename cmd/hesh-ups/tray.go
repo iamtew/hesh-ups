@@ -6,6 +6,8 @@ import (
 	"embed"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -151,11 +153,11 @@ func openSurface(s *Server, surface string) {
 	base := httpBase(s)
 	switch surface {
 	case "composer":
-		go openView("Composer", base+"/composer/", 1280, 800)
+		go openView("Composer", base+"/composer/", s.dataDir, 1280, 800)
 	case "triggers":
-		go openView("Triggers", base+"/triggers/", 640, 760)
+		go openView("Triggers", base+"/triggers/", s.dataDir, 640, 760)
 	case "overlay":
-		go openView("Overlay", base+"/overlay/", 1280, 720)
+		go openView("Overlay", base+"/overlay/", s.dataDir, 1280, 720)
 	}
 }
 
@@ -203,7 +205,11 @@ func allowAutoplay() {
 	_ = os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", next)
 }
 
-func openView(title, url string, w, h int) {
+func openView(title, url, dataDir string, w, h int) {
+	// One OS thread + one WebView2 user-data folder per window. A shared
+	// folder makes go-webview2 log.Fatal when the second environment fails.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	allowAutoplay()
 	slot := liveView(title)
 	viewMu.Lock()
@@ -212,7 +218,9 @@ func openView(title, url string, w, h int) {
 		return
 	}
 	viewMu.Unlock()
-	wv := webview2.New(false)
+	wv := webview2.NewWithOptions(webview2.WebViewOptions{
+		DataPath: filepath.Join(dataDir, "wv-"+strings.ToLower(title)),
+	})
 	if wv == nil {
 		messageBox("hesh-ups", "WebView2 is required.")
 		os.Exit(1)
