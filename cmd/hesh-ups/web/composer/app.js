@@ -140,19 +140,35 @@
     if (st) st.textContent = connected ? "Connected" : "Disconnected";
   }
 
-  function fillScenes(obs) {
-    var sc = document.getElementById("obs-scene");
-    var cur = sc.value;
-    sc.innerHTML = "";
+  function fillObsMeta(obs) {
+    var size = document.getElementById("obs-size");
+    var match = document.getElementById("obs-match");
+    var box = document.getElementById("obs-scenes");
+    var cw = obs && obs.canvas ? obs.canvas.w : 0;
+    var ch = obs && obs.canvas ? obs.canvas.h : 0;
+    var on = obs && obs.connected && cw > 0 && ch > 0;
+    size.textContent = on ? ("OBS canvas " + cw + "×" + ch) : "OBS canvas unknown";
+    match.disabled = !on;
+    match.dataset.w = on ? String(cw) : "";
+    match.dataset.h = on ? String(ch) : "";
+    var saved = [];
+    try {
+      saved = JSON.parse(document.getElementById("obs-attach").value || "[]");
+    } catch (e) {
+      saved = [];
+    }
+    var all = !document.getElementById("obs-attach").value;
+    box.innerHTML = "";
     (obs && obs.scenes ? obs.scenes : []).forEach(function (name) {
-      var o = document.createElement("option");
-      o.value = name;
-      o.textContent = name;
-      if (name === (obs.current_scene || cur)) o.selected = true;
-      sc.appendChild(o);
+      var lab = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = name;
+      cb.checked = all || saved.indexOf(name) >= 0;
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(" " + name));
+      box.appendChild(lab);
     });
-    sc.disabled = !obs || !obs.connected;
-    document.getElementById("obs-switch").disabled = sc.disabled;
   }
 
   function applyGridFlags(flags, snap) {
@@ -676,10 +692,10 @@
 
   function render() {
     setObsPill(state.obs && state.obs.connected);
-    fillScenes(state.obs);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
     document.getElementById("btn1080").className = state.canvas.w === 1920 ? "sel" : "";
     hint.style.display = state.slots.length ? "none" : "block";
+    stage.style.setProperty("--canvas-w", String(state.canvas.w));
     stage.style.setProperty("--canvas-h", String(state.canvas.h));
     paintGrid();
     function layerRow(s) {
@@ -952,11 +968,25 @@
     document.getElementById("obs-port").value = kv.obs_port || "";
     document.getElementById("obs-pass").value = kv.obs_password || "";
     document.getElementById("obs-src").value = kv.obs_browser_source || "";
+    document.getElementById("obs-attach").value = kv.obs_attach_scenes || "";
+    document.getElementById("obs-stack").value = kv.obs_stack === "back" ? "back" : "front";
     document.getElementById("autostart").checked = kv.autostart === "1";
     document.getElementById("app-token").value = kv.token || "";
     document.getElementById("obs-msg").textContent = "";
     token = kv.token || "";
     if (!gridReady) applyGridFlags(kv.composer_grid, kv.composer_snap);
+  }
+
+  function attachScenesJSON() {
+    var inputs = document.querySelectorAll("#obs-scenes input[type=checkbox]");
+    if (!inputs.length) {
+      return document.getElementById("obs-attach").value || "";
+    }
+    var names = [];
+    inputs.forEach(function (el) {
+      if (el.checked) names.push(el.value);
+    });
+    return JSON.stringify(names);
   }
 
   function settingsPayload() {
@@ -965,6 +995,8 @@
       obs_port: document.getElementById("obs-port").value,
       obs_password: document.getElementById("obs-pass").value,
       obs_browser_source: document.getElementById("obs-src").value,
+      obs_attach_scenes: attachScenesJSON(),
+      obs_stack: document.getElementById("obs-stack").value === "back" ? "back" : "front",
       autostart: document.getElementById("autostart").checked ? "1" : "0",
       token: document.getElementById("app-token").value,
     };
@@ -987,6 +1019,12 @@
       return r.json();
     }).then(function (kv) {
       fillSettings(kv);
+      return fetch("/api/obs/scenes");
+    }).then(function (r) {
+      if (!r || !r.ok) return { connected: false, scenes: [], canvas: { w: 0, h: 0 } };
+      return r.json();
+    }).then(function (obs) {
+      fillObsMeta(obs);
     }).catch(function () {
       setStatus("Could not load settings");
     });
@@ -1209,16 +1247,15 @@
     });
   });
 
-  document.getElementById("obs-switch").addEventListener("click", function () {
-    var name = document.getElementById("obs-scene").value;
-    if (!name) {
-      setStatus("No scene");
-      return;
-    }
-    fetch("/api/obs/scene/" + encodeURIComponent(name) + tokenQuery(), { method: "POST" }).then(function (r) {
-      if (r.ok) setStatus("Scene " + name);
-      else errMsg(r).then(setStatus);
-    }).catch(function () { setStatus("Scene switch failed"); });
+  document.getElementById("obs-match").addEventListener("click", function () {
+    var w = document.getElementById("obs-match").dataset.w;
+    var h = document.getElementById("obs-match").dataset.h;
+    if (!w || !h) return;
+    fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ canvas_w: w, canvas_h: h }),
+    }).then(load);
   });
   document.getElementById("obs-pill").addEventListener("click", function () { openSettings("obs"); });
   document.getElementById("obs-browser").addEventListener("click", function () {
@@ -1372,7 +1409,6 @@
           paintSlotTree(cur);
         });
         setObsPill(s.obs && s.obs.connected);
-        fillScenes(s.obs);
       }).catch(function () {
         downBanner.hidden = false;
       });

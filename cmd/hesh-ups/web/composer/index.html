@@ -40,9 +40,24 @@
               <label>Password <input id="obs-pass" type="password" autocomplete="off" spellcheck="false" /></label>
               <label>Browser Source name <input id="obs-src" type="text" autocomplete="off" spellcheck="false" /></label>
               <p id="obs-status" class="settings-hint">Disconnected</p>
+              <input type="hidden" id="obs-attach" value="" />
+              <p id="obs-size" class="settings-hint">OBS canvas unknown</p>
+              <div class="settings-actions">
+                <button type="button" id="obs-match" disabled>
+                  <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-desktop"></use></svg> Match OBS
+                </button>
+              </div>
+              <p class="settings-hint">Scenes that get the Browser Source</p>
+              <div id="obs-scenes"></div>
+              <label>Stack
+                <select id="obs-stack">
+                  <option value="front">Front</option>
+                  <option value="back">Back</option>
+                </select>
+              </label>
               <div class="settings-actions">
                 <button type="button" id="obs-browser">
-                  <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-browser"></use></svg> Create / update Browser Source on all scenes
+                  <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-browser"></use></svg> Create / update Browser Source
                 </button>
               </div>
               <p id="obs-msg" class="settings-hint"></p>
@@ -103,10 +118,6 @@
           </button>
           <button type="button" id="stop-all">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-x"></use></svg> Stop all
-          </button>
-          <select id="obs-scene" aria-label="OBS scene"></select>
-          <button type="button" id="obs-switch">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-layers-intersect"></use></svg> Switch
           </button>
           <button type="button" id="obs-pill" title="OBS connection settings">
             <span class="dot" aria-hidden="true"></span>

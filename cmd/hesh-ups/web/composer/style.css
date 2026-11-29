@@ -61,7 +61,8 @@ body.admin input[type="checkbox"] { width: auto; }
 #bar button, .bar-overlay button {
   display: inline-flex; align-items: center; gap: 6px; width: auto;
 }
-#bar #obs-scene { width: 10em; }
+#obs-scenes { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; max-height: 12em; overflow: auto; }
+#obs-scenes label { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
 #bar-status { font-size: 12px; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #grid-toggles {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px;
@@ -158,9 +159,10 @@ body.admin input[type="checkbox"] { width: auto; }
 #stage {
   position: relative;
   container-type: size;
+  --canvas-w: 1920;
   --canvas-h: 1080;
-  width: min(100%, calc((100vh - 80px) * 16 / 9));
-  aspect-ratio: 16 / 9;
+  width: min(100%, calc((100vh - 80px) * var(--canvas-w) / var(--canvas-h)));
+  aspect-ratio: var(--canvas-w) / var(--canvas-h);
   max-height: 90%;
   background: #111;
   border-radius: var(--r);
