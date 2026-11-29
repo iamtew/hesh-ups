@@ -55,6 +55,8 @@ icon-docs:
     if (-not (Get-Command magick -ErrorAction SilentlyContinue)) { Write-Error "magick not on PATH"; exit 1 }
     if (-not (Test-Path docs/img)) { New-Item -ItemType Directory -Path docs/img | Out-Null }
     Copy-Item -Force assets/logo.png docs/img/logo.png
+    magick assets/logo.png -resize 128x128 docs/img/logo-128.png
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     magick assets/logo.png -define icon:auto-resize=48,32,16 docs/favicon.ico
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

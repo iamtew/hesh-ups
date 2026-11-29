@@ -1,17 +1,37 @@
-# hesh-ups
+# Hesh Ups
 
-![hesh-ups](assets/logo.png)
+<img src="docs/img/logo-128.png" alt="hesh-ups" width="96" height="96">
 
-Named, laid-out popup overlay for OBS. One operator, one Windows box, localhost HTTP.
+Place your popups once. A link shows them on stream in OBS.
 
-Install: [latest Release](https://github.com/iamtew/hesh-ups/releases/latest) (Windows zip or MSI).
+Windows tray app. One operator, one box, localhost HTTP.
+
+[Download](https://github.com/iamtew/hesh-ups/releases/latest) · [Website](https://iamtew.github.io/hesh-ups/) · Documentation: [site](https://iamtew.github.io/hesh-ups/docs.html) · [files](docs/md/overview.md)
+
+## Jobs
+
+- **Place** boxes in Composer. Text, image, gif, video, audio, or a group.
+- **Fire** and **Stop** from Triggers, or paste the same link into Streamer.bot or Stream Deck.
+- **One** see-through Browser Source in OBS. Sound is included.
+
+## First stream
+
+1. Open **Hesh Ups** from the Start Menu. You get a tray icon, no black window.
+2. In OBS: Tools → WebSocket Server Settings → turn it on. Paste the password into Composer **Settings → OBS**.
+3. **Create / update Browser Source** in Composer Settings, or add it by hand. Tick which scenes get it.
+4. In Composer: **+** a slot, then **Test**. Overlay preview and OBS should show it.
+5. Tray **Triggers**: **Copy fire URL** into Streamer.bot or Stream Deck.
+
+Running (Windows warning, tray menu): [site](https://iamtew.github.io/hesh-ups/docs.html#running) · [file](docs/md/running.md)
+
+Twitch chat, TTS, donations, goals, and chat boxes stay in Streamer.bot. Windows only.
+
+## Build
 
 ```
 just run
 just test
 just build-dist
 ```
-
-Operator manual: [docs/md/overview.md](docs/md/overview.md) (file) and [docs/index.html](docs/index.html) (site).
 
 MIT — see [LICENSE](LICENSE).

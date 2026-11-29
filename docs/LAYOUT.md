@@ -111,7 +111,7 @@ Origin: `https://iamtew.github.io/hesh-ups/` (or the Pages URL of the repo).
 
 `docs.js` MUST `fetch("md/" + id + ".md")`, rewrite sibling `name.md` links to `#name`, rewrite `../img/` to `img/` (jb2). Markdown MUST keep those relative links so GitHub and editors work without the viewer.
 
-Landing MUST link Documentation to `docs.html`. README MUST link `docs/md/overview.md` (file) and `docs/index.html` (site).
+Landing MUST link Documentation to `docs.html`. README MUST link the Pages origin for the site (`https://iamtew.github.io/hesh-ups/`, docs at `/docs.html`), and `docs/md/*.md` for files. MUST NOT treat `docs/index.html` as the GitHub README site link (that blob is HTML source).
 
 ### 5.2 Required tree
 
@@ -125,6 +125,7 @@ docs/
   favicon.ico             # derived: just icon-docs
   img/
     logo.png              # derived: copy of assets/logo.png
+    logo-128.png          # derived: README mark; magick 128x128
   md/
     overview.md
     running.md
@@ -279,7 +280,7 @@ PowerShell. `default` → `just --list`.
 | `build-dist` | `package` + zip + MSI |
 | `clean` | delete `dist/`; `go clean` |
 | `icon` | `icon-docs` + `icon-web` + `icon-app` from `assets/logo.png` |
-| `icon-docs` | copy `docs/img/logo.png`; magick `docs/favicon.ico` |
+| `icon-docs` | copy `docs/img/logo.png`; magick `docs/img/logo-128.png`; magick `docs/favicon.ico` |
 | `icon-web` | magick 32px `cmd/hesh-ups/web/composer/favicon.png` |
 | `icon-app` | magick `cmd/hesh-ups/icon.ico`; rsrc `.syso` |
 
@@ -291,7 +292,7 @@ MUST NOT add recipes that emit a website outside `docs/`.
 
 ## 11. README and AGENTS
 
-README: one paragraph, latest Release, `just run` / `just test` / `just build-dist`, links to `docs/md/overview.md` and `docs/index.html`, license. Landing Download is that same Release URL.
+README: product page for GitHub visitors. 96px mark (`docs/img/logo-128.png`), lede, Download (latest Release URL, same as landing), Website (Pages origin), Documentation (Pages `docs.html` and `docs/md/overview.md`), Jobs, First stream, Running (Pages `#running` and `docs/md/running.md`), not-this-app line, Build (`just run` / `just test` / `just build-dist`) last, license.
 
 AGENTS.md: `docs/SPEC.md` + this layout; Meat Bag is the user; `master`; **ship it** = commit + push; no PRs unless asked.
 
