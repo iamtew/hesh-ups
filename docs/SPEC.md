@@ -262,7 +262,7 @@ Media library is the `media/` directory (`GET /api/media` lists it). No extra ta
 
 1. Open SQLite (`HESH_UPS_DB` or default path). Create/migrate. Ensure `media/` exists.
 2. `Serve(bind:port)`. If that listen fails (port in use or permission): log the error (file + stderr), native error dialog, `os.Exit(1)`. That is the single-instance rule — no mutex, no second listen in the product process. `go test` calls that same `Serve` on `127.0.0.1:0` with a temp DB. It does not bind `:18745`.
-3. Connect obs-websocket in the background; reconnect with backoff. Tray/composer show connected or not. Tests MUST NOT start systray or WebView.
+3. Connect obs-websocket in the background; reconnect with backoff. Tray/composer show connected or not. Tests MUST NOT start systray or WebView. Tray start opens Composer **Open window**. Overlay preview and Triggers stay closed until asked. Closing Composer does not reopen it.
 4. Overlay clients subscribe to `/ws`. On connect: send `config` (canvas + all slots) then `snapshot` (currently visible).
 5. Fire: reject if `enabled=0` (`404` `unknown_slot` — URL dead while the eye is off). Merge vars, render text, bump `seq`, mark visible, log, broadcast `show` (include `volume`). Duration timer if set. Retrigger restarts media, text, `seq`, timer. Persist/delete `visible` per table rules. Stop / stop_all / duration / matching `ended` clear memory, `visible` row, and broadcast.
 6. Overlay sends `{"type":"ended","slot":"logo","seq":3}` when play-once video/audio finishes. Server stops only if that slot is visible and `seq` matches the last fire.
@@ -571,7 +571,7 @@ Not in product: OBS hotkeys, Media Sources, auto hide of this source, vendor req
 
 Embedded `cmd/hesh-ups/icon.ico` (from `just icon` / `assets/logo.png`) for the tray notification glyph. Exe PE icon is `rsrc_windows_amd64.syso`. Menu items set Tabler `.ico` from `cmd/hesh-ups/icons/` via `MenuItem.SetIcon`. Overlay page has no chrome icons.
 
-- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (~1280×800); **Open in browser** — same URL in the system browser
+- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (~1280×800); runs at tray start. **Open in browser** — same URL in the system browser
 - **Triggers** ▸ **Open window** — WebView `http://127.0.0.1:{port}/triggers/` (~640×760); **Open in browser** — same URL in the system browser
 - **Overlay preview** ▸ **Open window** — WebView `/overlay/` (1280×720 unless canvas fits); **Open in browser** — same URL in the system browser
 - **OBS: connected** / **OBS: disconnected** — label

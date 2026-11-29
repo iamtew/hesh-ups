@@ -140,6 +140,7 @@ func onReady(s *Server) {
 			}
 		}
 	}()
+	go openView("Composer", base+"/composer/", 1280, 800)
 }
 
 func openBrowser(url string) {
