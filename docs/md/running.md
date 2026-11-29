@@ -18,7 +18,7 @@ If it does:
 
 1. Open **Hesh Ups** from the Start Menu. Tray icon, no black window.
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
-3. **Create/update Browser Source**. That puts `hesh-ups` on every scene.
+3. **Create / update Browser Source** in Composer Settings, or add a Browser Source by hand. Tick which scenes get it. **Match OBS** if the plot should match the OBS canvas.
 4. In Composer: **+** a slot, then **Test**. Tray **Overlay preview** and the OBS source should show it.
 5. Tray **Triggers**: **Copy fire URL** into Streamer.bot or Stream Deck. Leave the token in Settings empty unless you set one on purpose.
 
@@ -32,4 +32,4 @@ If it does:
 - Open data folder
 - Exit
 
-You only add **one** Browser Source, named `hesh-ups`. Composer can create it. Address `http://127.0.0.1:18745/overlay/`. Size matches your canvas (1920×1080 unless you changed it). Turn on **Control audio via OBS**. That address only works on this PC.
+You only add **one** Browser Source, named `hesh-ups`. Composer can create it, or you can add it by hand. Address `http://127.0.0.1:18745/overlay/`. Size matches your canvas (1920×1080 unless you changed it or used **Match OBS**). Turn on **Control audio via OBS**. That address only works on this PC.

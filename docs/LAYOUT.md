@@ -156,7 +156,7 @@ docs/
 | `triggers.md` | Fire/stop list, copy trigger URLs |
 | `overlay.md` | Canvas, overlay page, WebSocket |
 | `http.md` | Trigger URLs, token, hide |
-| `obs.md` | obs-websocket, source setup, scenes |
+| `obs.md` | obs-websocket, Browser Source, Match OBS |
 | `credits.md` | Vendored Tabler + marked + fonts notices |
 
 ### 5.3 SPEC

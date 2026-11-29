@@ -53,4 +53,4 @@ Video and audio: once, or loop. An olive mark means the slot is on screen.
 
 **Test** uses the same link Streamer.bot will use. **Stop** is next to it. Copy that link, or use the full list on [Triggers](triggers.md).
 
-Scene switch and **Stop all** are on the top bar. OBS password and the Browser Source live in Settings, not on the slot.
+**Stop all** is on the top bar. OBS password, **Match OBS**, which scenes get the source, **Front** / **Back**, and **Create / update Browser Source** live in Settings, not on the slot.

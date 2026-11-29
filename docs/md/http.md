@@ -25,4 +25,4 @@ Anything after `?` can fill `{curly braces}` in the text. `{user}`, `{amount}`, 
 
 If you set a token in Composer **Settings**, the link Triggers copies already includes it. Leave the token empty unless you want that.
 
-Changing scenes is separate. See [OBS](obs.md).
+The overlay Browser Source is optional setup. See [OBS](obs.md).

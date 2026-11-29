@@ -2,7 +2,7 @@
 
 This is the see-through page OBS shows. Tray **Overlay preview** is the same page. It stays empty until a slot fires. The Composer canvas is your layout, not this page.
 
-Add **one** Browser Source the size of your canvas (1920×1080 unless you changed it). When you move a box and save, the stream updates. You do not reload the source.
+Add **one** Browser Source the size of your canvas (1920×1080 unless you changed it or used **Match OBS**). Composer can create it, or you can add it by hand. When you move a box and save, the stream updates. You do not reload the source.
 
 ## Sound
 
