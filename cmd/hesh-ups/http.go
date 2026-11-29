@@ -39,6 +39,7 @@ type Server struct {
 	// Tests stub these; tray sets real ones. Nil = 204 and do nothing.
 	onQuit     func()
 	onHelp     func()
+	openView   func(surface string)
 	closeViews func()
 }
 
@@ -98,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings", s.handleSettings)
 	mux.HandleFunc("POST /api/quit", s.handleQuit)
 	mux.HandleFunc("POST /api/view/close", s.handleViewClose)
+	mux.HandleFunc("POST /api/view/open", s.handleViewOpen)
 	mux.HandleFunc("POST /api/help", s.handleHelp)
 	mux.HandleFunc("GET /api/popup/stop_all", s.authed(s.handleStopAll))
 	mux.HandleFunc("POST /api/popup/stop_all", s.authed(s.handleStopAll))
@@ -490,6 +492,26 @@ func (s *Server) handleQuit(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleViewClose(w http.ResponseWriter, r *http.Request) {
 	if s.closeViews != nil {
 		s.closeViews()
+	}
+	w.WriteHeader(204)
+}
+
+func (s *Server) handleViewOpen(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Surface string `json:"surface"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, 400, "invalid_slot", "invalid json")
+		return
+	}
+	switch body.Surface {
+	case "composer", "triggers", "overlay":
+	default:
+		writeErr(w, 400, "invalid_slot", "unknown surface")
+		return
+	}
+	if s.openView != nil {
+		s.openView(body.Surface)
 	}
 	w.WriteHeader(204)
 }

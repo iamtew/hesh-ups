@@ -16,7 +16,7 @@ If it does:
 
 ## First stream
 
-1. Open **Hesh Ups** from the Start Menu. Tray icon, no black window.
+1. Open **Hesh Ups** from the Start Menu. Tray icon, Composer window. No black console.
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
 3. **Create / update Browser Source** in Composer Settings, or add a Browser Source by hand. Tick which scenes get it. **Match OBS** if the plot should match the OBS canvas.
 4. In Composer: **+** a slot, then **Test**. Tray **Overlay preview** and the OBS source should show it.
@@ -24,7 +24,7 @@ If it does:
 
 ## Tray
 
-- Composer — place the boxes. **Open window** or **Open in browser**
+- Composer — place the boxes. Opens at start. **Open window** or **Open in browser** if you closed it. Bar **Triggers** / **Overlay preview** open those windows.
 - Triggers — Fire, Stop, and copy the links. **Open window** or **Open in browser**
 - Overlay preview — what OBS shows. Empty until something fires. **Open window** or **Open in browser**
 - OBS connected / disconnected

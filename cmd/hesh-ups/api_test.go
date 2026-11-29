@@ -860,6 +860,27 @@ func TestViewCloseAndHelp(t *testing.T) {
 	}
 }
 
+func TestViewOpen(t *testing.T) {
+	s, ts := testSrv(t)
+	var got []string
+	s.openView = func(surface string) { got = append(got, surface) }
+	res, _ := doJSON(t, "POST", ts+"/api/view/open", map[string]any{"surface": "triggers"})
+	if res.StatusCode != 204 {
+		t.Fatal(res.StatusCode)
+	}
+	res, _ = doJSON(t, "POST", ts+"/api/view/open", map[string]any{"surface": "overlay"})
+	if res.StatusCode != 204 {
+		t.Fatal(res.StatusCode)
+	}
+	res, b := doJSON(t, "POST", ts+"/api/view/open", map[string]any{"surface": "nope"})
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if len(got) != 2 || got[0] != "triggers" || got[1] != "overlay" {
+		t.Fatal(got)
+	}
+}
+
 func TestEnabledPut(t *testing.T) {
 	s, ts := testSrv(t)
 	putLogo(t, s, ts)
@@ -1355,6 +1376,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(html, "Match OBS") || !strings.Contains(html, "Front") {
 		t.Fatal("Match OBS and Front/Back")
+	}
+	if !strings.Contains(html, "> Triggers") || !strings.Contains(html, "> Overlay preview") {
+		t.Fatal("composer bar must name Triggers and Overlay preview")
+	}
+	if !strings.Contains(comp, "/api/view/open") {
+		t.Fatal("composer bar must POST /api/view/open")
 	}
 	route := strings.Index(obs, `"reroute_audio":`)
 	if route < 0 {

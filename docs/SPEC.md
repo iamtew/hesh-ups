@@ -370,6 +370,8 @@ Example: `GET /api/popup/follow?user=Ada&amount=1` with template `Thanks {user}!
 
 `POST /api/view/close` — 204; Terminate composer/overlay/triggers WebViews if open. Browser tabs still `window.close()`.
 
+`POST /api/view/open` — JSON `{"surface":"composer"|"triggers"|"overlay"}`. 204; tray opens that **Open window** (same sizes as the menu). Already open → no-op. Unknown surface or bad JSON → 400. Tests stub; MUST NOT start WebView.
+
 `POST /api/help` — 204; open Pages `docs.html#composer` in the system browser. Tests stub; MUST NOT `exec`.
 
 ### OBS
@@ -446,7 +448,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 [ layers | canvas (flex) | inspector ]
 ```
 
-**Top bar:** brand **file menu** (Settings, Help → `POST /api/help`, Close → `POST /api/view/close`, Quit, version); canvas 720p / 1080p (writes `canvas_w/h`); grid toggles (thirds, center, safe — composer-only, not drawn in OBS); Snap (default on); copy overlay URL; **Stop all**; OBS pill (red down / olive up). Pill click opens Settings on OBS. Status line for copy/fire/stop/errors.
+**Top bar:** brand **file menu** (Settings, Help → `POST /api/help`, Close → `POST /api/view/close`, Quit, version); canvas 720p / 1080p (writes `canvas_w/h`); grid toggles (thirds, center, safe — composer-only, not drawn in OBS); Snap (default on); **Triggers** and **Overlay preview** (`POST /api/view/open`); copy overlay URL; **Stop all**; OBS pill (red down / olive up). Pill click opens Settings on OBS. Status line for copy/fire/stop/errors.
 
 **Settings** is a blur modal with left nav, not a workspace tab. **OBS:** host, port, password, Browser Source name, OBS canvas size + **Match OBS** (writes `canvas_w/h` from `GetVideoSettings` `baseWidth`/`baseHeight`; disabled if offline), scene checkboxes, stack **Front** / **Back**, **Create / update Browser Source**. Save on close (`PUT /api/settings`); writing `obs_host` / `obs_port` / `obs_password` kicks the websocket so a new password is used immediately. **App:** Run at login, fire token. No Connect/Disconnect UI — background reconnect. No scene Switch.
 

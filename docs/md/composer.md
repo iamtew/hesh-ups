@@ -1,6 +1,8 @@
 # Composer
 
-Open it from the tray: **Open window** or **Open in browser**.
+It opens when the app starts. Tray **Open window** or **Open in browser** if you closed it.
+
+The top bar **Triggers** and **Overlay preview** open those windows the same way the tray does.
 
 Three areas: the list of slots, the canvas, and the panel on the right. File menu → **Settings**, or click **OBS offline** / **OBS connected**, for OBS and Run at login.
 

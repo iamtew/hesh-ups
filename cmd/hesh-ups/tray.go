@@ -46,6 +46,7 @@ func setMenuIcon(item *systray.MenuItem, name string) {
 func onReady(s *Server) {
 	s.closeViews = closeViews
 	s.onHelp = func() { openBrowser(docsURL) }
+	s.openView = func(surface string) { openSurface(s, surface) }
 	s.onQuit = func() {
 		closeViews()
 		systray.Quit()
@@ -79,7 +80,6 @@ func onReady(s *Server) {
 	setMenuIcon(mData, "folder")
 	mQuit := systray.AddMenuItem("Exit", "")
 	setMenuIcon(mQuit, "logout")
-	base := "http://" + s.setting("bind") + ":" + s.setting("port")
 	go func() {
 		t := time.NewTicker(time.Second)
 		defer t.Stop()
@@ -107,17 +107,17 @@ func onReady(s *Server) {
 		for {
 			select {
 			case <-mComposerWin.ClickedCh:
-				go openView("Composer", base+"/composer/", 1280, 800)
+				openSurface(s, "composer")
 			case <-mComposerWeb.ClickedCh:
-				openBrowser(base + "/composer/")
+				openBrowser(httpBase(s) + "/composer/")
 			case <-mTriggersWin.ClickedCh:
-				go openView("Triggers", base+"/triggers/", 640, 760)
+				openSurface(s, "triggers")
 			case <-mTriggersWeb.ClickedCh:
-				openBrowser(base + "/triggers/")
+				openBrowser(httpBase(s) + "/triggers/")
 			case <-mOverlayWin.ClickedCh:
-				go openView("Overlay", base+"/overlay/", 1280, 720)
+				openSurface(s, "overlay")
 			case <-mOverlayWeb.ClickedCh:
-				openBrowser(base + "/overlay/")
+				openBrowser(httpBase(s) + "/overlay/")
 			case <-mAuto.ClickedCh:
 				on := !mAuto.Checked()
 				if on {
@@ -140,7 +140,23 @@ func onReady(s *Server) {
 			}
 		}
 	}()
-	go openView("Composer", base+"/composer/", 1280, 800)
+	openSurface(s, "composer")
+}
+
+func httpBase(s *Server) string {
+	return "http://" + s.setting("bind") + ":" + s.setting("port")
+}
+
+func openSurface(s *Server, surface string) {
+	base := httpBase(s)
+	switch surface {
+	case "composer":
+		go openView("Composer", base+"/composer/", 1280, 800)
+	case "triggers":
+		go openView("Triggers", base+"/triggers/", 640, 760)
+	case "overlay":
+		go openView("Overlay", base+"/overlay/", 1280, 720)
+	}
 }
 
 func openBrowser(url string) {
