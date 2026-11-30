@@ -155,6 +155,9 @@ Keys:
 | `composer_grid` | comma list `thirds,center,safe` or `off` |
 | `composer_snap` | `1` / `0` |
 | `autostart` | `1` / `0` — HKCU Run `hesh-ups` → exe path |
+| `open_composer` | `1` / `0` — tray start opens Composer; default `1` |
+| `open_triggers` | `1` / `0` — tray start opens Triggers; default `0` |
+| `open_overlay` | `1` / `0` — tray start opens Overlay preview; default `0` |
 
 `obs_password` and `token` are stored in this file in the clear. Localhost operator box; do not copy the DB around.
 
@@ -262,7 +265,7 @@ Media library is the `media/` directory (`GET /api/media` lists it). No extra ta
 
 1. Open SQLite (`HESH_UPS_DB` or default path). Create/migrate. Ensure `media/` exists.
 2. `Serve(bind:port)`. If that listen fails (port in use or permission): log the error (file + stderr), native error dialog, `os.Exit(1)`. That is the single-instance rule — no mutex, no second listen in the product process. `go test` calls that same `Serve` on `127.0.0.1:0` with a temp DB. It does not bind `:18745`.
-3. Connect obs-websocket in the background; reconnect with backoff. Tray/composer show connected or not. Tests MUST NOT start systray or WebView. Tray start opens Composer **Open window**. Overlay preview and Triggers stay closed until asked. Closing Composer does not reopen it.
+3. Connect obs-websocket in the background; reconnect with backoff. Tray/composer show connected or not. Tests MUST NOT start systray or WebView. Tray start opens **Open window** for each of Composer, Triggers, Overlay preview when that setting is on (`open_composer` default on; the other two default off). Closing a window does not reopen it.
 4. Overlay clients subscribe to `/ws`. On connect: send `config` (canvas + all slots) then `snapshot` (currently visible).
 5. Fire: reject if `enabled=0` (`404` `unknown_slot` — URL dead while the eye is off). Merge vars, render text, bump `seq`, mark visible, log, broadcast `show` (include `volume`). Duration timer if set. Retrigger restarts media, text, `seq`, timer. Persist/delete `visible` per table rules. Stop / stop_all / duration / matching `ended` clear memory, `visible` row, and broadcast.
 6. Overlay sends `{"type":"ended","slot":"logo","seq":3}` when play-once video/audio finishes. Server stops only if that slot is visible and `seq` matches the last fire.
@@ -450,7 +453,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 
 **Top bar:** brand **file menu** (Settings, Help → `POST /api/help`, Close → `POST /api/view/close`, Quit, version); canvas 720p / 1080p (writes `canvas_w/h`); grid toggles (thirds, center, safe — composer-only, not drawn in OBS); Snap (default on); **Triggers** and **Overlay preview** (`POST /api/view/open`); copy overlay URL; **Stop all**; OBS pill (red down / olive up). Pill click opens Settings on OBS. Status line for copy/fire/stop/errors.
 
-**Settings** is a blur modal with left nav, not a workspace tab. **OBS:** host, port, password, Browser Source name, OBS canvas size + **Match OBS** (writes `canvas_w/h` from `GetVideoSettings` `baseWidth`/`baseHeight`; disabled if offline), scene checkboxes, stack **Front** / **Back**, **Create / update Browser Source**. Save on close (`PUT /api/settings`); writing `obs_host` / `obs_port` / `obs_password` kicks the websocket so a new password is used immediately. **App:** Run at login, fire token. No Connect/Disconnect UI — background reconnect. No scene Switch.
+**Settings** is a blur modal with left nav, not a workspace tab. **OBS:** host, port, password, Browser Source name, OBS canvas size + **Match OBS** (writes `canvas_w/h` from `GetVideoSettings` `baseWidth`/`baseHeight`; disabled if offline), scene checkboxes, stack **Front** / **Back**, **Create / update Browser Source**. Save on close (`PUT /api/settings`); writing `obs_host` / `obs_port` / `obs_password` kicks the websocket so a new password is used immediately. **App:** Run at login; Open at start (Composer, Triggers, Overlay preview); fire token. No Connect/Disconnect UI — background reconnect. No scene Switch.
 
 **Layers (left ~240px):** slot list, front = high `z`. Groups nest members in the list. Click selects. Eye toggles `enabled`: off hides the box on the composer stage (a group hides its members) and fire is 404. **+** adds a top-level **text** slot (`label` a unique generated name such as `Soggy Pigeon`, `id` the slug of that label such as `soggy-pigeon`, `theme` `plain`, `text_template` `New slot`, **`duration_ms` 5000**). Trash deletes (`DELETE`; group deletes children). Empty canvas: one hint, no fake sample slot. No jb2 visualizers. Text themes are the embedded banner set, not disk skins.
 
@@ -573,9 +576,9 @@ Not in product: OBS hotkeys, Media Sources, auto hide of this source, vendor req
 
 Embedded `cmd/hesh-ups/icon.ico` (from `just icon` / `assets/logo.png`) for the tray notification glyph. Exe PE icon is `rsrc_windows_amd64.syso`. Menu items set Tabler `.ico` from `cmd/hesh-ups/icons/` via `MenuItem.SetIcon`. Overlay page has no chrome icons.
 
-- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (~1280×800); runs at tray start. **Open in browser** — same URL in the system browser
-- **Triggers** ▸ **Open window** — WebView `http://127.0.0.1:{port}/triggers/` (~640×760); **Open in browser** — same URL in the system browser
-- **Overlay preview** ▸ **Open window** — WebView `/overlay/` (1280×720 unless canvas fits); **Open in browser** — same URL in the system browser
+- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (~1280×800); tray start if `open_composer`. **Open in browser** — same URL in the system browser
+- **Triggers** ▸ **Open window** — WebView `http://127.0.0.1:{port}/triggers/` (~640×760); tray start if `open_triggers`. **Open in browser** — same URL in the system browser
+- **Overlay preview** ▸ **Open window** — WebView `/overlay/` (1280×720 unless canvas fits); tray start if `open_overlay`. **Open in browser** — same URL in the system browser
 - **OBS: connected** / **OBS: disconnected** — label
 - **Run at login** — checkable; same as settings `autostart`
 - **Open data folder** — Explorer on `%APPDATA%\hesh-ups`

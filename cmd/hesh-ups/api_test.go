@@ -827,6 +827,45 @@ func TestGetSettings(t *testing.T) {
 	}
 }
 
+func TestAppOpenAtStart(t *testing.T) {
+	_, ts := testSrv(t)
+	var kv map[string]string
+	res := getJSON(t, ts, "/api/settings", &kv)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode)
+	}
+	if kv["open_composer"] != "1" || kv["open_triggers"] != "0" || kv["open_overlay"] != "0" {
+		t.Fatal(kv)
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{
+		"open_composer": "0",
+		"open_triggers": "1",
+		"open_overlay":  "1",
+	})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["open_composer"] != "0" || kv["open_triggers"] != "1" || kv["open_overlay"] != "1" {
+		t.Fatal(kv)
+	}
+	html := mustRead(t, "web/composer/index.html")
+	comp := mustRead(t, "web/composer/app.js")
+	tray := mustRead(t, "tray.go")
+	login := strings.Index(html, "Run at login")
+	openHint := strings.Index(html, "Open at start")
+	token := strings.Index(html, ">Token ")
+	if login < 0 || openHint < login || token < openHint {
+		t.Fatal("App settings order: Run at login, Open at start, Token")
+	}
+	if !strings.Contains(html, `id="open-composer"`) || !strings.Contains(html, `id="open-triggers"`) || !strings.Contains(html, `id="open-overlay"`) {
+		t.Fatal("Open at start checkboxes")
+	}
+	if !strings.Contains(comp, "open_composer") || !strings.Contains(comp, "open_triggers") || !strings.Contains(comp, "open_overlay") {
+		t.Fatal("settings payload must send open_*")
+	}
+	if !strings.Contains(tray, `setting("open_composer")`) || !strings.Contains(tray, `setting("open_triggers")`) || !strings.Contains(tray, `setting("open_overlay")`) {
+		t.Fatal("tray start must gate Open window")
+	}
+}
+
 func TestQuitHook(t *testing.T) {
 	s, ts := testSrv(t)
 	n := 0

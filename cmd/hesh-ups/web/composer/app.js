@@ -1038,6 +1038,9 @@
     document.getElementById("obs-attach").value = kv.obs_attach_scenes || "";
     document.getElementById("obs-stack").value = kv.obs_stack === "back" ? "back" : "front";
     document.getElementById("autostart").checked = kv.autostart === "1";
+    document.getElementById("open-composer").checked = kv.open_composer !== "0";
+    document.getElementById("open-triggers").checked = kv.open_triggers === "1";
+    document.getElementById("open-overlay").checked = kv.open_overlay === "1";
     document.getElementById("app-token").value = kv.token || "";
     document.getElementById("obs-msg").textContent = "";
     token = kv.token || "";
@@ -1065,6 +1068,9 @@
       obs_attach_scenes: attachScenesJSON(),
       obs_stack: document.getElementById("obs-stack").value === "back" ? "back" : "front",
       autostart: document.getElementById("autostart").checked ? "1" : "0",
+      open_composer: document.getElementById("open-composer").checked ? "1" : "0",
+      open_triggers: document.getElementById("open-triggers").checked ? "1" : "0",
+      open_overlay: document.getElementById("open-overlay").checked ? "1" : "0",
       token: document.getElementById("app-token").value,
     };
   }

@@ -142,7 +142,15 @@ func onReady(s *Server) {
 			}
 		}
 	}()
-	openSurface(s, "composer")
+	if s.setting("open_composer") != "0" {
+		openSurface(s, "composer")
+	}
+	if s.setting("open_triggers") == "1" {
+		openSurface(s, "triggers")
+	}
+	if s.setting("open_overlay") == "1" {
+		openSurface(s, "overlay")
+	}
 }
 
 func httpBase(s *Server) string {

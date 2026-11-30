@@ -29,6 +29,9 @@ var defaultSettings = map[string]string{
 	"composer_grid":      "thirds,center,safe",
 	"composer_snap":      "1",
 	"autostart":          "0",
+	"open_composer":      "1",
+	"open_triggers":      "0",
+	"open_overlay":       "0",
 }
 
 func openDB(path string) (*sql.DB, error) {

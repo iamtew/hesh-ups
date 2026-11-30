@@ -1,6 +1,6 @@
 # Composer
 
-It opens when the app starts. Tray **Open window** or **Open in browser** if you closed it.
+It opens when the app starts unless you uncheck **Composer** under Settings → App → Open at start. Tray **Open window** or **Open in browser** if you closed it. Triggers and Overlay preview stay closed unless those Open at start boxes are on.
 
 The top bar **Triggers** and **Overlay preview** open those windows the same way the tray does.
 
