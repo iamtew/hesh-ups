@@ -152,6 +152,9 @@ body.admin input[type="checkbox"] { width: auto; }
 #layer-list .pip {
   width: 8px; height: 8px; border-radius: 50%; flex: none;
 }
+#layer-list .row > span:last-child {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 #layer-list [data-eye] { width: auto; min-width: 28px; min-height: 28px; padding: 4px; flex: none; }
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .swatch {
