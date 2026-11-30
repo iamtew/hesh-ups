@@ -149,7 +149,16 @@ body.admin input[type="checkbox"] { width: auto; }
 #layer-list li.sel > .row { color: var(--accent); outline: 1px solid var(--accent); }
 #layer-list li.live > .row { box-shadow: inset 3px 0 var(--accent2); }
 #layer-list li.child.live > .row { box-shadow: inset 3px 0 var(--accent), inset 6px 0 var(--accent2); }
+#layer-list .pip {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+}
 #layer-list [data-eye] { width: auto; min-width: 28px; min-height: 28px; padding: 4px; flex: none; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.swatch {
+  width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  border: 2px solid transparent;
+}
+.swatch[aria-pressed="true"] { border-color: var(--text); }
 #layer-list li.off { opacity: 0.4; }
 #layer-list li.off li { opacity: 1; }
 .box.live { box-shadow: inset 0 0 0 2px var(--accent2); }
@@ -200,6 +209,7 @@ body.admin input[type="checkbox"] { width: auto; }
   position: absolute;
   overflow: visible;
   user-select: none;
+  --mark: #ee6b6b;
 }
 .box-fill {
   position: absolute;
@@ -209,10 +219,10 @@ body.admin input[type="checkbox"] { width: auto; }
   pointer-events: none;
 }
 .box.plot {
-  outline: 1px dashed rgba(230, 230, 230, 0.4);
+  outline: 1px dashed var(--mark);
   background: rgba(255, 255, 255, 0.04);
 }
-.box.sel { outline: 1px solid rgba(0, 128, 128, 0.45); }
+.box.sel { outline: 2px solid var(--mark); }
 .box-fill img, .box-fill video, .box-fill .banner-content {
   width: 100%;
   height: 100%;
@@ -220,21 +230,21 @@ body.admin input[type="checkbox"] { width: auto; }
   pointer-events: none;
 }
 .box.group {
-  background: rgba(0, 128, 128, 0.08);
-  outline: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  outline: 2px dashed var(--mark);
 }
-.box.group.host, .box.group.sel { background: rgba(0, 128, 128, 0.16); }
+.box.group.host, .box.group.sel { background: color-mix(in srgb, var(--mark) 22%, transparent); }
 .box.child {
-  outline: 1px dashed var(--accent2);
-  background: rgba(127, 127, 0, 0.06);
+  outline: 1px dashed var(--mark);
+  background: color-mix(in srgb, var(--mark) 10%, transparent);
 }
-.box.child.sel { outline: 1px solid var(--accent); }
+.box.child.sel { outline: 2px solid var(--mark); }
 .chrome-tag {
   position: absolute; top: 4px; left: 4px; z-index: 2;
   padding: 2px 6px;
   font: 700 10px/1 Segoe UI, sans-serif;
   letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--accent); background: #111c;
+  color: var(--mark); background: #111c;
   pointer-events: none;
 }
 .chrome-name {
@@ -242,20 +252,19 @@ body.admin input[type="checkbox"] { width: auto; }
   margin-bottom: 2px;
   padding: 2px 6px;
   font: 700 10px/1 Segoe UI, sans-serif;
-  color: var(--text); background: #111c;
+  color: var(--mark); background: #111c;
   pointer-events: none;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.box.child .chrome-tag { color: var(--accent2); }
 .handle {
   position: absolute;
   z-index: 1;
   width: 8px; height: 8px;
-  background: var(--accent);
-  opacity: 0.45;
+  background: var(--mark);
+  opacity: 0.85;
 }
 .handle.n { top: -4px; left: 50%; margin-left: -4px; cursor: ns-resize; }
 .handle.s { bottom: -4px; left: 50%; margin-left: -4px; cursor: ns-resize; }

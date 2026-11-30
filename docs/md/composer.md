@@ -18,7 +18,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 ## Add a slot
 
-**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). Rename the label in the panel and the link changes; the old one stops working. The id is not typed. The type is the first control in the panel. Drag the box to move it. Snap and the grid (thirds, center, safe area) are only in Composer.
+**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). Rename the label in the panel and the link changes; the old one stops working. The id is not typed. The type is the first control in the panel. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Drag the box to move it. Snap and the grid (thirds, center, safe area) are only in Composer.
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 

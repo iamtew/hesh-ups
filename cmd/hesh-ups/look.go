@@ -8,6 +8,12 @@ import (
 
 var hexColorRe = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 
+// Composer plot chrome only. Overlay ignores this. Not grid teal or live olive.
+var lookMarks = []string{
+	"#ee6b6b", "#e09a4a", "#b4c84a", "#4ec99a",
+	"#5aa8e8", "#7a8cf0", "#b67ae8", "#e87ab0",
+}
+
 type Look struct {
 	FontSize   int    `json:"font_size"`
 	FontWeight int    `json:"font_weight"`
@@ -17,6 +23,7 @@ type Look struct {
 	Align      string `json:"align"`
 	Fit        string `json:"fit"`
 	Motion     string `json:"motion"`
+	Mark       string `json:"mark,omitempty"`
 }
 
 func defaultLook() Look {
@@ -25,6 +32,16 @@ func defaultLook() Look {
 		Fill: "#ffffff", Stroke: "#111111", StrokeW: 3,
 		Align: "center", Fit: "shrink", Motion: "fade",
 	}
+}
+
+func lookMarkOK(s string) bool {
+	s = strings.ToLower(s)
+	for _, m := range lookMarks {
+		if s == m {
+			return true
+		}
+	}
+	return false
 }
 
 func (l *Look) UnmarshalJSON(b []byte) error {
@@ -41,6 +58,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Align      string `json:"align"`
 		Fit        string `json:"fit"`
 		Motion     string `json:"motion"`
+		Mark       string `json:"mark"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
@@ -49,19 +67,22 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 	if r.StrokeW != nil {
 		sw = *r.StrokeW
 	}
-	*l = Look{r.FontSize, r.FontWeight, r.Fill, r.Stroke, sw, r.Align, r.Fit, r.Motion}.norm()
+	*l = Look{
+		FontSize: r.FontSize, FontWeight: r.FontWeight,
+		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
+		Align: r.Align, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
+	}.norm()
 	return nil
 }
 
 func (l Look) empty() bool {
 	return l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
-		l.StrokeW == 0 && l.Align == "" && l.Fit == "" && l.Motion == ""
+		l.StrokeW == 0 && l.Align == "" && l.Fit == "" && l.Motion == "" && l.Mark == ""
 }
 
 func (l Look) norm() Look {
 	d := defaultLook()
-	if l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
-		l.Align == "" && l.Fit == "" && l.Motion == "" && l.StrokeW == 0 {
+	if l.empty() {
 		return d
 	}
 	if l.FontSize > 0 {
@@ -96,6 +117,9 @@ func (l Look) norm() Look {
 	if l.Motion != "" {
 		d.Motion = l.Motion
 	}
+	if l.Mark != "" {
+		d.Mark = strings.ToLower(l.Mark)
+	}
 	return d
 }
 
@@ -103,6 +127,9 @@ func validLook(l Look) (errKey, msg string) {
 	l = l.norm()
 	if !hexColorRe.MatchString(l.Fill) || !hexColorRe.MatchString(l.Stroke) {
 		return "invalid_slot", "invalid look color"
+	}
+	if l.Mark != "" && !lookMarkOK(l.Mark) {
+		return "invalid_slot", "invalid look mark"
 	}
 	switch l.Align {
 	case "left", "center", "right":

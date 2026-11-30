@@ -16,6 +16,28 @@
   var token = "";
   var statusTimer = null;
   var DEFAULT_DURATION_MS = 5000;
+  var MARKS = ["#ee6b6b", "#e09a4a", "#b4c84a", "#4ec99a", "#5aa8e8", "#7a8cf0", "#b67ae8", "#e87ab0"];
+
+  function markOf(s) {
+    var m = String((s && s.look && s.look.mark) || "").toLowerCase();
+    if (MARKS.indexOf(m) >= 0) return m;
+    var h = 0;
+    var id = (s && s.id) || "";
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return MARKS[h % MARKS.length];
+  }
+
+  function nextMark() {
+    var counts = {};
+    MARKS.forEach(function (c) { counts[c] = 0; });
+    (state.slots || []).forEach(function (s) { counts[markOf(s)]++; });
+    var best = MARKS[0];
+    var n = 1e9;
+    MARKS.forEach(function (c) {
+      if (counts[c] < n) { n = counts[c]; best = c; }
+    });
+    return best;
+  }
 
   function icon(name) {
     return '<svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-' + name + '"></use></svg>';
@@ -655,6 +677,7 @@
       + (s.media_kind === "group" ? " group" : "")
       + (parent ? " child" : "")
       + (host ? " host" : "");
+    el.style.setProperty("--mark", markOf(s));
     el.removeAttribute("data-theme");
     el.querySelectorAll(":scope > .box-fill, :scope > .chrome-tag, :scope > .chrome-name").forEach(function (n) { n.remove(); });
     var before = el.querySelector(".handle");
@@ -735,7 +758,7 @@
     if (ft) s.text_template = ft.value;
     var fth = document.getElementById("f-theme");
     if (fth) s.theme = fth.value;
-    if (document.getElementById("f-font-size")) s.look = lookFromForm(s);
+    if (inspector.querySelector(".swatch")) s.look = lookFromForm(s);
     var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
     if (el) {
       placeBox(el, s);
@@ -784,7 +807,9 @@
       var row = document.createElement("div");
       row.className = "row";
       var on = isOn(s);
-      row.innerHTML = '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" + icon(kindIcon(s)) + "<span></span>";
+      row.innerHTML = '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
+        '<span class="pip" style="background:' + esc(markOf(s)) + '"></span>' +
+        icon(kindIcon(s)) + "<span></span>";
       row.querySelector("span").textContent = s.label || s.id;
       row.addEventListener("click", function (e) {
         if (e.target.closest("[data-eye]")) {
@@ -880,6 +905,12 @@
     } else {
       html += '<label>type <select id="f-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>';
     }
+    var curMark = markOf(s);
+    html += '<p class="muted">Color</p><div class="swatches">';
+    MARKS.forEach(function (c) {
+      html += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
+    });
+    html += "</div>";
     if (kind === "text") {
       html += '<label>text_template <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>";
       html += '<label>theme <select id="f-theme">';
@@ -971,6 +1002,11 @@
       align: val("f-align", prev.align || "center"),
       fit: val("f-fit", prev.fit || "shrink"),
       motion: val("f-motion", prev.motion || "fade"),
+      mark: (function () {
+        var p = inspector.querySelector(".swatch[aria-pressed='true']");
+        if (p) return p.getAttribute("data-mark");
+        return markOf(s);
+      })(),
     };
   }
 
@@ -1126,6 +1162,13 @@
     if (!s) return;
     var btn = buttonFrom(e);
     var id = btn ? btn.id : e.target.id;
+    if (btn && btn.classList.contains("swatch")) {
+      var body = readForm(s);
+      if (!body) return;
+      body.look.mark = btn.getAttribute("data-mark");
+      persist(s, body).then(function () { return load(); }).catch(function () {});
+      return;
+    }
     if (id === "f-parent") {
       sel = s.parent_id;
       render();
@@ -1198,7 +1241,7 @@
           id: cid, label: kind, x: 16, y: 16, w: 160, h: 80, z: n,
           media_kind: kind, media_path: "", text_template: kind === "text" ? "New slot" : "",
           playback: "once", duration_ms: null, volume: 100, enabled: true,
-          parent_id: s.id, theme: "plain",
+          parent_id: s.id, theme: "plain", look: { mark: nextMark() },
         }),
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
@@ -1305,6 +1348,7 @@
         id: id, label: label, x: 80, y: 80, w: 320, h: 180, z: n,
         media_kind: "text", media_path: "", text_template: "New slot", playback: "once",
         duration_ms: DEFAULT_DURATION_MS, volume: 100, enabled: true, parent_id: "", theme: "plain",
+        look: { mark: nextMark() },
       }),
     }).then(function () { sel = id; return load(); });
   });

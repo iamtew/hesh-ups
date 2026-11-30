@@ -1408,6 +1408,26 @@ func TestLookRoundtrip(t *testing.T) {
 	if res.StatusCode != 400 {
 		t.Fatal(res.StatusCode, string(b))
 	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"mark": "#ee6b6b"},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if st.Slots[0].Look.Mark != "#ee6b6b" {
+		t.Fatalf("mark %+v", st.Slots[0].Look)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"mark": "#008080"},
+	})
+	if res.StatusCode != 400 {
+		t.Fatal("grid teal is not a plot mark", res.StatusCode, string(b))
+	}
 }
 
 func TestSlotSlug(t *testing.T) {
@@ -1756,6 +1776,13 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(comp, "uploadPickedFile") || !strings.Contains(comp, "dragover") {
 		t.Fatal("composer file row must pick or drop")
+	}
+	if !strings.Contains(comp, ">Color<") || !strings.Contains(comp, `data-mark="`) || !strings.Contains(comp, "--mark") {
+		t.Fatal("composer Color swatches paint plot chrome")
+	}
+	lookJS := mustRead(t, "web/shared/look.js")
+	if strings.Contains(lookJS, "look.mark") || strings.Contains(js, "look.mark") {
+		t.Fatal("overlay must not paint plot mark")
 	}
 	route := strings.Index(obs, `"reroute_audio":`)
 	if route < 0 {
