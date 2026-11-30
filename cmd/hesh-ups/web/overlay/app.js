@@ -159,6 +159,10 @@
         show(msg);
         return;
       }
+      if (msg.type === "update") {
+        update(msg);
+        return;
+      }
       if (msg.type === "stop") {
         hide(msg.slot);
         return;
@@ -338,6 +342,7 @@
       (msg.members || []).forEach(function (m) {
         var child = document.createElement("div");
         child.className = "popup member";
+        if (m.id) child.setAttribute("data-id", m.id);
         child.setAttribute("data-kind", m.media_kind || "");
         child.style.left = (m.x || 0) + "px";
         child.style.top = (m.y || 0) + "px";
@@ -362,6 +367,125 @@
       fillKind(n, msg, ended);
     }
     n.classList.add("is-on");
+  }
+
+  function mediaSrc(msg) {
+    return (msg.media_url || "") + (msg.seq != null ? "?s=" + msg.seq : "");
+  }
+
+  function patchKind(host, msg, ended) {
+    var kind = msg.media_kind;
+    if (kind === "text") {
+      var theme = msg.theme || "plain";
+      var t = host.querySelector(".banner-text");
+      if (!t || host.getAttribute("data-theme") !== theme) {
+        stopThemes(host);
+        host.innerHTML = "";
+        host.removeAttribute("data-theme");
+        fillKind(host, msg, ended);
+        return;
+      }
+      t.innerHTML = msg.text || "";
+      if (window.applyLook) window.applyLook(host, msg.look);
+      return;
+    }
+    if (kind === "image" || kind === "gif") {
+      var img = host.querySelector("img");
+      var next = mediaSrc(msg);
+      if (img) {
+        if (img.getAttribute("src") !== next) img.src = next;
+        return;
+      }
+      host.innerHTML = "";
+      fillKind(host, msg, ended);
+      return;
+    }
+    if (kind === "video" || kind === "audio") {
+      var el = host.querySelector(kind);
+      var vol = (msg.volume != null ? msg.volume : 100) / 100;
+      var next = mediaSrc(msg);
+      if (el && el.getAttribute("src") === next) {
+        el._heshVol = vol;
+        el.volume = vol;
+        return;
+      }
+      host.querySelectorAll("video, audio").forEach(function (m) {
+        m.pause();
+        m.removeAttribute("src");
+      });
+      host.innerHTML = "";
+      fillKind(host, msg, ended);
+      return;
+    }
+    stopThemes(host);
+    host.innerHTML = "";
+    fillKind(host, msg, ended);
+  }
+
+  function update(msg) {
+    var id = msg.id || msg.slot;
+    var n = nodes[id];
+    if (!n || !n.classList.contains("is-on")) {
+      show(msg);
+      return;
+    }
+    var kind = msg.media_kind;
+    n.setAttribute("data-kind", kind || "");
+    if (kind === "group") {
+      var once = 0;
+      (msg.members || []).forEach(function (m) {
+        if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop") once++;
+      });
+      var left = { n: once };
+      var keep = {};
+      (msg.members || []).forEach(function (m) {
+        keep[m.id] = true;
+        var child = null;
+        if (m.id) {
+          for (var i = 0; i < n.children.length; i++) {
+            if (n.children[i].getAttribute("data-id") === m.id) {
+              child = n.children[i];
+              break;
+            }
+          }
+        }
+        if (!child) {
+          child = document.createElement("div");
+          child.className = "popup member";
+          if (m.id) child.setAttribute("data-id", m.id);
+          n.appendChild(child);
+        }
+        child.setAttribute("data-kind", m.media_kind || "");
+        child.style.left = (m.x || 0) + "px";
+        child.style.top = (m.y || 0) + "px";
+        child.style.width = (m.w || 32) + "px";
+        child.style.height = (m.h || 32) + "px";
+        child.style.zIndex = String(m.z || 0);
+        var ended = null;
+        if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop") {
+          ended = function () {
+            left.n--;
+            if (left.n <= 0) sendEnded(id, msg.seq);
+          };
+        }
+        patchKind(child, m, ended);
+      });
+      Array.prototype.slice.call(n.children).forEach(function (child) {
+        var cid = child.getAttribute("data-id");
+        if (cid && keep[cid]) return;
+        child.querySelectorAll("video, audio").forEach(function (el) {
+          el.pause();
+          el.removeAttribute("src");
+        });
+        child.remove();
+      });
+      return;
+    }
+    var ended = null;
+    if ((kind === "video" || kind === "audio") && msg.playback !== "loop") {
+      ended = function () { sendEnded(id, msg.seq); };
+    }
+    patchKind(n, msg, ended);
   }
 
   function hide(id) {
