@@ -161,11 +161,11 @@ func openSurface(s *Server, surface string) {
 	base := httpBase(s)
 	switch surface {
 	case "composer":
-		go openView("Composer", base+"/composer/", s.dataDir, 1280, 800)
+		go openView("composer", base+"/composer/", s.dataDir, 1280, 800)
 	case "triggers":
-		go openView("Triggers", base+"/triggers/", s.dataDir, 640, 760)
+		go openView("triggers", base+"/triggers/", s.dataDir, 640, 760)
 	case "overlay":
-		go openView("Overlay", base+"/overlay/", s.dataDir, 1280, 720)
+		go openView("overlay", base+"/overlay/", s.dataDir, 1280, 720)
 	}
 }
 
@@ -187,14 +187,25 @@ func closeViews() {
 	}
 }
 
-func liveView(title string) *webview2.WebView {
-	switch title {
-	case "Composer":
+func liveView(surface string) *webview2.WebView {
+	switch surface {
+	case "composer":
 		return &composerWV
-	case "Triggers":
+	case "triggers":
 		return &triggersWV
 	default:
 		return &overlayWV
+	}
+}
+
+func viewCaption(surface string) string {
+	switch surface {
+	case "composer":
+		return "Composer | Hesh Ups"
+	case "triggers":
+		return "Triggers | Hesh Ups"
+	default:
+		return "Overlay preview | Hesh Ups"
 	}
 }
 
@@ -213,21 +224,26 @@ func allowAutoplay() {
 	_ = os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", next)
 }
 
-func openView(title, url, dataDir string, w, h int) {
+func openView(surface, url, dataDir string, w, h int) {
 	// One OS thread + one WebView2 user-data folder per window. A shared
 	// folder makes go-webview2 log.Fatal when the second environment fails.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	allowAutoplay()
-	slot := liveView(title)
+	slot := liveView(surface)
 	viewMu.Lock()
 	if *slot != nil {
 		viewMu.Unlock()
 		return
 	}
 	viewMu.Unlock()
+	caption := viewCaption(surface)
 	wv := webview2.NewWithOptions(webview2.WebViewOptions{
-		DataPath: filepath.Join(dataDir, "wv-"+strings.ToLower(title)),
+		DataPath: filepath.Join(dataDir, "wv-"+surface),
+		WindowOptions: webview2.WindowOptions{
+			Title:  caption,
+			IconId: 1, // akavel/rsrc first -ico; 0 is the default app glyph
+		},
 	})
 	if wv == nil {
 		messageBox("hesh-ups", "WebView2 is required.")
@@ -241,7 +257,7 @@ func openView(title, url, dataDir string, w, h int) {
 	}
 	*slot = wv
 	viewMu.Unlock()
-	wv.SetTitle(title)
+	wv.SetTitle(caption)
 	wv.SetSize(w, h, webview2.HintNone)
 	wv.Navigate(url)
 	wv.Run() // blocks this goroutine only; click loop uses go openView

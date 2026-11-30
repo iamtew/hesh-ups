@@ -1091,7 +1091,7 @@ func TestTriggersPage(t *testing.T) {
 		t.Fatal(res.StatusCode)
 	}
 	b, _ := io.ReadAll(res.Body)
-	if !strings.Contains(string(b), "hesh-ups triggers") {
+	if !strings.Contains(string(b), "Triggers | Hesh Ups") {
 		t.Fatal("missing triggers html")
 	}
 	jsRes, err := http.Get(ts + "/triggers/app.js")
@@ -1675,6 +1675,10 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(tray, "LockOSThread") || !strings.Contains(tray, "DataPath") {
 		t.Fatal("each WebView needs its own OS thread and user-data folder")
+	}
+	icon := strings.Index(tray, "IconId:")
+	if icon < 0 || icon < nw || !strings.Contains(tray, `"Composer | Hesh Ups"`) {
+		t.Fatal("WebView must set PE icon and Surface | Hesh Ups caption")
 	}
 	if strings.Contains(obs, "SetCurrentProgramScene") {
 		t.Fatal("OBS must not switch scenes")

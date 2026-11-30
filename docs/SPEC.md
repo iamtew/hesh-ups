@@ -583,11 +583,11 @@ Not in product: OBS hotkeys, Media Sources, auto hide of this source, vendor req
 
 ## Systray
 
-Embedded `cmd/hesh-ups/icon.ico` (from `just icon` / `assets/logo.png`) for the tray notification glyph. Exe PE icon is `rsrc_windows_amd64.syso`. Menu items set Tabler `.ico` from `cmd/hesh-ups/icons/` via `MenuItem.SetIcon`. Overlay page has no chrome icons.
+Embedded `cmd/hesh-ups/icon.ico` (from `just icon` / `assets/logo.png`) for the tray notification glyph. Exe PE icon is `rsrc_windows_amd64.syso`. WebView windows use that PE icon (`WindowOptions.IconId`, not the default app glyph). Caption and page `<title>` are `Composer | Hesh Ups`, `Triggers | Hesh Ups`, `Overlay preview | Hesh Ups`. Menu items set Tabler `.ico` from `cmd/hesh-ups/icons/` via `MenuItem.SetIcon`. Overlay page has no chrome icons.
 
-- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (~1280×800); tray start if `open_composer`. **Open in browser** — same URL in the system browser
-- **Triggers** ▸ **Open window** — WebView `http://127.0.0.1:{port}/triggers/` (~640×760); tray start if `open_triggers`. **Open in browser** — same URL in the system browser
-- **Overlay preview** ▸ **Open window** — WebView `/overlay/` (1280×720 unless canvas fits); tray start if `open_overlay`. **Open in browser** — same URL in the system browser
+- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (~1280×800), caption `Composer | Hesh Ups`; tray start if `open_composer`. **Open in browser** — same URL in the system browser
+- **Triggers** ▸ **Open window** — WebView `http://127.0.0.1:{port}/triggers/` (~640×760), caption `Triggers | Hesh Ups`; tray start if `open_triggers`. **Open in browser** — same URL in the system browser
+- **Overlay preview** ▸ **Open window** — WebView `/overlay/` (1280×720 unless canvas fits), caption `Overlay preview | Hesh Ups`; tray start if `open_overlay`. **Open in browser** — same URL in the system browser
 - **OBS: connected** / **OBS: disconnected** — label
 - **Run at login** — checkable; same as settings `autostart`
 - **Open data folder** — Explorer on `%APPDATA%\hesh-ups`
