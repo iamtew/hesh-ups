@@ -90,49 +90,70 @@ type Event struct {
 	Result string `json:"result"`
 }
 
+func clampVolume(n int) int {
+	if n < 0 {
+		return 0
+	}
+	if n > 100 {
+		return 100
+	}
+	return n
+}
+
+func (s *Server) fireMedia(sl Slot, opt fireOpts, cur string) (string, int, string, string) {
+	path := cur
+	if opt.Media == "" {
+		return path, 200, "", ""
+	}
+	switch sl.MediaKind {
+	case "image", "gif", "video", "audio":
+		if !safeName.MatchString(opt.Media) || strings.Contains(opt.Media, "..") {
+			return "", 400, "bad_media", "bad media"
+		}
+		kind, ok := mediaKindFromExt(opt.Media)
+		if !ok || kind != sl.MediaKind {
+			return "", 400, "bad_media", "bad media"
+		}
+		if _, err := os.Stat(filepath.Join(s.mediaDir, opt.Media)); err != nil {
+			return "", 400, "bad_media", "bad media"
+		}
+		return opt.Media, 200, "", ""
+	}
+	return path, 200, "", ""
+}
+
+func (s *Server) groupShowMembers(id string, vars map[string]string) ([]showMember, int, string, string) {
+	var members []showMember
+	for _, c := range s.childSlots(id) {
+		if !c.Enabled {
+			continue
+		}
+		members = append(members, memberPayload(c, vars))
+	}
+	if len(members) == 0 {
+		return nil, 400, "empty_slot", "empty slot"
+	}
+	return members, 200, "", ""
+}
+
 func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text string, code int, errKey, errMsg string) {
 	sl, ok := s.getSlot(id)
 	if !ok || !sl.Enabled || sl.ParentID != "" {
 		return "", 404, "unknown_slot", "unknown slot"
 	}
-	path := sl.MediaPath
-	if opt.Media != "" {
-		switch sl.MediaKind {
-		case "image", "gif", "video", "audio":
-			if !safeName.MatchString(opt.Media) || strings.Contains(opt.Media, "..") {
-				return "", 400, "bad_media", "bad media"
-			}
-			kind, ok := mediaKindFromExt(opt.Media)
-			if !ok || kind != sl.MediaKind {
-				return "", 400, "bad_media", "bad media"
-			}
-			if _, err := os.Stat(filepath.Join(s.mediaDir, opt.Media)); err != nil {
-				return "", 400, "bad_media", "bad media"
-			}
-			path = opt.Media
-		}
+	path, code, errKey, errMsg := s.fireMedia(sl, opt, sl.MediaPath)
+	if code != 200 {
+		return "", code, errKey, errMsg
 	}
 	vol := sl.Volume
 	if opt.Volume != nil {
-		vol = *opt.Volume
-		if vol < 0 {
-			vol = 0
-		}
-		if vol > 100 {
-			vol = 100
-		}
+		vol = clampVolume(*opt.Volume)
 	}
 	var members []showMember
 	if sl.MediaKind == "group" {
-		kids := s.childSlots(id)
-		for _, c := range kids {
-			if !c.Enabled {
-				continue
-			}
-			members = append(members, memberPayload(c, vars))
-		}
-		if len(members) == 0 {
-			return "", 400, "empty_slot", "empty slot"
+		members, code, errKey, errMsg = s.groupShowMembers(id, vars)
+		if code != 200 {
+			return "", code, errKey, errMsg
 		}
 	}
 	text = renderTemplate(sl.TextTemplate, vars)
@@ -180,10 +201,64 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 			})
 		}
 	}
-	show := showMap(id, sl, lv)
+	show := showMap("show", id, sl, lv)
 	s.mu.Unlock()
 	s.logEvent("show", id, "", "ok")
 	s.hub.broadcast(show)
+	return text, 200, "", ""
+}
+
+func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text string, code int, errKey, errMsg string) {
+	sl, ok := s.getSlot(id)
+	if !ok || !sl.Enabled || sl.ParentID != "" {
+		return "", 404, "unknown_slot", "unknown slot"
+	}
+	s.mu.Lock()
+	lv, on := s.live[id]
+	s.mu.Unlock()
+	if !on {
+		return "", 409, "not_visible", "not visible"
+	}
+	path, code, errKey, errMsg := s.fireMedia(sl, opt, lv.MediaPath)
+	if code != 200 {
+		return "", code, errKey, errMsg
+	}
+	vol := lv.Volume
+	if opt.Volume != nil {
+		vol = clampVolume(*opt.Volume)
+	}
+	var members []showMember
+	if sl.MediaKind == "group" {
+		members, code, errKey, errMsg = s.groupShowMembers(id, vars)
+		if code != 200 {
+			return "", code, errKey, errMsg
+		}
+	}
+	text = renderTemplate(sl.TextTemplate, vars)
+	s.mu.Lock()
+	lv, on = s.live[id]
+	if !on {
+		s.mu.Unlock()
+		return "", 409, "not_visible", "not visible"
+	}
+	lv.Text = text
+	lv.MediaPath = path
+	lv.Volume = vol
+	lv.Members = members
+	lv.Theme = sl.Theme
+	lv.Look = sl.Look.norm()
+	s.live[id] = lv
+	visText := text
+	if sl.MediaKind == "group" {
+		b, _ := json.Marshal(members)
+		visText = string(b)
+	}
+	_, _ = s.db.Exec(`UPDATE visible SET text=?, media_kind=?, media_path=? WHERE slot_id=?`,
+		visText, sl.MediaKind, path, id)
+	msg := showMap("update", id, sl, lv)
+	s.mu.Unlock()
+	s.logEvent("update", id, "", "ok")
+	s.hub.broadcast(msg)
 	return text, 200, "", ""
 }
 
@@ -199,9 +274,9 @@ func memberPayload(c Slot, vars map[string]string) showMember {
 	}
 }
 
-func showMap(id string, sl Slot, lv liveSlot) map[string]any {
+func showMap(typ, id string, sl Slot, lv liveSlot) map[string]any {
 	m := map[string]any{
-		"type": "show", "slot": id, "seq": lv.Seq,
+		"type": typ, "slot": id, "seq": lv.Seq,
 		"media_kind": sl.MediaKind, "media_url": mediaURLKind(sl.MediaKind, lv.MediaPath),
 		"playback": sl.Playback, "volume": lv.Volume, "text": lv.Text,
 		"theme": sl.Theme, "look": lv.Look, "duration_ms": jsonDur(lv.Duration),

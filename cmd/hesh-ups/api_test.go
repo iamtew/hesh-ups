@@ -799,6 +799,77 @@ func TestR23Envelope(t *testing.T) {
 	}
 }
 
+func TestR24Update(t *testing.T) {
+	_, ts := testSrv(t)
+	doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "f", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Thanks {user}!", "playback": "once", "volume": 100, "enabled": true,
+	})
+	res, b := doJSON(t, "POST", ts+"/api/popup/follow/update?user=Bea", nil)
+	if res.StatusCode != 409 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var errBody map[string]any
+	json.Unmarshal(b, &errBody)
+	if errBody["error"] != "not_visible" {
+		t.Fatal(errBody)
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
+	show := readType(t, c, "show", 2*time.Second)
+	seq := show["seq"]
+	if show["text"] != "Thanks Ada!" {
+		t.Fatal(show)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/follow/update?user=Bea", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var body map[string]any
+	json.Unmarshal(b, &body)
+	if body["text"] != "Thanks Bea!" {
+		t.Fatal(body)
+	}
+	up := readType(t, c, "update", 2*time.Second)
+	if up["text"] != "Thanks Bea!" || up["seq"] != seq || up["type"] != "update" {
+		t.Fatalf("update %v seq %v", up, seq)
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	ev := st["events"].([]any)[0].(map[string]any)
+	if ev["action"] != "update" {
+		t.Fatal(ev)
+	}
+	for _, raw := range st["slots"].([]any) {
+		m := raw.(map[string]any)
+		if m["id"] == "follow" && m["text"] != "Thanks Bea!" {
+			t.Fatal(m)
+		}
+	}
+	c2 := wsDial(t, ts)
+	readType(t, c2, "config", 2*time.Second)
+	snap := readType(t, c2, "snapshot", 2*time.Second)
+	found := false
+	for _, raw := range snap["visible"].([]any) {
+		v := raw.(map[string]any)
+		if v["id"] == "follow" {
+			found = true
+			if v["text"] != "Thanks Bea!" || v["seq"] != seq {
+				t.Fatal(v)
+			}
+		}
+	}
+	if !found {
+		t.Fatal(snap)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/nope/update", nil)
+	if res.StatusCode != 404 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+}
+
 func TestGetSettings(t *testing.T) {
 	_, ts := testSrv(t)
 	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "secret"})
@@ -966,6 +1037,15 @@ func TestTriggersPage(t *testing.T) {
 	b, _ := io.ReadAll(res.Body)
 	if !strings.Contains(string(b), "hesh-ups triggers") {
 		t.Fatal("missing triggers html")
+	}
+	jsRes, err := http.Get(ts + "/triggers/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer jsRes.Body.Close()
+	js, _ := io.ReadAll(jsRes.Body)
+	if !strings.Contains(string(js), `/update`) || !strings.Contains(string(js), "Copy update URL") {
+		t.Fatal("triggers must copy and POST update")
 	}
 	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
@@ -1430,6 +1510,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(html, "> Triggers") || !strings.Contains(html, "> Overlay preview") {
 		t.Fatal("composer bar must name Triggers and Overlay preview")
+	}
+	if !strings.Contains(comp, "Copy update URL") || !strings.Contains(comp, `id="f-update"`) {
+		t.Fatal("composer inspector must Update and copy the update URL")
+	}
+	if !strings.Contains(js, `msg.type === "update"`) {
+		t.Fatal("overlay must handle update")
 	}
 	if !strings.Contains(comp, "/api/view/open") {
 		t.Fatal("composer bar must POST /api/view/open")

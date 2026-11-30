@@ -105,6 +105,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/popup/stop_all", s.authed(s.handleStopAll))
 	mux.HandleFunc("GET /api/popup/{id}/stop", s.authed(s.handleStop))
 	mux.HandleFunc("POST /api/popup/{id}/stop", s.authed(s.handleStop))
+	mux.HandleFunc("GET /api/popup/{id}/update", s.authed(s.handleUpdate))
+	mux.HandleFunc("POST /api/popup/{id}/update", s.authed(s.handleUpdate))
 	mux.HandleFunc("GET /api/popup/{id}", s.authed(s.handleFire))
 	mux.HandleFunc("POST /api/popup/{id}", s.authed(s.handleFire))
 	mux.HandleFunc("POST /api/obs/browser-source", s.handleBrowserSource)
@@ -299,6 +301,17 @@ func (s *Server) handleFire(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	opt := parseFire(r)
 	text, code, key, msg := s.fire(id, opt.Vars, opt)
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "id": id, "visible": true, "text": text})
+}
+
+func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	opt := parseFire(r)
+	text, code, key, msg := s.update(id, opt.Vars, opt)
 	if code != 200 {
 		writeErr(w, code, key, msg)
 		return
