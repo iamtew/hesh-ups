@@ -259,6 +259,10 @@ func openView(surface, url, dataDir string, w, h int) {
 	viewMu.Unlock()
 	wv.SetTitle(caption)
 	wv.SetSize(w, h, webview2.HintNone)
+	if surface == "composer" {
+		const swMaximize = 3
+		syscall.NewLazyDLL("user32.dll").NewProc("ShowWindow").Call(uintptr(wv.Window()), swMaximize)
+	}
 	wv.Navigate(url)
 	wv.Run() // blocks this goroutine only; click loop uses go openView
 	viewMu.Lock()

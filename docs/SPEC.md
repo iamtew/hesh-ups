@@ -451,7 +451,7 @@ Page `/composer/`. Files: `web/composer/index.html`, `style.css`, `app.js`, plus
 Look: **house designer chrome** (same as Border Studio / Show Credits), not a website. Teal selection (`#008080`), olive live/members (`#7f7f00`).
 
 - Tokens on `body.admin`: `--shell #282828`, `--panel #222`, `--lift #3b3b3b`, `--line #4a4a4a`, `--text #e6e6e6`, `--muted #9a9a9a`, `--accent #008080`, `--accent2 #7f7f00`, `--r 3px`.
-- Segoe UI. `color-scheme: dark`. Full viewport, `overflow: hidden` on `body`. WebView opens large (~1280×800).
+- Segoe UI. `color-scheme: dark`. Full viewport, `overflow: hidden` on `body`. WebView opens maximized (restore size ~1280×800).
 
 ### Chrome (three panes + top bar)
 
@@ -585,7 +585,7 @@ Not in product: OBS hotkeys, Media Sources, auto hide of this source, vendor req
 
 Embedded `cmd/hesh-ups/icon.ico` (from `just icon` / `assets/logo.png`) for the tray notification glyph. Exe PE icon is `rsrc_windows_amd64.syso`. WebView windows use that PE icon (`WindowOptions.IconId`, not the default app glyph). Caption and page `<title>` are `Composer | Hesh Ups`, `Triggers | Hesh Ups`, `Overlay preview | Hesh Ups`. Menu items set Tabler `.ico` from `cmd/hesh-ups/icons/` via `MenuItem.SetIcon`. Overlay page has no chrome icons.
 
-- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (~1280×800), caption `Composer | Hesh Ups`; tray start if `open_composer`. **Open in browser** — same URL in the system browser
+- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (maximized, restore ~1280×800), caption `Composer | Hesh Ups`; tray start if `open_composer`. **Open in browser** — same URL in the system browser
 - **Triggers** ▸ **Open window** — WebView `http://127.0.0.1:{port}/triggers/` (~640×760), caption `Triggers | Hesh Ups`; tray start if `open_triggers`. **Open in browser** — same URL in the system browser
 - **Overlay preview** ▸ **Open window** — WebView `/overlay/` (1280×720 unless canvas fits), caption `Overlay preview | Hesh Ups`; tray start if `open_overlay`. **Open in browser** — same URL in the system browser
 - **OBS: connected** / **OBS: disconnected** — label

@@ -1683,6 +1683,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if icon < 0 || icon < nw || !strings.Contains(tray, `"Composer | Hesh Ups"`) {
 		t.Fatal("WebView must set PE icon and Surface | Hesh Ups caption")
 	}
+	if !strings.Contains(tray, `surface == "composer"`) || !strings.Contains(tray, "ShowWindow") || !strings.Contains(tray, "swMaximize") {
+		t.Fatal("composer Open window must ShowWindow maximize")
+	}
 	if strings.Contains(obs, "SetCurrentProgramScene") {
 		t.Fatal("OBS must not switch scenes")
 	}
