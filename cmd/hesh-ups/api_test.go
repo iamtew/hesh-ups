@@ -1655,7 +1655,7 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	idxPrev := strings.Index(css, "html.is-preview body")
 	if idxPrev < 0 || !strings.Contains(css[idxPrev:], "radial-gradient") {
-		t.Fatal("studio charcoal only under html.is-preview body")
+		t.Fatal("studio navy only under html.is-preview body")
 	}
 	if strings.Contains(css[idxPrev:], "!important") {
 		t.Fatal("preview paint must not beat OBS transparent CSS")
