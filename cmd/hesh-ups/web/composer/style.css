@@ -110,15 +110,18 @@ body.admin input[type="checkbox"] { width: auto; }
 #inspector { min-height: 0; }
 #layer-actions {
   flex: none;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
   padding: 8px 10px;
   border-top: 1px solid var(--line);
   background: transparent;
 }
-#layer-actions .row { display: flex; flex-wrap: wrap; gap: 6px; }
-#layer-actions button { margin: 0; flex: 1 1 auto; min-width: 0; }
+#layer-actions .row { display: contents; }
+#layer-actions button {
+  margin: 0; min-width: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
 #layer-actions button:disabled { opacity: 0.4; cursor: default; }
 #inspector .geom {
   display: grid;
