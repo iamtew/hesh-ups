@@ -1395,6 +1395,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "/api/view/open") {
 		t.Fatal("composer bar must POST /api/view/open")
 	}
+	if !strings.Contains(comp, "uploadPickedFile") || !strings.Contains(comp, "dragover") {
+		t.Fatal("composer file row must pick or drop")
+	}
 	route := strings.Index(obs, `"reroute_audio":`)
 	if route < 0 {
 		t.Fatal("browser source must route audio into OBS")

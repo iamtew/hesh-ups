@@ -382,6 +382,49 @@
     });
   }
 
+  function fileAccept(kind) {
+    if (kind === "image") return ".png,.jpg,.jpeg,.webp";
+    if (kind === "gif") return ".gif";
+    if (kind === "video") return ".mp4,.webm";
+    if (kind === "audio") return ".mp3,.wav,.ogg";
+    return "";
+  }
+
+  function dtHasFiles(e) {
+    var t = e.dataTransfer;
+    if (!t || !t.types) return false;
+    return [].indexOf.call(t.types, "Files") >= 0;
+  }
+
+  function fileDropZone(e) {
+    var el = e.target;
+    return el && el.closest ? el.closest(".file-drop") : null;
+  }
+
+  function clearFileDropOver() {
+    inspector.querySelectorAll(".file-drop.over").forEach(function (el) {
+      el.classList.remove("over");
+    });
+  }
+
+  function uploadPickedFile(file) {
+    if (!file) return;
+    var fd = new FormData();
+    fd.append("file", file);
+    fetch("/api/media", { method: "POST", body: fd }).then(function (r) {
+      if (!r.ok) return errMsg(r).then(setStatus);
+      return r.json().then(function (m) {
+        if (!m.path) {
+          setStatus("Upload failed");
+          return;
+        }
+        var s = slotById(sel);
+        if (!s) return;
+        return assignMedia(s, m.path, m.kind);
+      });
+    }).catch(function () { setStatus("Upload failed"); });
+  }
+
   function resetDuration(s) {
     var timed = !s.parent_id && fileDurationKind(s.media_kind) && s.media_path;
     function apply(ms) {
@@ -846,7 +889,7 @@
       html += '<label>motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>';
     }
     if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
-      html += '<label>file <input id="f-file" type="file"></label>';
+      html += '<label class="file-drop">file <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>';
       html += '<label>existing <select id="f-media"></select></label>';
     }
     if (kind === "video" || kind === "audio") {
@@ -1176,13 +1219,7 @@
   });
   inspector.addEventListener("change", function (e) {
     if (e.target.id === "f-file" && e.target.files[0]) {
-      var fd = new FormData();
-      fd.append("file", e.target.files[0]);
-      fetch("/api/media", { method: "POST", body: fd }).then(function (r) { return r.json(); }).then(function (m) {
-        var s = slotById(sel);
-        if (!s || !m.path) return;
-        return assignMedia(s, m.path, m.kind);
-      });
+      uploadPickedFile(e.target.files[0]);
       return;
     }
     if (e.target.id === "f-media" && e.target.value) {
@@ -1214,6 +1251,29 @@
     }
     applyInspectorPreview();
     persist(s, body).catch(function () {});
+  });
+  document.addEventListener("dragover", function (e) {
+    if (!dtHasFiles(e)) return;
+    e.preventDefault();
+    var zone = fileDropZone(e);
+    e.dataTransfer.dropEffect = zone ? "copy" : "none";
+    inspector.querySelectorAll(".file-drop").forEach(function (el) {
+      el.classList.toggle("over", el === zone);
+    });
+  });
+  document.addEventListener("dragleave", function (e) {
+    var zone = fileDropZone(e);
+    if (zone && e.relatedTarget && zone.contains(e.relatedTarget)) return;
+    if (zone) zone.classList.remove("over");
+    if (!e.relatedTarget) clearFileDropOver();
+  });
+  document.addEventListener("drop", function (e) {
+    if (!dtHasFiles(e)) return;
+    e.preventDefault();
+    var zone = fileDropZone(e);
+    clearFileDropOver();
+    if (!zone) return;
+    uploadPickedFile(e.dataTransfer.files[0]);
   });
 
   list.addEventListener("click", function (e) {
