@@ -1721,6 +1721,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `aria-label="Copy overlay URL"`) || strings.Contains(html, "> Copy overlay URL") {
 		t.Fatal("Copy overlay URL is an icon on Overlay preview")
 	}
+	if !strings.Contains(html, `aria-label="Copy triggers URL"`) || strings.Contains(html, "> Copy triggers URL") {
+		t.Fatal("Copy triggers URL is an icon on Triggers")
+	}
+	if !strings.Contains(comp, `origin() + "/triggers/"`) {
+		t.Fatal("Copy triggers URL copies /triggers/")
+	}
 	if !strings.Contains(comp, "Copy update URL") || !strings.Contains(comp, `id="f-update"`) {
 		t.Fatal("composer inspector must Update and copy the update URL")
 	}

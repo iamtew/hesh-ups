@@ -1338,6 +1338,9 @@
   }
   document.getElementById("btn-triggers").addEventListener("click", function () { openSurface("triggers"); });
   document.getElementById("btn-overlay").addEventListener("click", function () { openSurface("overlay"); });
+  document.getElementById("copy-triggers").addEventListener("click", function () {
+    copyText(origin() + "/triggers/").then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
+  });
   document.getElementById("copy-overlay").addEventListener("click", function () {
     copyText(origin() + "/overlay/").then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
   });

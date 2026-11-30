@@ -1,6 +1,6 @@
 # Triggers
 
-Open it from the tray while you are live: **Open window** or **Open in browser**.
+Open it from the tray while you are live: **Open window** or **Open in browser**. Composer **Copy triggers URL** copies this page; paste it into OBS **Docks → Custom Browser Docks** if you want the list as a dock.
 
 This is the list of every top-level slot. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here, or paste the copied link into Streamer.bot or Stream Deck.
 
