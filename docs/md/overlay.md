@@ -10,7 +10,7 @@ Video and audio play at the slot’s volume, so OBS hears them. Turn on **Contro
 
 ## Motion and how long
 
-Each slot can fade, slide, or scale in.
+Each slot can fade, slide, or scale in. **Update** (while it is already up) changes the words or file without playing that motion again.
 
 Play once: a video or sound hides when the file ends, unless a duration is holding the last frame. Loop: it repeats until Stop or the time runs out. A picture or text with no duration stays until Stop. A group with no duration hides when its last one-shot clip ends, unless a member is set to loop.
 

@@ -12,7 +12,7 @@ The dashed boxes are where popups will sit. They are not what viewers see. The s
 
 Click a slot to preview it. Sample text uses the name Ada, the same as **Test**. Click a group to preview the whole group.
 
-**Test** puts it on stream. An olive mark means it is on. **Stop**, the timer, or the end of the clip takes it down. The box stays on the canvas.
+**Test** puts it on stream. An olive mark means it is on. **Update** changes the words on an already-live slot without playing the entrance again. **Stop**, the timer, or the end of the clip takes it down. The box stays on the canvas.
 
 Tray **Overlay preview** and the OBS source stay empty until you Test or the link is opened. The grid, handles, names, and GROUP tags stay in Composer. OBS does not draw them.
 
@@ -22,7 +22,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-Save, Test, Stop, Copy URL, Duplicate, and Trash stay at the bottom of the panel while you scroll. Ctrl+S saves. A drag saves when you let go.
+Save, Test, Update, Stop, Copy fire URL, Copy update URL, Duplicate, and Trash stay at the bottom of the panel while you scroll. Ctrl+S saves. A drag saves when you let go.
 
 ## Types
 
@@ -39,7 +39,7 @@ Slots you can fire also pick a motion: fade, slide, or scale.
 
 ## Groups
 
-A **group** is one box. Add members inside it. **Fire**, **Stop**, and **Copy URL** use the group. Members are not their own links. How long it stays is set on the group.
+A **group** is one box. Add members inside it. **Fire**, **Update**, **Stop**, and copy URLs use the group. Members are not their own links. How long it stays is set on the group.
 
 In Composer, a group box is dashed teal with a GROUP tag. Members are dashed olive with IN and the group name. Click the banner in the panel to select the parent. OBS does not draw those tags.
 
@@ -53,6 +53,6 @@ Video and audio: once, or loop. An olive mark means the slot is on screen.
 
 ## Test
 
-**Test** uses the same link Streamer.bot will use. **Stop** is next to it. Copy that link, or use the full list on [Triggers](triggers.md).
+**Test** uses the same Fire link Streamer.bot will use. **Update** is the `/update` link. **Stop** is next to them. Copy those links, or use the full list on [Triggers](triggers.md).
 
 **Stop all** is on the top bar. OBS password, **Match OBS**, which scenes get the source, **Front** / **Back**, and **Create / update Browser Source** live in Settings, not on the slot.

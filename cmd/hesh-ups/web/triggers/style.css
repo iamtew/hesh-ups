@@ -106,7 +106,7 @@ body.admin button:focus-visible {
 .row.on .live {
   color: #111; background: var(--accent2); border-color: var(--accent2);
 }
-.acts { display: flex; flex-wrap: nowrap; gap: 6px; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .acts .icon-btn { padding: 6px 8px; }
 body.admin .btn-fire {
   color: var(--accent); border-color: var(--accent);

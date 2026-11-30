@@ -7,10 +7,11 @@ This is the list of every top-level slot. A group is one row. It is not the Comp
 | Control | What it does |
 | --- | --- |
 | **Fire** | Shows that slot, with the sample name Ada (same as Composer **Test**). Fire it again while it is up and it starts over. |
-| **Stop** | Takes that slot down. The buttons stay Fire and Stop. They do not swap. |
+| **Update** | Changes the words (Ada sample) without taking it off. Does nothing useful if it is not already up (the app says it is not visible). |
+| **Stop** | Takes that slot down. The buttons stay Fire, Update, and Stop. They do not swap. |
 | **Fire all** | Fires every slot that is turned on, with Ada. |
-| **Stop all** | Clears everything. Two buttons, not one toggle. |
-| **Copy fire URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. If you set a token in Settings, the link already includes it. The paste does not include the test name Ada. |
+| **Stop all** | Clears everything. Two buttons, not one toggle. No Update all. |
+| **Copy fire URL** / **Copy update URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. If you set a token in Settings, the link already includes it. The paste does not include the test name Ada. |
 
 A green mark means that slot is on stream. Slots with the eye off stay on the list, dimmed, and will not show.
 

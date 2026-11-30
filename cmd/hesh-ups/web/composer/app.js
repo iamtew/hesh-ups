@@ -99,6 +99,12 @@
     return origin() + "/api/popup/" + encodeURIComponent(id) + q;
   }
 
+  function updateURL(id, extra) {
+    var q = tokenQuery();
+    if (extra) q = q ? q + "&" + extra : "?" + extra;
+    return origin() + "/api/popup/" + encodeURIComponent(id) + "/update" + q;
+  }
+
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       return navigator.clipboard.writeText(text).catch(function () {
@@ -913,10 +919,12 @@
     var actions = '<div class="row">' +
       '<button type="button" id="f-save">' + icon("device-floppy") + " Save</button>" +
       '<button type="button" id="f-test">' + icon("player-play") + " Test</button>" +
+      '<button type="button" id="f-update">' + icon("letter-t") + " Update</button>" +
       '<button type="button" id="f-stop">' + icon("x") + " Stop</button></div>" +
       '<div class="row">';
     if (!child) {
-      actions += '<button type="button" id="f-copy" title="Copy trigger URL">' + icon("link") + " Copy URL</button>";
+      actions += '<button type="button" id="f-copy" title="Copy fire URL">' + icon("link") + " Copy fire URL</button>";
+      actions += '<button type="button" id="f-copy-update" title="Copy update URL">' + icon("letter-t") + " Copy update URL</button>";
       actions += '<button type="button" id="f-dup">' + icon("copy") + " Duplicate</button>";
     }
     actions += '<button type="button" id="f-del">' + icon("trash") + " Trash</button></div>";
@@ -1154,6 +1162,19 @@
         if (!err || !err.save) setStatus("Fire failed");
       });
     }
+    if (id === "f-update") {
+      var upd = readForm(s);
+      if (!upd) return;
+      persist(s, upd).then(function () {
+        return fetch(updateURL(fireId(upd), "user=Ada"), { method: "POST" });
+      }).then(function (r) {
+        if (!r.ok) return errMsg(r).then(setStatus);
+        setStatus("Updated " + fireId(upd));
+        return load();
+      }).catch(function (err) {
+        if (!err || !err.save) setStatus("Update failed");
+      });
+    }
     if (id === "f-stop") {
       fetch(origin() + "/api/popup/" + encodeURIComponent(fireId(s)) + "/stop" + tokenQuery(), { method: "POST" }).then(function (r) {
         if (r.ok) {
@@ -1167,7 +1188,10 @@
       }).catch(function () { setStatus("Stop failed"); });
     }
     if (id === "f-copy") {
-      copyText(popupURL(fireId(s))).then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
+      copyText(popupURL(fireId(s))).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
+    }
+    if (id === "f-copy-update") {
+      copyText(updateURL(fireId(s))).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
     }
     if (id === "f-dup") {
       fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate", { method: "POST" }).then(function (r) {

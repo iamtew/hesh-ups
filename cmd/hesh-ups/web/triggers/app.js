@@ -45,6 +45,12 @@
     return origin() + "/api/popup/" + encodeURIComponent(id) + "/stop" + tokenQuery();
   }
 
+  function updateURL(id, extra) {
+    var q = tokenQuery();
+    if (extra) q = q ? q + "&" + extra : "?" + extra;
+    return origin() + "/api/popup/" + encodeURIComponent(id) + "/update" + q;
+  }
+
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       return navigator.clipboard.writeText(text).catch(function () {
@@ -123,8 +129,10 @@
         '<span class="who"><span class="label"></span><span class="id"></span></span>' +
         '<span class="acts">' +
         '<button type="button" class="btn-fire" data-act="fire">' + icon("player-play") + " Fire</button>" +
+        '<button type="button" data-act="update">' + icon("letter-t") + " Update</button>" +
         '<button type="button" data-act="stop">' + icon("x") + " Stop</button>" +
         '<button type="button" class="icon-btn" data-act="copy-fire" title="Copy fire URL" aria-label="Copy fire URL">' + icon("link") + "</button>" +
+        '<button type="button" class="icon-btn" data-act="copy-update" title="Copy update URL" aria-label="Copy update URL">' + icon("letter-t") + "</button>" +
         '<button type="button" class="icon-btn" data-act="copy-stop" title="Copy stop URL" aria-label="Copy stop URL">' + icon("copy") + "</button>" +
         "</span>";
       row.querySelector(".label").textContent = s.label || s.id;
@@ -176,6 +184,14 @@
       }).catch(function () { setStatus("Fire failed"); });
       return;
     }
+    if (act === "update") {
+      fetch(updateURL(id, "user=Ada"), { method: "POST" }).then(function (r) {
+        if (!r.ok) return errMsg(r).then(setStatus);
+        setStatus("Updated " + id);
+        return load();
+      }).catch(function () { setStatus("Update failed"); });
+      return;
+    }
     if (act === "stop") {
       fetch(stopURL(id), { method: "POST" }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
@@ -186,6 +202,10 @@
     }
     if (act === "copy-fire") {
       copyText(popupURL(id)).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
+      return;
+    }
+    if (act === "copy-update") {
+      copyText(updateURL(id)).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
       return;
     }
     if (act === "copy-stop") {
