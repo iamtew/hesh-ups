@@ -1379,7 +1379,7 @@ func TestLookRoundtrip(t *testing.T) {
 		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
 		"media_kind": "text", "text_template": "Thanks {user}!", "playback": "once",
 		"volume": 100, "enabled": true,
-		"look": map[string]any{"font_size": 40, "font_weight": 700, "fill": "#ff0", "stroke": "#000", "stroke_w": 0, "align": "left", "fit": "ellipsis", "motion": "slide"},
+		"look": map[string]any{"font": "oswald", "font_size": 40, "font_weight": 700, "fill": "#ff0", "stroke": "#000", "stroke_w": 0, "align": "left", "v_align": "bottom", "fit": "ellipsis", "motion": "slide"},
 	})
 	if res.StatusCode != 200 {
 		t.Fatal(res.StatusCode, string(b))
@@ -1388,7 +1388,7 @@ func TestLookRoundtrip(t *testing.T) {
 		Slots []Slot `json:"slots"`
 	}
 	getJSON(t, ts, "/api/state", &st)
-	if len(st.Slots) != 1 || st.Slots[0].Look.FontSize != 40 || st.Slots[0].Look.StrokeW != 0 || st.Slots[0].Look.Motion != "slide" {
+	if len(st.Slots) != 1 || st.Slots[0].Look.Font != "oswald" || st.Slots[0].Look.FontSize != 40 || st.Slots[0].Look.StrokeW != 0 || st.Slots[0].Look.VAlign != "bottom" || st.Slots[0].Look.Motion != "slide" {
 		t.Fatalf("%+v", st.Slots)
 	}
 	c := wsDial(t, ts)
@@ -1397,8 +1397,24 @@ func TestLookRoundtrip(t *testing.T) {
 	doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
 	show := readType(t, c, "show", 2*time.Second)
 	lk, _ := show["look"].(map[string]any)
-	if lk["align"] != "left" || lk["fit"] != "ellipsis" {
+	if lk["align"] != "left" || lk["v_align"] != "bottom" || lk["fit"] != "ellipsis" || lk["font"] != "oswald" {
 		t.Fatal(show)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"font": "comic-sans"},
+	})
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"v_align": "center"},
+	})
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
 	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
 		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,

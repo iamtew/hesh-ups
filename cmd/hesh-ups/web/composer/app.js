@@ -56,6 +56,15 @@
     { id: "sesh-glass-old", name: "Sesh Glass Old" },
     { id: "3026-d3c0", name: "3026 D3C0" },
   ];
+  var FONTS = [
+    { id: "inter", name: "Inter" },
+    { id: "oswald", name: "Oswald" },
+    { id: "montserrat", name: "Montserrat" },
+    { id: "rubik", name: "Rubik" },
+    { id: "playfair", name: "Playfair Display" },
+    { id: "jetbrains", name: "JetBrains Mono" },
+    { id: "outfit", name: "Outfit" },
+  ];
 
   function kindIcon(s) {
     if (s.media_kind === "group") return "stack-2";
@@ -890,9 +899,14 @@
     } else if (child) {
       html += '<button type="button" class="where member" id="f-parent">In group · ' + esc((parent && (parent.label || parent.id)) || s.parent_id) + "</button>";
     }
+    if (!child) {
+      html += '<label>type <select id="f-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option><option value="group">group</option></select></label>';
+    } else {
+      html += '<label>type <select id="f-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>';
+    }
     html +=
-      '<label>id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
       '<label>label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
+      '<label>id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
       '<div class="geom">' +
       '<label>x <input id="f-x" type="number" value="' + s.x + '"></label>' +
       '<label>y <input id="f-y" type="number" value="' + s.y + '"></label>' +
@@ -900,11 +914,6 @@
       '<label>h <input id="f-h" type="number" value="' + s.h + '"></label>' +
       '<label class="span">z <input id="f-z" type="number" value="' + s.z + '"></label>' +
       "</div>";
-    if (!child) {
-      html += '<label>type <select id="f-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option><option value="group">group</option></select></label>';
-    } else {
-      html += '<label>type <select id="f-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>';
-    }
     var curMark = markOf(s);
     html += '<p class="muted">Color</p><div class="swatches">';
     MARKS.forEach(function (c) {
@@ -912,13 +921,18 @@
     });
     html += "</div>";
     if (kind === "text") {
+      var lk = s.look || {};
       html += '<label>text_template <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>";
       html += '<label>theme <select id="f-theme">';
       THEMES.forEach(function (th) {
         html += '<option value="' + th.id + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + th.name + "</option>";
       });
       html += "</select></label>";
-      var lk = s.look || {};
+      html += '<label>font <select id="f-font">';
+      FONTS.forEach(function (fn) {
+        html += '<option value="' + fn.id + '"' + ((lk.font || "inter") === fn.id ? " selected" : "") + ">" + fn.name + "</option>";
+      });
+      html += "</select></label>";
       html += '<div class="geom">' +
         '<label>size <input id="f-font-size" type="number" min="8" max="400" value="' + (lk.font_size || 24) + '"></label>' +
         '<label>weight <select id="f-font-weight"><option value="400">400</option><option value="600">600</option><option value="700">700</option></select></label>' +
@@ -926,11 +940,9 @@
         '<label>stroke <input id="f-stroke" type="text" value="' + esc(lk.stroke || "#111111") + '"></label>' +
         '<label>stroke_w <input id="f-stroke-w" type="number" min="0" max="20" value="' + (lk.stroke_w != null ? lk.stroke_w : 3) + '"></label>' +
         '<label>align <select id="f-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>' +
+        '<label>v_align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
         '<label class="span">fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option></select></label>' +
         "</div>";
-    }
-    if (!child) {
-      html += '<label>motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>';
     }
     if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
       html += '<label class="file-drop">file <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>';
@@ -940,10 +952,6 @@
       html += '<label>playback <select id="f-play"><option>once</option><option>loop</option></select></label>';
       html += '<label>volume <input id="f-vol" type="number" min="0" max="100" value="' + s.volume + '"></label>';
     }
-    if (!child) {
-      html += '<label>duration_ms <span class="dur-row"><input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"><button type="button" id="f-reset">Reset</button></span></label>';
-      html += '<p class="muted">Blank duration stays on until Stop. Default for new slots is 5000.</p>';
-    }
     if (kind === "group") {
       html += '<p class="muted">Members</p><ul id="f-members">';
       state.slots.filter(function (c) { return c.parent_id === s.id; }).forEach(function (c) {
@@ -951,6 +959,11 @@
       });
       html += '</ul><label>add member <select id="f-add-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>';
       html += '<p><button type="button" id="f-add-member">' + icon("plus") + " Add member</button></p>";
+    }
+    if (!child) {
+      html += '<label>motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>';
+      html += '<label>duration_ms <span class="dur-row"><input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"><button type="button" id="f-reset">Reset</button></span></label>';
+      html += '<p class="muted">Blank duration stays on until Stop. Default for new slots is 5000.</p>';
     }
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
@@ -960,8 +973,12 @@
     var lk = s.look || {};
     var fw = document.getElementById("f-font-weight");
     if (fw) fw.value = String(lk.font_weight || 600);
+    var fn = document.getElementById("f-font");
+    if (fn) fn.value = lk.font || "inter";
     var al = document.getElementById("f-align");
     if (al) al.value = lk.align || "center";
+    var va = document.getElementById("f-v-align");
+    if (va) va.value = lk.v_align || "middle";
     var fi = document.getElementById("f-fit");
     if (fi) fi.value = lk.fit || "shrink";
     var mo = document.getElementById("f-motion");
@@ -994,12 +1011,14 @@
   function lookFromForm(s) {
     var prev = s.look || {};
     return {
+      font: val("f-font", prev.font || "inter"),
       font_size: +val("f-font-size", prev.font_size || 24),
       font_weight: +val("f-font-weight", prev.font_weight || 600),
       fill: val("f-fill", prev.fill || "#ffffff"),
       stroke: val("f-stroke", prev.stroke || "#111111"),
       stroke_w: +val("f-stroke-w", prev.stroke_w != null ? prev.stroke_w : 3),
       align: val("f-align", prev.align || "center"),
+      v_align: val("f-v-align", prev.v_align || "middle"),
       fit: val("f-fit", prev.fit || "shrink"),
       motion: val("f-motion", prev.motion || "fade"),
       mark: (function () {
@@ -1266,7 +1285,7 @@
   inspector.addEventListener("input", function (e) {
     var id = e.target.id;
     if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-z" || id === "f-label" || id === "f-text" || id === "f-theme" ||
-        id === "f-font-size" || id === "f-font-weight" || id === "f-fill" || id === "f-stroke" || id === "f-stroke-w" || id === "f-align" || id === "f-fit") {
+        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-fill" || id === "f-stroke" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit") {
       applyInspectorPreview();
     }
   });
@@ -1285,7 +1304,7 @@
     }
     if (e.target.id === "f-id") return;
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
-      "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-fit": 1, "f-motion": 1 };
+      "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1 };
     if (!persistIds[e.target.id]) return;
     var s = slotById(sel);
     if (!s) return;

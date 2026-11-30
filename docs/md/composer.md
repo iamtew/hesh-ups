@@ -30,7 +30,7 @@ Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words, a look (plain or glass), size, weight, color, outline, align, and fit (long names shrink into the box) |
+| **text** | The words, a look (plain or glass), font, size, weight, color, outline, align, v_align, and fit (long names shrink into the box) |
 | **image** / **gif** | A file (pick or drop) |
 | **video** / **audio** | A file (pick or drop), once or loop, and volume |
 | **group** | A box. Other slots live inside it |

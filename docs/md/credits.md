@@ -26,6 +26,22 @@ Outline subset only (not the full set). Sprite: [vendor/tabler/icons.svg](../ven
 
 [IBM Plex Sans](https://github.com/IBM/plex) `@ibm/plex-sans` v2.0.0, SIL OFL 1.1. Copyright © 2017 IBM Corp., with Reserved Font Name "Plex". Pages UI face (body, nav, tables). Regular and SemiBold `.woff2` at [vendor/fonts/ibm-plex-sans/](../vendor/fonts/ibm-plex-sans/). License: [vendor/fonts/ibm-plex-sans/LICENSE.txt](../vendor/fonts/ibm-plex-sans/LICENSE.txt). No CDN.
 
+## Overlay fonts
+
+Vendored at `cmd/hesh-ups/web/shared/fonts/`. Latin + latin-ext `.woff2` (400 / 600 / 700). Loaded from `/shared/fonts.css`. No CDN.
+
+| Face | License | Upstream |
+| --- | --- | --- |
+| [Inter](https://github.com/rsms/inter) | SIL OFL 1.1 | Copyright (c) 2016 The Inter Project Authors |
+| [Oswald](https://github.com/googlefonts/OswaldFont) | SIL OFL 1.1 | Copyright 2016 The Oswald Project Authors |
+| [Montserrat](https://github.com/JulietaUla/Montserrat) | SIL OFL 1.1 | Copyright 2011 The Montserrat Project Authors |
+| [Rubik](https://github.com/googlefonts/rubik) | SIL OFL 1.1 | Copyright 2015 The Rubik Project Authors |
+| [Playfair Display](https://github.com/clauseggers/Playfair) | SIL OFL 1.1 | Copyright 2005 The Playfair Display Project Authors |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | SIL OFL 1.1 | Copyright 2020 The JetBrains Mono Project Authors |
+| [Outfit](https://github.com/Outfitio/Outfit-Fonts) | SIL OFL 1.1 | Copyright 2021 The Outfit Project Authors |
+
+Each folder has `LICENSE.txt` (OFL). Overlay look `font` ids: `inter`, `oswald`, `montserrat`, `rubik`, `playfair`, `jetbrains`, `outfit`.
+
 ## Hesh Ups
 
 Product code and docs: MIT (`LICENSE` at the repo root).

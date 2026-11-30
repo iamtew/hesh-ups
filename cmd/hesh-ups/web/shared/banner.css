@@ -34,7 +34,7 @@
 .popup .banner-text {
   width: 100%;
   color: inherit;
-  font: 600 24px/1.2 system-ui, sans-serif;
+  font: 600 24px/1.2 Inter, sans-serif;
   text-align: center;
   word-wrap: break-word;
 }

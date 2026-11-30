@@ -14,13 +14,19 @@ var lookMarks = []string{
 	"#5aa8e8", "#7a8cf0", "#b67ae8", "#e87ab0",
 }
 
+var lookFonts = []string{
+	"inter", "oswald", "montserrat", "rubik", "playfair", "jetbrains", "outfit",
+}
+
 type Look struct {
+	Font       string `json:"font"`
 	FontSize   int    `json:"font_size"`
 	FontWeight int    `json:"font_weight"`
 	Fill       string `json:"fill"`
 	Stroke     string `json:"stroke"`
 	StrokeW    int    `json:"stroke_w"`
 	Align      string `json:"align"`
+	VAlign     string `json:"v_align"`
 	Fit        string `json:"fit"`
 	Motion     string `json:"motion"`
 	Mark       string `json:"mark,omitempty"`
@@ -28,9 +34,9 @@ type Look struct {
 
 func defaultLook() Look {
 	return Look{
-		FontSize: 24, FontWeight: 600,
+		Font: "inter", FontSize: 24, FontWeight: 600,
 		Fill: "#ffffff", Stroke: "#111111", StrokeW: 3,
-		Align: "center", Fit: "shrink", Motion: "fade",
+		Align: "center", VAlign: "middle", Fit: "shrink", Motion: "fade",
 	}
 }
 
@@ -50,12 +56,14 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	var r struct {
+		Font       string `json:"font"`
 		FontSize   int    `json:"font_size"`
 		FontWeight int    `json:"font_weight"`
 		Fill       string `json:"fill"`
 		Stroke     string `json:"stroke"`
 		StrokeW    *int   `json:"stroke_w"`
 		Align      string `json:"align"`
+		VAlign     string `json:"v_align"`
 		Fit        string `json:"fit"`
 		Motion     string `json:"motion"`
 		Mark       string `json:"mark"`
@@ -68,22 +76,25 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		sw = *r.StrokeW
 	}
 	*l = Look{
-		FontSize: r.FontSize, FontWeight: r.FontWeight,
+		Font: r.Font, FontSize: r.FontSize, FontWeight: r.FontWeight,
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
-		Align: r.Align, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
+		Align: r.Align, VAlign: r.VAlign, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
 	}.norm()
 	return nil
 }
 
 func (l Look) empty() bool {
-	return l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
-		l.StrokeW == 0 && l.Align == "" && l.Fit == "" && l.Motion == "" && l.Mark == ""
+	return l.Font == "" && l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
+		l.StrokeW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == ""
 }
 
 func (l Look) norm() Look {
 	d := defaultLook()
 	if l.empty() {
 		return d
+	}
+	if l.Font != "" {
+		d.Font = strings.ToLower(l.Font)
 	}
 	if l.FontSize > 0 {
 		d.FontSize = l.FontSize
@@ -111,6 +122,9 @@ func (l Look) norm() Look {
 	if l.Align != "" {
 		d.Align = l.Align
 	}
+	if l.VAlign != "" {
+		d.VAlign = l.VAlign
+	}
 	if l.Fit != "" {
 		d.Fit = l.Fit
 	}
@@ -135,6 +149,21 @@ func validLook(l Look) (errKey, msg string) {
 	case "left", "center", "right":
 	default:
 		return "invalid_slot", "invalid look align"
+	}
+	switch l.VAlign {
+	case "top", "middle", "bottom":
+	default:
+		return "invalid_slot", "invalid look v_align"
+	}
+	okFont := false
+	for _, f := range lookFonts {
+		if l.Font == f {
+			okFont = true
+			break
+		}
+	}
+	if !okFont {
+		return "invalid_slot", "invalid look font"
 	}
 	switch l.Fit {
 	case "shrink", "wrap", "ellipsis":
