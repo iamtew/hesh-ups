@@ -780,7 +780,7 @@
     }
     var li = list.querySelector('li[data-id="' + s.id + '"]');
     if (li) {
-      var sp = li.querySelector("span");
+      var sp = li.querySelector(".layer-name");
       if (sp) sp.textContent = shown;
     }
   }
@@ -809,8 +809,8 @@
       var on = isOn(s);
       row.innerHTML = '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
         '<span class="pip" style="background:' + esc(markOf(s)) + '"></span>' +
-        icon(kindIcon(s)) + "<span></span>";
-      row.querySelector("span").textContent = s.label || s.id;
+        icon(kindIcon(s)) + '<span class="layer-name"></span>';
+      row.querySelector(".layer-name").textContent = s.label || s.id;
       row.addEventListener("click", function (e) {
         if (e.target.closest("[data-eye]")) {
           e.preventDefault();
