@@ -834,6 +834,9 @@
     var typing = ae && inspector.contains(ae) && ae.id !== "f-kind" && ae.id !== "f-file" &&
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
     if (!(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
+    var cur = slotById(sel);
+    document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
+    document.getElementById("del-slot").disabled = !cur;
   }
 
   function paintInspector() {
@@ -920,14 +923,12 @@
       '<button type="button" id="f-save">' + icon("device-floppy") + " Save</button>" +
       '<button type="button" id="f-test">' + icon("player-play") + " Test</button>" +
       '<button type="button" id="f-update">' + icon("letter-t") + " Update</button>" +
-      '<button type="button" id="f-stop">' + icon("x") + " Stop</button></div>" +
-      '<div class="row">';
+      '<button type="button" id="f-stop">' + icon("x") + " Stop</button></div>";
     if (!child) {
-      actions += '<button type="button" id="f-copy" title="Copy fire URL">' + icon("link") + " Copy fire URL</button>";
-      actions += '<button type="button" id="f-copy-update" title="Copy update URL">' + icon("letter-t") + " Copy update URL</button>";
-      actions += '<button type="button" id="f-dup">' + icon("copy") + " Duplicate</button>";
+      actions += '<div class="row">' +
+        '<button type="button" id="f-copy" title="Copy fire URL">' + icon("link") + " Copy fire URL</button>" +
+        '<button type="button" id="f-copy-update" title="Copy update URL">' + icon("letter-t") + " Copy update URL</button></div>";
     }
-    actions += '<button type="button" id="f-del">' + icon("trash") + " Trash</button></div>";
     inspectorActions.innerHTML = actions;
     inspectorActions.hidden = false;
     document.getElementById("f-kind").value = kind;
@@ -1193,16 +1194,6 @@
     if (id === "f-copy-update") {
       copyText(updateURL(fireId(s))).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
     }
-    if (id === "f-dup") {
-      fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate", { method: "POST" }).then(function (r) {
-        if (!r.ok) return errMsg(r).then(setStatus);
-        return r.json().then(function (sl) {
-          sel = sl.id;
-          setStatus("Duplicated " + sl.id);
-          return load();
-        });
-      }).catch(function () { setStatus("Duplicate failed"); });
-    }
     if (id === "f-add-member") {
       var kind = (document.getElementById("f-add-kind") || {}).value || "text";
       var n = 1;
@@ -1226,9 +1217,6 @@
     if (id === "f-reset") {
       resetDuration(s);
       return;
-    }
-    if (id === "f-del") {
-      fetch("/api/slots/" + encodeURIComponent(s.id), { method: "DELETE" }).then(function () { sel = null; return load(); });
     }
   });
   document.addEventListener("keydown", function (e) {
@@ -1327,6 +1315,23 @@
         duration_ms: DEFAULT_DURATION_MS, volume: 100, enabled: true, parent_id: "", theme: "plain",
       }),
     }).then(function () { sel = id; return load(); });
+  });
+  document.getElementById("dup-slot").addEventListener("click", function () {
+    var s = slotById(sel);
+    if (!s || s.parent_id) return;
+    fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate", { method: "POST" }).then(function (r) {
+      if (!r.ok) return errMsg(r).then(setStatus);
+      return r.json().then(function (sl) {
+        sel = sl.id;
+        setStatus("Duplicated " + sl.id);
+        return load();
+      });
+    }).catch(function () { setStatus("Duplicate failed"); });
+  });
+  document.getElementById("del-slot").addEventListener("click", function () {
+    var s = slotById(sel);
+    if (!s) return;
+    fetch("/api/slots/" + encodeURIComponent(s.id), { method: "DELETE" }).then(function () { sel = null; return load(); });
   });
 
   function openSurface(surface) {

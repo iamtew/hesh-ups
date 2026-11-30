@@ -148,9 +148,17 @@
             <span class="win-title">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-stack-2"></use></svg> Layers
             </span>
-            <button type="button" id="add-slot" aria-label="Add slot">
-              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-plus"></use></svg>
-            </button>
+            <span class="layers-tools">
+              <button type="button" id="dup-slot" title="Duplicate" aria-label="Duplicate" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-copy"></use></svg>
+              </button>
+              <button type="button" id="del-slot" title="Trash" aria-label="Trash" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-trash"></use></svg>
+              </button>
+              <button type="button" id="add-slot" aria-label="Add slot">
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-plus"></use></svg>
+              </button>
+            </span>
           </div>
           <ul id="layer-list"></ul>
         </aside>

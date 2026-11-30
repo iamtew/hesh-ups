@@ -96,6 +96,9 @@ body.admin input[type="checkbox"] { width: auto; }
   border-left: 1px solid var(--line);
 }
 .layers-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; }
+.layers-tools { display: flex; align-items: center; gap: 4px; }
+.layers-tools button { width: auto; min-width: 28px; min-height: 28px; padding: 4px; }
+.layers-tools button:disabled { opacity: 0.4; cursor: default; }
 .win-title {
   color: var(--accent); font-weight: 700; font-size: 11px;
   letter-spacing: 0.08em; text-transform: uppercase;

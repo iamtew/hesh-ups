@@ -1730,6 +1730,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "Copy update URL") || !strings.Contains(comp, `id="f-update"`) {
 		t.Fatal("composer inspector must Update and copy the update URL")
 	}
+	if !strings.Contains(html, `id="dup-slot"`) || !strings.Contains(html, `id="del-slot"`) {
+		t.Fatal("Duplicate and Trash live on Layers")
+	}
+	if strings.Contains(html, `id="f-dup"`) || strings.Contains(html, `id="f-del"`) || strings.Contains(comp, `"f-dup"`) || strings.Contains(comp, `"f-del"`) {
+		t.Fatal("Duplicate and Trash must not sit on Properties")
+	}
 	if !strings.Contains(js, `msg.type === "update"`) {
 		t.Fatal("overlay must handle update")
 	}

@@ -22,7 +22,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-Save, Test, Update, Stop, Copy fire URL, Copy update URL, Duplicate, and Trash stay at the bottom of the panel while you scroll. Ctrl+S saves. A drag saves when you let go.
+The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL stay at the bottom of Properties while you scroll. Ctrl+S saves. A drag saves when you let go.
 
 ## Types
 
@@ -43,7 +43,7 @@ A **group** is one box. Add members inside it. **Fire**, **Update**, **Stop**, a
 
 In Composer, a group box is dashed teal with a GROUP tag. Members are dashed olive with IN and the group name. Click the banner in the panel to select the parent. OBS does not draw those tags.
 
-**Duplicate** copies a top-level slot. A group copies its members too.
+**Duplicate** on Layers copies a top-level slot. A group copies its members too.
 
 ## How long it stays
 
