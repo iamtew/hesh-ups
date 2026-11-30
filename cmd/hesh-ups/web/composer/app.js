@@ -1336,8 +1336,8 @@
       body: JSON.stringify({ surface: surface }),
     }).catch(function () {});
   }
-  document.getElementById("open-triggers").addEventListener("click", function () { openSurface("triggers"); });
-  document.getElementById("open-overlay").addEventListener("click", function () { openSurface("overlay"); });
+  document.getElementById("btn-triggers").addEventListener("click", function () { openSurface("triggers"); });
+  document.getElementById("btn-overlay").addEventListener("click", function () { openSurface("overlay"); });
   document.getElementById("copy-overlay").addEventListener("click", function () {
     copyText(origin() + "/overlay/").then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
   });

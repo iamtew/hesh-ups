@@ -985,6 +985,9 @@ func TestAppOpenAtStart(t *testing.T) {
 	if !strings.Contains(html, `id="open-composer"`) || !strings.Contains(html, `id="open-triggers"`) || !strings.Contains(html, `id="open-overlay"`) {
 		t.Fatal("Open at start checkboxes")
 	}
+	if strings.Count(html, `id="open-triggers"`) != 1 || strings.Count(html, `id="open-overlay"`) != 1 {
+		t.Fatal("open-triggers/open-overlay must be Settings ids only")
+	}
 	if !strings.Contains(comp, "open_composer") || !strings.Contains(comp, "open_triggers") || !strings.Contains(comp, "open_overlay") {
 		t.Fatal("settings payload must send open_*")
 	}
@@ -1705,6 +1708,15 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(html, "> Triggers") || !strings.Contains(html, "> Overlay preview") {
 		t.Fatal("composer bar must name Triggers and Overlay preview")
+	}
+	if !strings.Contains(html, `id="btn-triggers"`) || !strings.Contains(html, `id="btn-overlay"`) {
+		t.Fatal("composer bar must use btn-triggers and btn-overlay")
+	}
+	if !strings.Contains(comp, `getElementById("btn-triggers")`) || !strings.Contains(comp, `getElementById("btn-overlay")`) {
+		t.Fatal("composer bar must open surfaces from btn-triggers/btn-overlay")
+	}
+	if !strings.Contains(html, `aria-label="Copy overlay URL"`) || strings.Contains(html, "> Copy overlay URL") {
+		t.Fatal("Copy overlay URL is an icon on Overlay preview")
 	}
 	if !strings.Contains(comp, "Copy update URL") || !strings.Contains(comp, `id="f-update"`) {
 		t.Fatal("composer inspector must Update and copy the update URL")

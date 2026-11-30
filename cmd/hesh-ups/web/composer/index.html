@@ -117,15 +117,17 @@
         </div>
         <div class="bar-overlay">
           <span id="bar-status" class="muted"></span>
-          <button type="button" id="open-triggers">
+          <button type="button" id="btn-triggers">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-app-window"></use></svg> Triggers
           </button>
-          <button type="button" id="open-overlay">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-stack-2"></use></svg> Overlay preview
-          </button>
-          <button type="button" id="copy-overlay">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-copy"></use></svg> Copy overlay URL
-          </button>
+          <span class="bar-split">
+            <button type="button" id="btn-overlay">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-stack-2"></use></svg> Overlay preview
+            </button>
+            <button type="button" id="copy-overlay" title="Copy overlay URL" aria-label="Copy overlay URL">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-copy"></use></svg>
+            </button>
+          </span>
           <button type="button" id="stop-all">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-x"></use></svg> Stop all
           </button>

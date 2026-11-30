@@ -52,6 +52,12 @@ body.admin input[type="checkbox"] { width: auto; }
 .bar-brand-wrap { position: relative; display: flex; align-items: center; gap: 8px; flex: none; }
 .bar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .bar-overlay { display: flex; align-items: center; gap: 8px; }
+.bar-split { display: inline-flex; align-items: stretch; }
+#bar .bar-split button { border-radius: 0; }
+#bar .bar-split button:first-child { border-radius: var(--r) 0 0 var(--r); }
+#bar .bar-split button:last-child {
+  border-radius: 0 var(--r) var(--r) 0; border-left: 0; padding: 6px 8px;
+}
 #bar a, #bar button { margin: 0; padding: 6px 12px; text-decoration: none; font: inherit; font-size: 13px; }
 #bar #btn-file {
   width: auto; height: auto; padding: 2px 10px 2px 2px;
