@@ -339,6 +339,9 @@ func (o *obsClient) ensureBrowserSource() error {
 		return errors.New("no_scenes")
 	}
 	want := parseAttachScenes(o.s.setting("obs_attach_scenes"), all)
+	if len(want) == 0 {
+		return errors.New("empty_attach")
+	}
 	name := o.s.setting("obs_browser_source")
 	if name == "" {
 		name = "hesh-ups"
@@ -389,9 +392,6 @@ func (o *obsClient) ensureBrowserSource() error {
 		break
 	}
 	if !exists {
-		if len(want) == 0 {
-			return nil
-		}
 		_, err = o.request("CreateInput", map[string]any{
 			"sceneName":        want[0],
 			"inputName":        name,

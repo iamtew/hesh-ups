@@ -5,8 +5,8 @@ OBS is optional. You can add a Browser Source by hand. Composer **Settings → O
 1. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password.
 2. Paste it into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
 3. **Match OBS** if you want the Composer plot to use the same canvas size as OBS.
-4. Tick the scenes that should get the source, and **Front** or **Back** on the stack.
-5. **Create / update Browser Source**. That creates or updates the source named `hesh-ups` on the scenes you ticked.
+4. Tick the scenes that should get the source, and **Front** or **Back** on the stack. Tick at least one scene.
+5. **Create / update Browser Source**. That creates or updates the source named `hesh-ups` on the scenes you ticked. Unticked scenes lose it. With none ticked, Hesh Ups leaves OBS alone.
 
 One source. It does not hide itself between popups. If something else is already named `hesh-ups` and it is not a Browser Source, Hesh Ups leaves it alone.
 

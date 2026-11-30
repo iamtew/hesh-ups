@@ -1382,10 +1382,14 @@
   });
   document.getElementById("obs-pill").addEventListener("click", function () { openSettings("obs"); });
   document.getElementById("obs-browser").addEventListener("click", function () {
+    var msg = document.getElementById("obs-msg");
+    if (attachScenesJSON() === "[]") {
+      msg.textContent = "Tick at least one scene.";
+      return;
+    }
     saveSettings().then(function () {
       return fetch("/api/obs/browser-source", { method: "POST" });
     }).then(function (r) {
-      var msg = document.getElementById("obs-msg");
       if (r.ok) {
         msg.textContent = "Browser Source created or updated.";
         return;

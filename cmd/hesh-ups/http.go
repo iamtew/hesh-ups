@@ -627,6 +627,10 @@ func (s *Server) handleBrowserSource(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 503, "no_scenes", "no scenes")
 			return
 		}
+		if err.Error() == "empty_attach" {
+			writeErr(w, 400, "empty_attach", "tick at least one scene")
+			return
+		}
 		writeErr(w, 500, "error", err.Error())
 		return
 	}
