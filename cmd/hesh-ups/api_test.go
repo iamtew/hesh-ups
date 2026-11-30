@@ -1727,8 +1727,8 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, `origin() + "/triggers/"`) {
 		t.Fatal("Copy triggers URL copies /triggers/")
 	}
-	if !strings.Contains(comp, "Copy update URL") || !strings.Contains(comp, `id="f-update"`) {
-		t.Fatal("composer inspector must Update and copy the update URL")
+	if !strings.Contains(html, "Copy update URL") || !strings.Contains(comp, `"f-update"`) {
+		t.Fatal("Layers strip must Update and copy the update URL")
 	}
 	if !strings.Contains(html, `id="dup-slot"`) || !strings.Contains(html, `id="del-slot"`) {
 		t.Fatal("Duplicate and Trash live on Layers")
