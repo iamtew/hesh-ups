@@ -21,7 +21,10 @@ body.admin #shell {
   background: var(--shell); overflow: hidden;
 }
 #wrap { flex: 1; display: flex; min-height: 0; }
-body.admin .win { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+body.admin .win {
+  display: flex; flex-direction: column; min-height: 0;
+  background: linear-gradient(135deg, #2a2a2a 0%, var(--panel) 42%, #1c1c1c 100%);
+}
 .icon {
   width: 1.1em; height: 1.1em; stroke: currentColor; fill: none;
   vertical-align: -0.15em; flex-shrink: 0;
@@ -109,7 +112,7 @@ body.admin input[type="checkbox"] { width: auto; }
   gap: 6px;
   padding: 8px 10px;
   border-top: 1px solid var(--line);
-  background: var(--panel);
+  background: transparent;
 }
 #inspector-actions .row { display: flex; flex-wrap: wrap; gap: 6px; }
 #inspector-actions button { margin: 0; flex: 1 1 auto; min-width: 0; }

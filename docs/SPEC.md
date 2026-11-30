@@ -450,7 +450,7 @@ Page `/composer/`. Files: `web/composer/index.html`, `style.css`, `app.js`, plus
 
 Look: **house designer chrome** (same as Border Studio / Show Credits), not a website. Teal selection (`#008080`), olive live/members (`#7f7f00`).
 
-- Tokens on `body.admin`: `--shell #282828`, `--panel #222`, `--lift #3b3b3b`, `--line #4a4a4a`, `--text #e6e6e6`, `--muted #9a9a9a`, `--accent #008080`, `--accent2 #7f7f00`, `--r 3px`.
+- Tokens on `body.admin`: `--shell #282828`, `--panel #222`, `--lift #3b3b3b`, `--line #4a4a4a`, `--text #e6e6e6`, `--muted #9a9a9a`, `--accent #008080`, `--accent2 #7f7f00`, `--r 3px`. Layers and Properties fill with a slight 135° grade of `--panel`. The plot well stays `#1a1a1a`.
 - Segoe UI. `color-scheme: dark`. Full viewport, `overflow: hidden` on `body`. WebView opens maximized (restore size ~1280×800).
 
 ### Chrome (three panes + top bar)
