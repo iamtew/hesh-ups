@@ -34,6 +34,7 @@ hesh-ups is a **named, laid-out overlay**. Streamer.bot (or anything that can hi
 | Viewer | Play-once: the clip/sound runs **once**. Loop: it **repeats until stop or max duration**. |
 | Viewer | Spam the same URL: the slot **restarts** (no stacked copies of one slot). Other slots can show at the same time. |
 | Operator | **Stop** a slot or **Stop all** when the bit is over. |
+| Operator | **Update** a slot that is already on air: new `{placeholders}` / `media` / `volume` in the same box, no entrance, no timer restart. Off air → 409; use Fire. |
 
 Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 
@@ -115,6 +116,7 @@ Every error JSON is:
 | `invalid_slot` / `reserved_id` / `empty_slot` / `bad_media` / `too_large` | 400 |
 | `unauthorized` | 401 |
 | `input_wrong_kind` | 409 |
+| `not_visible` | 409 |
 | `obs_disconnected` / `no_scenes` | 503 |
 | `port_busy` | process exits 1 (no HTTP) |
 
@@ -224,7 +226,7 @@ Two knobs, independent:
 | Group, `duration_ms` null, only play-once video/audio children (no `loop`) | Overlay sends `ended` on the **group** id when the last once-media ends; server stops. |
 | Group, `duration_ms` null, no once-media or any child `loop` | Sticky until Stop. |
 
-Retrigger while visible: restart media from the start, re-render text, restart the duration timer.
+Retrigger while visible: restart media from the start, re-render text, restart the duration timer. That is Fire. **Update** re-renders text and may swap `media` / `volume` without motion, without a new `seq`, and without touching the timer.
 
 Text: server replaces `{identifier}` with vars from the fire (`[A-Za-z_][A-Za-z0-9_]*`). Missing key → empty string. No conditionals. Rendered string is HTML-escaped before it hits the overlay. Common names: `{user}`, `{amount}`, `{message}` — not special, just conventional query keys.
 
@@ -236,7 +238,7 @@ Append-only. Feeds `/api/state` and Clanker checks. After insert, prune to last 
 CREATE TABLE event_log (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   ts         TEXT NOT NULL,           -- RFC3339 nano UTC
-  action     TEXT NOT NULL,           -- show | stop | stop_all
+  action     TEXT NOT NULL,           -- show | update | stop | stop_all
   slot_id    TEXT,                    -- nullable for stop_all
   detail     TEXT NOT NULL DEFAULT '',-- e.g. duration override
   result     TEXT NOT NULL            -- ok | error:...
@@ -267,7 +269,7 @@ Media library is the `media/` directory (`GET /api/media` lists it). No extra ta
 2. `Serve(bind:port)`. If that listen fails (port in use or permission): log the error (file + stderr), native error dialog, `os.Exit(1)`. That is the single-instance rule — no mutex, no second listen in the product process. `go test` calls that same `Serve` on `127.0.0.1:0` with a temp DB. It does not bind `:18745`.
 3. Connect obs-websocket in the background; reconnect with backoff. Tray/composer show connected or not. Tests MUST NOT start systray or WebView. Tray start opens **Open window** for each of Composer, Triggers, Overlay preview when that setting is on (`open_composer` default on; the other two default off). Closing a window does not reopen it.
 4. Overlay clients subscribe to `/ws`. On connect: send `config` (canvas + all slots) then `snapshot` (currently visible).
-5. Fire: reject if `enabled=0` (`404` `unknown_slot` — URL dead while the eye is off). Merge vars, render text, bump `seq`, mark visible, log, broadcast `show` (include `volume`). Duration timer if set. Retrigger restarts media, text, `seq`, timer. Persist/delete `visible` per table rules. Stop / stop_all / duration / matching `ended` clear memory, `visible` row, and broadcast.
+5. Fire: reject if `enabled=0` (`404` `unknown_slot` — URL dead while the eye is off). Merge vars, render text, bump `seq`, mark visible, log, broadcast `show` (include `volume`). Duration timer if set. Retrigger restarts media, text, `seq`, timer. Persist/delete `visible` per table rules. **Update**: same merge as fire except `duration_ms` is ignored; slot must already be in `live` (`409` `not_visible` otherwise); keep `seq` and the timer; rewrite sticky `visible` text/media; log `update`; broadcast `update`. Stop / stop_all / duration / matching `ended` clear memory, `visible` row, and broadcast.
 6. Overlay sends `{"type":"ended","slot":"logo","seq":3}` when play-once video/audio finishes. Server stops only if that slot is visible and `seq` matches the last fire.
 
 Assets: files under `media/`, served at `GET /media/...`.
@@ -278,9 +280,9 @@ Assets: files under `media/`, served at `GET /media/...`.
 
 All JSON responses are objects. Unknown slot → `404` `{"error":"unknown_slot","message":"unknown slot"}`.
 
-If `token` is non-empty, fire/stop/stop_all require `Authorization: Bearer <token>` **or** query `?token=`. That is the URL you paste into other software. Health, state, slot CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not (bind is localhost; WebView is not an auth client). Empty token = all open on localhost.
+If `token` is non-empty, fire/update/stop/stop_all require `Authorization: Bearer <token>` **or** query `?token=`. That is the URL you paste into other software. Health, state, slot CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not (bind is localhost; WebView is not an auth client). Empty token = all open on localhost.
 
-GET and POST are both accepted on fire/stop/stop_all so Streamer.bot “open URL” works.
+GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot “open URL” works.
 
 ### Health and state
 
@@ -334,12 +336,13 @@ GET and POST are both accepted on fire/stop/stop_all so Streamer.bot “open URL
 ### Popups
 
 `GET|POST /api/popup/{id}`  
+`GET|POST /api/popup/{id}/update`  
 `GET|POST /api/popup/{id}/stop`  
 `GET|POST /api/popup/stop_all`
 
 Fire query (all optional):
 
-- `duration_ms` — override slot duration for this show (`0` = no wall-clock cap this time).
+- `duration_ms` — override slot duration for this show (`0` = no wall-clock cap this time). Ignored on **Update**.
 - `media` — basename under `media/` for this show (image/gif/video/audio only; must exist and match the slot kind).
 - `volume` — 0–100 for this show (clamped).
 - `token` — if settings token is set.
@@ -347,9 +350,12 @@ Fire query (all optional):
 
 POST JSON optional. Merge order (later wins): query string → JSON object keys → JSON `vars` object if present. Ignore reserved keys `duration_ms`, `token`, `vars` as template vars.
 
-Responses: `{"ok": true, "id": "follow", "visible": true, "text": "Thanks Ada!"}` or 404.
+Fire responses: `{"ok": true, "id": "follow", "visible": true, "text": "Thanks Ada!"}` or 404.
 
-Example: `GET /api/popup/follow?user=Ada&amount=1` with template `Thanks {user}!` → overlay text `Thanks Ada!`.
+**Update** uses the same query/JSON as fire. The slot must already be visible. Off air, unknown, disabled, or a group member → `404` `unknown_slot` (unknown/disabled/member) or `409` `not_visible` (exists, not on air). Omitted `media` / `volume` keep the values from this Take. `duration_ms` does not move the timer. Response shape matches fire.
+
+Example: `GET /api/popup/follow?user=Ada&amount=1` with template `Thanks {user}!` → overlay text `Thanks Ada!`.  
+Update that graphic: `GET /api/popup/follow/update?user=Bea`.
 
 ### Composer CRUD
 
@@ -406,16 +412,18 @@ Server → overlay:
 {"type": "config", "canvas": {"w": 1920, "h": 1080}, "slots": [ /* slot rows without visible/text */ ]}
 {"type": "snapshot", "visible": [{"id": "follow", "seq": 1, "media_kind": "text", "media_url": "", "playback": "once", "text": "Thanks Ada!", "theme": "plain", "look": {"font_size": 24, "font_weight": 600, "fill": "#ffffff", "stroke": "#111111", "stroke_w": 3, "align": "center", "fit": "shrink", "motion": "fade"}, "duration_ms": 5000}]}
 {"type": "show", "slot": "follow", "seq": 1, "media_kind": "text", "media_url": "", "playback": "once", "volume": 100, "text": "Thanks Ada!", "theme": "lcd-glass", "look": {"font_size": 24, "font_weight": 600, "fill": "#ffffff", "stroke": "#111111", "stroke_w": 3, "align": "center", "fit": "shrink", "motion": "fade"}, "duration_ms": 5000}
+{"type": "update", "slot": "follow", "seq": 1, "media_kind": "text", "media_url": "", "playback": "once", "volume": 100, "text": "Thanks Bea!", "theme": "lcd-glass", "look": {"font_size": 24, "font_weight": 600, "fill": "#ffffff", "stroke": "#111111", "stroke_w": 3, "align": "center", "fit": "shrink", "motion": "fade"}, "duration_ms": 5000}
 {"type": "stop", "slot": "follow"}
 {"type": "clear"}
 ```
 
-`media_url` is `""` when `media_kind` is `text` or `group`. `text` is already rendered and HTML-escaped. `theme` is the text banner id (`plain` = stroke text, no Pixi). Group `show` includes `members` (relative `x,y,w,h`, per-child media/text/theme). `seq` is a per-slot integer. First fire is `1`; each new fire adds one. Restart of the process starts at `1` again. Group `ended` uses the group id and group `seq`.
+`media_url` is `""` when `media_kind` is `text` or `group`. `text` is already rendered and HTML-escaped. `theme` is the text banner id (`plain` = stroke text, no Pixi). Group `show` / `update` includes `members` (relative `x,y,w,h`, per-child media/text/theme). `seq` is a per-slot integer. First fire is `1`; each new fire adds one. **Update does not bump `seq`.** Restart of the process starts at `1` again. Group `ended` uses the group id and group `seq`.
 
 - `config` on connect and after slot or canvas save.
 - `snapshot` on connect: enough to redraw visible slots (seq, media, rendered text, look).
-- Live: `show` / `stop` / `clear` (stop_all).
+- Live: `show` / `update` / `stop` / `clear` (stop_all).
 - Overlay drops a slot on `stop` / `clear` only. It reports `ended`; the server decides and broadcasts `stop`.
+- Overlay `update` patches the on-air node: no entrance motion; do not recreate video/audio unless `media_url` changed.
 
 Overlay DOM: one node per **top-level** slot, class `slot popup`, positioned with `x,y,w,h`, `z-index`. Hidden = not shown. Background transparent. The canvas box is canvas pixels and scales with CSS `zoom` to fit the viewport (a matching OBS source stays 1:1, `zoom` unset). No CSS `transform` on the canvas — that blanks `<video>` in WebView2 and OBS. Image/gif = `<img>`. Video = `<video autoplay playsinline>` with `loop` only if `playback=loop`. Audio = `<audio autoplay>` same `loop`. The first `play()` is **unmuted** at slot `volume/100` (OBS only captures a track that is audible when playback starts). If that play is blocked (`NotAllowedError`), the element mutes and plays again so the picture continues, and the first click or key on the overlay page retries sound. Composer plot preview stays muted. Stop pauses media and drops the nodes — do not `load()` an empty `src` (WebView2 crash). Text = `.banner-content` (`.theme-panel` when theme ≠ `plain`) wrapping escaped `.banner-text`; `data-theme` on `.popup`; Pixi `start`/`stop` from embedded `SeshThemes`. Group = the group box with member `.popup` children at relative coords. Motion CSS ~200ms (`look.motion`: fade / slide / scale) on text, image, and gif. Video, audio, and a group that contains them are shown at full opacity with no transform before the element is created, because those CSS properties blank the media element. Shared CSS/JS at `/shared/` (banner shell, look.js, themes, vendored Pixi). No disk skins.
 
@@ -459,7 +467,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 
 **Canvas (center):** letterboxed `canvas_w`×`canvas_h` (`aspect-ratio` from those numbers, not a hardcoded 16/9). **Plot**, not program: enabled slots are dashed named boxes. **Select** fills that slot (a group fills its members) with overlay content laid out in **canvas pixels** and CSS-zoomed to the letterboxed box (image/gif/video + filled `text_template`; `{user}` sample is `Ada`, same as Test) so type wrap/shrink matches Overlay. **Live** (`visible`, Test or HTTP) fills the same way plus the olive live mark. Grid, teal handles, layer names **outside** the box (above the outline), group fill/tags (`GROUP` / `IN {group}`), and inspector group banner are composer chrome — not drawn in OBS. Tray overlay preview is program only (studio charcoal outside OBS; transparent in OBS). Pointer math in **canvas pixels**. Framing grid is SVG on the composer only. Selected box: teal outline, eight handles (n/s/e/w/nw/ne/sw/se). Drag move; handles resize. Min size 32×32. Clamp to canvas. Snap 12px to grid lines and to other slot edges/centers when Snap is on. While dragging, update the inspector numbers live; **`PUT /api/slots/{id}` on pointerup** (not per mousemove). Overlay in OBS does not need live follow during drag.
 
-**Inspector (right ~280px):** slot only — id, **label**, x y w h z (x/y and w/h share a two-column row; typing updates the box live; **`PUT` on change/blur** / pointerup). **type** first (`text` / `image` / `gif` / `video` / `audio` / `group`). Only knobs for that kind: text → template + theme; image/gif → file (pick or drop); video/audio → file (pick or drop) + playback + volume; group → member list + Add member. Duration on the fireable slot (not on children). Assigning a video, audio, or gif file sets `duration_ms` to that file’s length. **Reset** restores that length, or 5000 for text, image, and group. **Save** / **Test** / **Stop** / copy trigger URL / **Duplicate** (top-level) / Trash sit in a strip pinned to the bottom of the pane while fields scroll (Ctrl+S / Cmd+S also Save). Test / Stop / copy URL use the group id for members. Text slots also get size, weight, fill, stroke, align, and fit. Fireable slots get motion. Text template field scrolls inside itself past a short max height. Empty selection: “Select a slot”. OBS credentials and autostart live in Settings, not here. Id is read-only. On a top-level slot it is the label in lowercase with dashes, and it updates as the label is typed. Members keep `{parent}-{n}` and are not fire links.
+**Inspector (right ~280px):** slot only — id, **label**, x y w h z (x/y and w/h share a two-column row; typing updates the box live; **`PUT` on change/blur** / pointerup). **type** first (`text` / `image` / `gif` / `video` / `audio` / `group`). Only knobs for that kind: text → template + theme; image/gif → file (pick or drop); video/audio → file (pick or drop) + playback + volume; group → member list + Add member. Duration on the fireable slot (not on children). Assigning a video, audio, or gif file sets `duration_ms` to that file’s length. **Reset** restores that length, or 5000 for text, image, and group. **Save** / **Test** / **Update** / **Stop** / **Copy fire URL** / **Copy update URL** / **Duplicate** (top-level) / Trash sit in a strip pinned to the bottom of the pane while fields scroll (Ctrl+S / Cmd+S also Save). Test / Update / Stop / copy use the group id for members. Test is Fire (Ada, on stream). Update is `POST /api/popup/{id}/update?user=Ada` and 409s if that slot is not on air. Text slots also get size, weight, fill, stroke, align, and fit. Fireable slots get motion. Text template field scrolls inside itself past a short max height. Empty selection: “Select a slot”. OBS credentials and autostart live in Settings, not here. Id is read-only. On a top-level slot it is the label in lowercase with dashes, and it updates as the label is typed. Members keep `{parent}-{n}` and are not fire links.
 
 If `/api/state` polling fails, a full-window down banner: application not running.
 
@@ -475,7 +483,7 @@ Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`. Vani
 
 List **top-level** slots only (a group is one row; members are not fireable). Disabled slots stay on the list, dimmed; Fire still 404s.
 
-Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Stop**, **Copy fire URL**, **Copy stop URL**. Labels do not swap. Fire always `POST /api/popup/{id}?user=Ada` (retrigger; same sample as composer Test) plus token query if set. Stop always `POST /api/popup/{id}/stop`. Copied fire URL is `http://127.0.0.1:{port}/api/popup/{id}` with `?token=` only when a token is set — no `user=Ada` on the paste. Stop URL is that path plus `/stop`. Header **Fire all** (Ada sample on each enabled top-level slot) and **Stop all** (`/api/popup/stop_all`) are two buttons, not a toggle. Status line for copy/fire/stop/errors. Poll `/api/state` (~2s); load token from `/api/settings`. Composer inspector Test / Stop / copy stays.
+Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Labels do not swap. Fire always `POST /api/popup/{id}?user=Ada` (retrigger; same sample as composer Test) plus token query if set. Update always `POST /api/popup/{id}/update?user=Ada`. Stop always `POST /api/popup/{id}/stop`. Copied fire URL is `http://127.0.0.1:{port}/api/popup/{id}` with `?token=` only when a token is set — no `user=Ada` on the paste. Update URL is that path plus `/update`. Stop URL is that path plus `/stop`. Header **Fire all** (Ada sample on each enabled top-level slot) and **Stop all** (`/api/popup/stop_all`) are two buttons, not a toggle. No Update all. Status line for copy/fire/update/stop/errors. Poll `/api/state` (~2s); load token from `/api/settings`. Composer inspector Test / Update / Stop / copy stays.
 
 If polling fails, a full-window down banner: application not running.
 
@@ -756,3 +764,15 @@ Windows. `just build` → one exe (overlay + composer + triggers compiled in). `
 
 **When** `POST /api/popup/nope`  
 **Then** body has both `error` and `message` keys
+
+### R24 — update
+
+**Given** slot `follow` with `text_template` `Thanks {user}!` fired with `?user=Ada` (`seq` N)  
+**When** `POST /api/popup/follow/update?user=Bea`  
+**Then** 200, state `text` is `Thanks Bea!`, `visible` true; latest event `action` is `update`; WS `type=update` with `text` `Thanks Bea!` and `seq` N
+
+**When** that slot is not visible  
+**Then** `POST /api/popup/follow/update` is 409 `{"error":"not_visible"}`; no `show`
+
+**When** `POST /api/popup/nope/update`  
+**Then** 404 `unknown_slot`
