@@ -118,6 +118,7 @@ Every error JSON is:
 | `input_wrong_kind` | 409 |
 | `not_visible` | 409 |
 | `obs_disconnected` / `no_scenes` | 503 |
+| `empty_attach` | 400 |
 | `port_busy` | process exits 1 (no HTTP) |
 
 ---
@@ -387,7 +388,7 @@ Update that graphic: `GET /api/popup/follow/update?user=Bea`.
 
 OBS is optional. The overlay URL works if the Meat Bag adds a Browser Source by hand.
 
-`POST /api/obs/browser-source` — create or update the Browser Source named in settings `obs_browser_source` (default `hesh-ups`): overlay URL, width/height = canvas, shutdown-on-hide off, audio allowed. Attach to scenes in `obs_attach_scenes` (empty = all), **Front** or **Back** per `obs_stack`. Unchecked scenes lose that item. If OBS disconnected → `503`.
+`POST /api/obs/browser-source` — create or update the Browser Source named in settings `obs_browser_source` (default `hesh-ups`): overlay URL, width/height = canvas, shutdown-on-hide off, audio allowed. Attach to scenes in `obs_attach_scenes` (empty string = all), **Front** or **Back** per `obs_stack`. Unchecked scenes lose that item. An explicit empty list (`[]`, no scenes ticked) → `400` `empty_attach`; do not create and do not strip the source from every scene. If OBS disconnected → `503`.
 
 `GET /api/obs/scenes` — refreshes OBS scene list + video settings: `{ "connected": true, "scenes": ["Cam", "BRB"], "canvas": {"w": 1920, "h": 1080} }`. Disconnected: `connected` false, empty scenes, canvas zeros.
 
@@ -423,7 +424,7 @@ Server → overlay:
 - `snapshot` on connect: enough to redraw visible slots (seq, media, rendered text, look).
 - Live: `show` / `update` / `stop` / `clear` (stop_all).
 - Overlay drops a slot on `stop` / `clear` only. It reports `ended`; the server decides and broadcasts `stop`.
-- Overlay `update` patches the on-air node: no entrance motion; do not recreate video/audio unless `media_url` changed.
+- Overlay `update` patches the on-air node: no entrance motion; do not recreate video/audio unless `media_url` changed. Play-once `ended` pauses the element (last frame / silence). The overlay reports `ended` only when `duration_ms` is null; a duration timer is the server stop.
 
 Overlay DOM: one node per **top-level** slot, class `slot popup`, positioned with `x,y,w,h`, `z-index`. Hidden = not shown. Background transparent. The canvas box is canvas pixels and scales with CSS `zoom` to fit the viewport (a matching OBS source stays 1:1, `zoom` unset). No CSS `transform` on the canvas — that blanks `<video>` in WebView2 and OBS. Image/gif = `<img>`. Video = `<video autoplay playsinline>` with `loop` only if `playback=loop`. Audio = `<audio autoplay>` same `loop`. The first `play()` is **unmuted** at slot `volume/100` (OBS only captures a track that is audible when playback starts). If that play is blocked (`NotAllowedError`), the element mutes and plays again so the picture continues, and the first click or key on the overlay page retries sound. Composer plot preview stays muted. Stop pauses media and drops the nodes — do not `load()` an empty `src` (WebView2 crash). Text = `.banner-content` (`.theme-panel` when theme ≠ `plain`) wrapping escaped `.banner-text`; `data-theme` on `.popup`; Pixi `start`/`stop` from embedded `SeshThemes`. Group = the group box with member `.popup` children at relative coords. Motion CSS ~200ms (`look.motion`: fade / slide / scale) on text, image, and gif. Video, audio, and a group that contains them are shown at full opacity with no transform before the element is created, because those CSS properties blank the media element. Shared CSS/JS at `/shared/` (banner shell, look.js, themes, vendored Pixi). No disk skins.
 
@@ -723,6 +724,10 @@ Windows. `just build` → one exe (overlay + composer + triggers compiled in). `
 
 **When** `ended` arrives with no `seq` or a mismatched slot  
 **Then** no stop
+
+**Given** the same slot with `duration_ms` set  
+**When** fired, then `ended` with matching `seq`  
+**Then** still visible until the duration timer stops it
 
 ### R18 — reserved id
 

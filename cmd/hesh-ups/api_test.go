@@ -436,6 +436,24 @@ func TestParseAttachScenes(t *testing.T) {
 	}
 }
 
+func TestEmptyAttachError(t *testing.T) {
+	if len(parseAttachScenes("[]", []string{"Cam"})) != 0 {
+		t.Fatal("[]")
+	}
+	comp := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(comp, `attachScenesJSON() === "[]"`) || !strings.Contains(comp, "Tick at least one scene.") {
+		t.Fatal("composer must refuse Create with no scenes ticked")
+	}
+	httpSrc := mustRead(t, "http.go")
+	if !strings.Contains(httpSrc, `"empty_attach"`) {
+		t.Fatal("API must return empty_attach")
+	}
+	obs := mustRead(t, "obs.go")
+	if !strings.Contains(obs, `errors.New("empty_attach")`) {
+		t.Fatal("ensureBrowserSource must refuse an empty attach list")
+	}
+}
+
 func TestR12Snapshot(t *testing.T) {
 	s, ts := testSrv(t)
 	putLogo(t, s, ts)
@@ -598,6 +616,44 @@ func TestR17Ended(t *testing.T) {
 		}
 	}
 	_ = c.Write(context.Background(), websocket.MessageText, []byte(`{"type":"ended","slot":"nope"}`))
+}
+
+func TestDurationHoldsEnded(t *testing.T) {
+	s, ts := testSrv(t)
+	os.WriteFile(filepath.Join(s.mediaDir, "clip.webm"), []byte("x"), 0644)
+	doJSON(t, "PUT", ts+"/api/slots/clip", map[string]any{
+		"id": "clip", "label": "c", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "video", "media_path": "clip.webm", "text_template": "",
+		"playback": "once", "duration_ms": 400, "volume": 100, "enabled": true,
+	})
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	doJSON(t, "POST", ts+"/api/popup/clip", nil)
+	show := readType(t, c, "show", 2*time.Second)
+	seq := int(show["seq"].(float64))
+	_ = c.Write(context.Background(), websocket.MessageText, []byte(`{"type":"ended","slot":"clip","seq":`+itoa(seq)+`}`))
+	time.Sleep(80 * time.Millisecond)
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	if !slotVisible(st, "clip") {
+		t.Fatal("ended hid a duration hold")
+	}
+	readType(t, c, "stop", 2*time.Second)
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "clip") {
+		t.Fatal("duration did not stop")
+	}
+}
+
+func slotVisible(st map[string]any, id string) bool {
+	for _, raw := range st["slots"].([]any) {
+		m := raw.(map[string]any)
+		if m["id"] == id {
+			return m["visible"] == true
+		}
+	}
+	return false
 }
 
 func itoa(n int) string {
@@ -1128,6 +1184,141 @@ func TestGroupFire(t *testing.T) {
 	}
 }
 
+func TestGroupEnded(t *testing.T) {
+	s, ts := testSrv(t)
+	os.WriteFile(filepath.Join(s.mediaDir, "clip.webm"), []byte("x"), 0644)
+	doJSON(t, "PUT", ts+"/api/slots/raid", map[string]any{
+		"id": "raid", "label": "Raid", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
+	})
+	doJSON(t, "PUT", ts+"/api/slots/raid-v", map[string]any{
+		"id": "raid-v", "label": "v", "x": 0, "y": 0, "w": 80, "h": 40, "z": 1,
+		"media_kind": "video", "media_path": "clip.webm", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "raid",
+	})
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	doJSON(t, "POST", ts+"/api/popup/raid", nil)
+	show := readType(t, c, "show", 2*time.Second)
+	seq := int(show["seq"].(float64))
+	_ = c.Write(context.Background(), websocket.MessageText, []byte(`{"type":"ended","slot":"raid","seq":`+itoa(seq)+`}`))
+	readType(t, c, "stop", 2*time.Second)
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "raid") {
+		t.Fatal("group ended did not stop")
+	}
+}
+
+func TestUpdateMediaVolume(t *testing.T) {
+	s, ts := testSrv(t)
+	putLogo(t, s, ts)
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "alt.png"), png1x1, 0644); err != nil {
+		t.Fatal(err)
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	doJSON(t, "POST", ts+"/api/popup/logo", nil)
+	show := readType(t, c, "show", 2*time.Second)
+	seq := show["seq"]
+	res, b := doJSON(t, "POST", ts+"/api/popup/logo/update?media=alt.png&volume=40", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	up := readType(t, c, "update", 2*time.Second)
+	if up["media_url"] != "/media/alt.png" {
+		t.Fatal(up)
+	}
+	if vol, _ := up["volume"].(float64); vol != 40 || up["seq"] != seq {
+		t.Fatal(up)
+	}
+}
+
+func TestGroupUpdate(t *testing.T) {
+	_, ts := testSrv(t)
+	doJSON(t, "PUT", ts+"/api/slots/raid", map[string]any{
+		"id": "raid", "label": "Raid", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
+	})
+	doJSON(t, "PUT", ts+"/api/slots/raid-t", map[string]any{
+		"id": "raid-t", "label": "t", "x": 0, "y": 0, "w": 80, "h": 40, "z": 1,
+		"media_kind": "text", "text_template": "Hi {user}", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "raid",
+	})
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	doJSON(t, "POST", ts+"/api/popup/raid?user=Ada", nil)
+	show := readType(t, c, "show", 2*time.Second)
+	seq := show["seq"]
+	res, b := doJSON(t, "POST", ts+"/api/popup/raid/update?user=Bea", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	up := readType(t, c, "update", 2*time.Second)
+	if up["seq"] != seq {
+		t.Fatal(up)
+	}
+	mem, _ := up["members"].([]any)
+	if len(mem) != 1 || mem[0].(map[string]any)["text"] != "Hi Bea" {
+		t.Fatal(up)
+	}
+}
+
+func TestGroupSticky(t *testing.T) {
+	dir := t.TempDir()
+	db := filepath.Join(dir, "t.sqlite")
+	s, err := NewServer(db, "0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, stop := serveTest(t, s)
+	doJSON(t, "PUT", ts+"/api/slots/raid", map[string]any{
+		"id": "raid", "label": "Raid", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
+	})
+	doJSON(t, "PUT", ts+"/api/slots/raid-t", map[string]any{
+		"id": "raid-t", "label": "t", "x": 0, "y": 0, "w": 80, "h": 40, "z": 1,
+		"media_kind": "text", "text_template": "Hi {user}", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "raid",
+	})
+	doJSON(t, "POST", ts+"/api/popup/raid?user=Ada", nil)
+	stop()
+	s.Close()
+
+	s2, err := NewServer(db, "0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts2, stop2 := serveTest(t, s2)
+	defer func() { stop2(); s2.Close() }()
+	var st map[string]any
+	getJSON(t, ts2, "/api/state", &st)
+	if !slotVisible(st, "raid") {
+		t.Fatal("sticky group not restored")
+	}
+	c := wsDial(t, ts2)
+	readType(t, c, "config", 2*time.Second)
+	snap := readType(t, c, "snapshot", 2*time.Second)
+	found := false
+	for _, raw := range snap["visible"].([]any) {
+		v := raw.(map[string]any)
+		if v["id"] != "raid" {
+			continue
+		}
+		found = true
+		mem, _ := v["members"].([]any)
+		if len(mem) != 1 || mem[0].(map[string]any)["text"] != "Hi Ada" {
+			t.Fatal(v)
+		}
+	}
+	if !found {
+		t.Fatal(snap)
+	}
+}
+
 func TestSchemaV1Migrate(t *testing.T) {
 	dir := t.TempDir()
 	dbp := filepath.Join(dir, "old.sqlite")
@@ -1516,6 +1707,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(js, `msg.type === "update"`) {
 		t.Fatal("overlay must handle update")
+	}
+	if !strings.Contains(js, "function holdClock") || !strings.Contains(js, "el.pause()") {
+		t.Fatal("once media with duration_ms must pause and hold")
+	}
+	if !strings.Contains(js, "&& !holdClock(msg)") {
+		t.Fatal("duration hold must not report ended")
 	}
 	if !strings.Contains(comp, "/api/view/open") {
 		t.Fatal("composer bar must POST /api/view/open")
