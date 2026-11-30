@@ -119,6 +119,7 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #layer-actions .row { display: flex; flex-wrap: wrap; gap: 6px; }
 #layer-actions button { margin: 0; flex: 1 1 auto; min-width: 0; }
+#layer-actions button:disabled { opacity: 0.4; cursor: default; }
 #inspector .geom {
   display: grid;
   grid-template-columns: 1fr 1fr;

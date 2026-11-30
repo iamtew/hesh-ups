@@ -8,7 +8,6 @@
   var grid = document.getElementById("grid");
   var list = document.getElementById("layer-list");
   var inspector = document.getElementById("inspector");
-  var layerActions = document.getElementById("layer-actions");
   var hint = document.getElementById("empty-hint");
   var downBanner = document.getElementById("down-banner");
   var settingsOverlay = document.getElementById("settings-overlay");
@@ -837,6 +836,13 @@
     var cur = slotById(sel);
     document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur;
+    var on = !!cur;
+    var fire = on && !cur.parent_id;
+    ["f-save", "f-test", "f-update", "f-stop"].forEach(function (id) {
+      document.getElementById(id).disabled = !on;
+    });
+    document.getElementById("f-copy").disabled = !fire;
+    document.getElementById("f-copy-update").disabled = !fire;
   }
 
   function paintInspector() {
@@ -845,8 +851,6 @@
       document.getElementById("inspector-pane").classList.remove("in-group", "member");
       inspector.innerHTML = '<p class="muted">Select a slot</p>';
       inspector.dataset.slot = "";
-      layerActions.hidden = true;
-      layerActions.innerHTML = "";
       return;
     }
     var kind = s.media_kind || "text";
@@ -919,18 +923,6 @@
     }
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
-    var actions = '<div class="row">' +
-      '<button type="button" id="f-save">' + icon("device-floppy") + " Save</button>" +
-      '<button type="button" id="f-test">' + icon("player-play") + " Test</button>" +
-      '<button type="button" id="f-update">' + icon("letter-t") + " Update</button>" +
-      '<button type="button" id="f-stop">' + icon("x") + " Stop</button></div>";
-    if (!child) {
-      actions += '<div class="row">' +
-        '<button type="button" id="f-copy" title="Copy fire URL">' + icon("link") + " Copy fire URL</button>" +
-        '<button type="button" id="f-copy-update" title="Copy update URL">' + icon("letter-t") + " Copy update URL</button></div>";
-    }
-    layerActions.innerHTML = actions;
-    layerActions.hidden = false;
     document.getElementById("f-kind").value = kind;
     var play = document.getElementById("f-play");
     if (play) play.value = s.playback || "once";

@@ -161,7 +161,30 @@
             </span>
           </div>
           <ul id="layer-list"></ul>
-          <div id="layer-actions" hidden></div>
+          <div id="layer-actions">
+            <div class="row">
+              <button type="button" id="f-save" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-floppy"></use></svg> Save
+              </button>
+              <button type="button" id="f-test" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-player-play"></use></svg> Test
+              </button>
+              <button type="button" id="f-update" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-letter-t"></use></svg> Update
+              </button>
+              <button type="button" id="f-stop" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-x"></use></svg> Stop
+              </button>
+            </div>
+            <div class="row">
+              <button type="button" id="f-copy" title="Copy fire URL" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-link"></use></svg> Copy fire URL
+              </button>
+              <button type="button" id="f-copy-update" title="Copy update URL" disabled>
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-letter-t"></use></svg> Copy update URL
+              </button>
+            </div>
+          </div>
         </aside>
         <div id="stage-wrap" class="win">
           <div id="stage">

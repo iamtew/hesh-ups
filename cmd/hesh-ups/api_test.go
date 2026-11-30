@@ -1739,6 +1739,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `id="layer-actions"`) || strings.Contains(html, `id="inspector-actions"`) {
 		t.Fatal("Save Test Update Stop copy sit on Layers")
 	}
+	if strings.Contains(html, `id="layer-actions" hidden`) || strings.Contains(comp, "layerActions.hidden") {
+		t.Fatal("Layers action strip stays visible")
+	}
 	if !strings.Contains(js, `msg.type === "update"`) {
 		t.Fatal("overlay must handle update")
 	}
