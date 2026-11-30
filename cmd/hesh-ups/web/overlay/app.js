@@ -202,6 +202,10 @@
     }
   }
 
+  function holdClock(msg) {
+    return msg.duration_ms != null && msg.duration_ms > 0;
+  }
+
   function place(id) {
     var n = nodes[id];
     var meta = slots[id];
@@ -250,8 +254,11 @@
       el.volume = vol;
       el.src = (msg.media_url || "") + (msg.seq != null ? "?s=" + msg.seq : "");
       if (msg.playback === "loop") el.loop = true;
-      if (msg.playback !== "loop" && ended) {
-        el.addEventListener("ended", ended);
+      if (msg.playback !== "loop") {
+        el.addEventListener("ended", function () {
+          el.pause();
+          if (ended) ended();
+        });
       }
       function queue() {
         if (pendingSound.indexOf(el) < 0) pendingSound.push(el);
@@ -350,7 +357,7 @@
         child.style.height = (m.h || 32) + "px";
         child.style.zIndex = String(m.z || 0);
         var ended = null;
-        if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop") {
+        if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop" && !holdClock(msg)) {
           ended = function () {
             left.n--;
             if (left.n <= 0) sendEnded(id, msg.seq);
@@ -361,7 +368,7 @@
       });
     } else {
       var ended = null;
-      if ((kind === "video" || kind === "audio") && msg.playback !== "loop") {
+      if ((kind === "video" || kind === "audio") && msg.playback !== "loop" && !holdClock(msg)) {
         ended = function () { sendEnded(id, msg.seq); };
       }
       fillKind(n, msg, ended);
@@ -462,7 +469,7 @@
         child.style.height = (m.h || 32) + "px";
         child.style.zIndex = String(m.z || 0);
         var ended = null;
-        if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop") {
+        if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop" && !holdClock(msg)) {
           ended = function () {
             left.n--;
             if (left.n <= 0) sendEnded(id, msg.seq);
@@ -482,7 +489,7 @@
       return;
     }
     var ended = null;
-    if ((kind === "video" || kind === "audio") && msg.playback !== "loop") {
+    if ((kind === "video" || kind === "audio") && msg.playback !== "loop" && !holdClock(msg)) {
       ended = function () { sendEnded(id, msg.seq); };
     }
     patchKind(n, msg, ended);
