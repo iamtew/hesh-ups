@@ -1736,6 +1736,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if strings.Contains(html, `id="f-dup"`) || strings.Contains(html, `id="f-del"`) || strings.Contains(comp, `"f-dup"`) || strings.Contains(comp, `"f-del"`) {
 		t.Fatal("Duplicate and Trash must not sit on Properties")
 	}
+	if !strings.Contains(html, `id="layer-actions"`) || strings.Contains(html, `id="inspector-actions"`) {
+		t.Fatal("Save Test Update Stop copy sit on Layers")
+	}
 	if !strings.Contains(js, `msg.type === "update"`) {
 		t.Fatal("overlay must handle update")
 	}

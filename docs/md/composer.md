@@ -22,7 +22,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL stay at the bottom of Properties while you scroll. Ctrl+S saves. A drag saves when you let go.
+The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers. Ctrl+S saves. A drag saves when you let go. Properties is the knobs, including duration **Reset**.
 
 ## Types
 

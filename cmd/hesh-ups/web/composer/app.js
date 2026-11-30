@@ -8,7 +8,7 @@
   var grid = document.getElementById("grid");
   var list = document.getElementById("layer-list");
   var inspector = document.getElementById("inspector");
-  var inspectorActions = document.getElementById("inspector-actions");
+  var layerActions = document.getElementById("layer-actions");
   var hint = document.getElementById("empty-hint");
   var downBanner = document.getElementById("down-banner");
   var settingsOverlay = document.getElementById("settings-overlay");
@@ -845,8 +845,8 @@
       document.getElementById("inspector-pane").classList.remove("in-group", "member");
       inspector.innerHTML = '<p class="muted">Select a slot</p>';
       inspector.dataset.slot = "";
-      inspectorActions.hidden = true;
-      inspectorActions.innerHTML = "";
+      layerActions.hidden = true;
+      layerActions.innerHTML = "";
       return;
     }
     var kind = s.media_kind || "text";
@@ -929,8 +929,8 @@
         '<button type="button" id="f-copy" title="Copy fire URL">' + icon("link") + " Copy fire URL</button>" +
         '<button type="button" id="f-copy-update" title="Copy update URL">' + icon("letter-t") + " Copy update URL</button></div>";
     }
-    inspectorActions.innerHTML = actions;
-    inspectorActions.hidden = false;
+    layerActions.innerHTML = actions;
+    layerActions.hidden = false;
     document.getElementById("f-kind").value = kind;
     var play = document.getElementById("f-play");
     if (play) play.value = s.playback || "once";
@@ -1129,7 +1129,7 @@
     return e.target && e.target.closest ? e.target.closest("button") : null;
   }
 
-  document.getElementById("inspector-pane").addEventListener("click", function (e) {
+  document.getElementById("wrap").addEventListener("click", function (e) {
     var s = slotById(sel);
     if (!s) return;
     var btn = buttonFrom(e);

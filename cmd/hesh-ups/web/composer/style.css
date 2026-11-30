@@ -108,7 +108,7 @@ body.admin input[type="checkbox"] { width: auto; }
   flex: none; padding-bottom: 8px; border-bottom: 1px solid var(--line);
 }
 #inspector { min-height: 0; }
-#inspector-actions {
+#layer-actions {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -117,15 +117,15 @@ body.admin input[type="checkbox"] { width: auto; }
   border-top: 1px solid var(--line);
   background: transparent;
 }
-#inspector-actions .row { display: flex; flex-wrap: wrap; gap: 6px; }
-#inspector-actions button { margin: 0; flex: 1 1 auto; min-width: 0; }
+#layer-actions .row { display: flex; flex-wrap: wrap; gap: 6px; }
+#layer-actions button { margin: 0; flex: 1 1 auto; min-width: 0; }
 #inspector .geom {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 8px;
 }
 #inspector .geom .span { grid-column: 1 / -1; }
-#layer-list { list-style: none; margin: 0; padding: 0; overflow: auto; }
+#layer-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
 #layer-list li { padding: 0; }
 #layer-list .row {
   display: flex; align-items: center; gap: 6px; padding: 6px 8px; cursor: pointer;
