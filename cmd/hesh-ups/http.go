@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"hash/fnv"
 	"io"
 	"io/fs"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -252,7 +254,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 			if slots[i].ParentID != "" {
 				continue
 			}
-			slots[i].Links = popupLinks(origin, slots[i].ID, slots[i].YouTube, token)
+			slots[i].Links = popupLinks(origin, slots[i].ID, slots[i].YouTube, token, slotTexts(slots, slots[i].ID)...)
 		}
 	}
 	scenes, ow, oh := s.obs.info()
@@ -312,12 +314,85 @@ func joinQuery(parts ...string) string {
 	return "?" + strings.Join(q, "&")
 }
 
-func popupLinks(origin, id, youtube, token string) *slotLinks {
+// Parent text first, then members by id. Scan order is not stable; the copied
+// URL must not change between polls.
+func slotTexts(slots []Slot, id string) []string {
+	var texts []string
+	var kids []Slot
+	for i := range slots {
+		if slots[i].ID == id {
+			texts = append(texts, slots[i].TextTemplate)
+		} else if slots[i].ParentID == id && slots[i].TextTemplate != "" {
+			kids = append(kids, slots[i])
+		}
+	}
+	sort.Slice(kids, func(a, b int) bool { return kids[a].ID < kids[b].ID })
+	for _, k := range kids {
+		texts = append(texts, k.TextTemplate)
+	}
+	return texts
+}
+
+// Copied fire/update query. Not the Test URL (that stays user=Ada).
+// YouTube fill keys are omitted when playlist or yt is already on the link.
+func placeholderQuery(texts []string, skipYT bool) string {
+	seen := map[string]bool{}
+	var parts []string
+	for _, t := range texts {
+		for _, m := range phRe.FindAllStringSubmatch(t, -1) {
+			k := m[1]
+			if seen[k] || reservedVar[k] || (skipYT && ytFillVar[k]) {
+				continue
+			}
+			seen[k] = true
+			parts = append(parts, k+"="+encQuery(sampleVar(k)))
+		}
+	}
+	return strings.Join(parts, "&")
+}
+
+var reservedVar = map[string]bool{
+	"token": true, "duration_ms": true, "media": true, "volume": true,
+	"playlist": true, "yt": true, "vars": true,
+}
+
+var ytFillVar = map[string]bool{
+	"title": true, "channel": true, "playlist_title": true,
+	"ticker": true, "list_id": true, "video_id": true,
+}
+
+// House samples for the three conventional names. Anything else is a stable
+// two-word stand-in, not the Composer slot-name bag (those are Title Case labels).
+func sampleVar(key string) string {
+	switch key {
+	case "user":
+		return "Ada"
+	case "amount":
+		return "500"
+	case "message":
+		return "hello-there"
+	default:
+		return samplePhrase(key)
+	}
+}
+
+var sampleAdj = []string{"brisk", "amber", "plucky", "mellow", "nimble", "rosy", "swift", "bold"}
+var sampleNoun = []string{"ripple", "spark", "pebble", "glint", "hum", "drift", "flare", "glow"}
+
+func samplePhrase(key string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(key))
+	n := h.Sum32()
+	return sampleAdj[n%uint32(len(sampleAdj))] + "-" + sampleNoun[(n>>16)%uint32(len(sampleNoun))]
+}
+
+func popupLinks(origin, id, youtube, token string, texts ...string) *slotLinks {
 	base := origin + "/api/popup/" + url.PathEscape(id)
 	tok := tokenParam(token)
 	yt := youtubeParam(youtube)
+	samples := placeholderQuery(texts, yt != "")
 	fireQ := joinQuery(tok, "user=Ada", yt)
-	copyQ := joinQuery(tok, yt)
+	copyQ := joinQuery(tok, samples, yt)
 	stopQ := joinQuery(tok)
 	return &slotLinks{
 		Fire: base + fireQ, Update: base + "/update" + fireQ, Stop: base + "/stop" + stopQ,

@@ -20,7 +20,7 @@ If it does:
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
 3. **Create / update Browser Source** in Composer Settings, or add a Browser Source by hand. Tick which scenes get it. **Match OBS** if the plot should match the OBS canvas.
 4. In Composer: **+** a slot, then **Test**. Tray **Overlay preview** and the OBS source should show it.
-5. Tray **Triggers**: **Copy fire URL** into Streamer.bot or Stream Deck. Leave the token in Settings empty unless you set one on purpose.
+5. Tray **Triggers**: **Copy fire URL** (the link marked **F**) into Streamer.bot or Stream Deck. The paste lists each `{name}` in the text with a sample; replace those with what the bot should send. A banner that stays up also needs **Copy stop URL** (marked **S**). Leave the token in Settings empty unless you set one on purpose.
 
 ## Tray
 

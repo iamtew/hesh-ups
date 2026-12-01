@@ -11,7 +11,7 @@ This is the list of every top-level slot. A group is one row. It is not the Comp
 | **Stop** | Takes that slot down, including a banner that would otherwise stay. The buttons stay Fire, Update, and Stop. They do not swap. |
 | **Fire all** | Fires every slot that is turned on, with Ada. |
 | **Stop all** | Clears everything. Two buttons, not one toggle. No Update all. |
-| **Copy fire URL** / **Copy update URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. If you set a token in Settings, the link already includes it. The paste does not include the test name Ada. If the slot has a YouTube URL or ID, the paste includes `playlist` or `yt`. |
+| **Copy fire URL** / **Copy update URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. Fire is the link icon marked **F**. Stop is the same icon marked **S**. If you set a token in Settings, the link already includes it. Fire and update include a sample for each `{name}` in the text (a group includes its members): `user` is Ada, `amount` is 500, `message` is hello-there, and any other name is a stable two-word sample. Replace those with what the bot should send. Stop does not include them. The Fire button still uses Ada only. If the slot has a YouTube URL or ID, the paste includes `playlist` or `yt`, and does not also fill the words that fetch provides. |
 
 Paste **Copy fire URL** and **Copy stop URL** as two Streamer.bot (or Stream Deck) actions: Fire to show a banner, Stop to hide it. There is no extra banner path.
 

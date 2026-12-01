@@ -359,7 +359,7 @@ GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot “o
 }
 ```
 
-`slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. The link host is the address this process is listening on, not the request Host header. Buttons POST that path on the page’s own origin. Copy uses the absolute link. Fire and update include `user=Ada`. Copy omits it. `token` is first when a token is set, and it is query-encoded. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes` and `obs.canvas` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
+`slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. The link host is the address this process is listening on, not the request Host header. Buttons POST that path on the page’s own origin. Copy uses the absolute link. Fire and update include `user=Ada`. Copy adds samples only for `{name}`s in the text, not a blanket `user=Ada`. `token` is first when a token is set, and it is query-encoded. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes` and `obs.canvas` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
 
 ### Popups
 
@@ -382,7 +382,7 @@ If both `playlist` and `yt` are omitted, a text slot’s saved `youtube` field i
 
 `ticker` is `title by channel` items joined with ` • `.
 
-Copied fire/update URLs are `links.copy_fire` and `links.copy_update` on `/api/state`. They include `?playlist=` or `?yt=` when the saved `youtube` string classifies (plus `?token=` when a token is set). Test / Triggers Fire use `links.fire`, which adds `user=Ada`. Fetch query wins over the saved field. Query/JSON keys already present are not overwritten by the fetch.
+Copied fire/update URLs are `links.copy_fire` and `links.copy_update` on `/api/state`. Query order: `token` when a token is set, then one sample for each `{name}` in that slot’s `text_template` (a group also scans member templates: parent first, then members in id order; each name once), then `playlist` or `yt` when the saved `youtube` string classifies. Samples: `user` is `Ada`, `amount` is `500`, `message` is `hello-there`, any other name is a stable hyphenated two-word stand-in (same name, same sample). Not added: reserved `token`, `duration_ms`, `media`, `volume`, `playlist`, `yt`, `vars`. When `playlist` or `yt` is already on the link, YouTube fill names `title`, `channel`, `playlist_title`, `ticker`, `list_id`, `video_id` are left off so the fetch still fills them. Test / Triggers Fire use `links.fire`, which adds `user=Ada` and no other samples. `links.copy_stop` is token only. Fetch query wins over the saved field. Query/JSON keys already present are not overwritten by the fetch.
 
 POST JSON optional. Merge order (later wins): query string → JSON object keys → JSON `vars` object if present. Ignore reserved keys `duration_ms`, `token`, `vars` as template vars.
 
@@ -525,7 +525,7 @@ Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`, plus
 
 List **top-level** slots only (a group is one row; members are not fireable). Disabled slots stay on the list, dimmed; Fire still 404s.
 
-Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Labels do not swap. Fire, Update, and Stop POST that row’s `links.fire`, `links.update`, and `links.stop`. Copy uses `links.copy_fire`, `links.copy_update`, and `links.copy_stop`. Header **Fire all** POSTs each enabled row’s `links.fire`. **Stop all** POSTs state `stop_all`. They are two buttons, not a toggle. No Update all. Status line for copy/fire/update/stop/errors. Poll `/api/state` (~2s). Composer Layers Test / Update / Stop / copy stays.
+Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Copy fire and Copy stop are link icons marked **F** and **S**. Labels do not swap. Fire, Update, and Stop POST that row’s `links.fire`, `links.update`, and `links.stop`. Copy uses `links.copy_fire`, `links.copy_update`, and `links.copy_stop`. Header **Fire all** POSTs each enabled row’s `links.fire`. **Stop all** POSTs state `stop_all`. They are two buttons, not a toggle. No Update all. Status line for copy/fire/update/stop/errors. Poll `/api/state` (~2s). Composer Layers Test / Update / Stop / copy stays.
 
 If polling fails, a full-window down banner: application not running.
 

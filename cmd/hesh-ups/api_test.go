@@ -1123,6 +1123,9 @@ func TestTriggersPage(t *testing.T) {
 	if !strings.Contains(string(js), "copy_update") || !strings.Contains(string(js), "Copy update URL") || !strings.Contains(string(js), "heshPopupPost") {
 		t.Fatal("triggers must copy and POST update")
 	}
+	if !strings.Contains(string(js), "link-f") || !strings.Contains(string(js), "link-s") {
+		t.Fatal("copy fire and stop icons")
+	}
 	menuRes, err := http.Get(ts + "/shared/menu.js")
 	if err != nil {
 		t.Fatal(err)
@@ -1976,12 +1979,28 @@ func TestStateLinks(t *testing.T) {
 	put(text("clip", "Clip", "dQw4w9WgXcQ"))
 	put(text("junk", "Junk", "not a url"))
 	put(map[string]any{
+		"id": "tip", "label": "Tip", "x": 0, "y": 0, "w": 100, "h": 40, "z": 1,
+		"media_kind":    "text",
+		"text_template": "Thanks {user} for {amount} {message} {raid} {title} {user} {token}",
+		"playback":      "once", "volume": 100, "enabled": true,
+	})
+	put(map[string]any{
+		"id": "shown", "label": "Shown", "x": 0, "y": 0, "w": 100, "h": 40, "z": 1,
+		"media_kind": "text", "text_template": "{title} by {channel} {user}",
+		"playback": "once", "volume": 100, "enabled": true, "youtube": pl,
+	})
+	put(map[string]any{
 		"id": "raid", "label": "Raid", "x": 0, "y": 0, "w": 200, "h": 80, "z": 1,
 		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
 	})
 	put(map[string]any{
 		"id": "raid-t", "label": "t", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
-		"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100,
+		"media_kind": "text", "text_template": "Hi {zeta}", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "raid",
+	})
+	put(map[string]any{
+		"id": "raid-a", "label": "a", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "{alpha}", "playback": "once", "volume": 100,
 		"enabled": true, "parent_id": "raid",
 	})
 	res, b := doJSON(t, "PUT", origin+"/api/settings", map[string]string{"token": "secret"})
@@ -2025,8 +2044,25 @@ func TestStateLinks(t *testing.T) {
 	if by["raid-t"].Links != nil {
 		t.Fatalf("member links %+v", by["raid-t"].Links)
 	}
-	if by["raid"].Links == nil || by["raid"].Links.Fire != pop+"raid"+tok+"&user=Ada" {
-		t.Fatalf("group %+v", by["raid"].Links)
+	raid := by["raid"].Links
+	raidQ := tok + "&alpha=" + sampleVar("alpha") + "&zeta=" + sampleVar("zeta")
+	if raid == nil || raid.Fire != pop+"raid"+tok+"&user=Ada" ||
+		raid.CopyFire != pop+"raid"+raidQ || raid.CopyUpdate != pop+"raid/update"+raidQ ||
+		raid.CopyStop != pop+"raid/stop"+tok || strings.Contains(raid.CopyStop, "alpha") {
+		t.Fatalf("group %+v", raid)
+	}
+	tipQ := tok + "&user=Ada&amount=500&message=hello-there&raid=" + sampleVar("raid") + "&title=" + sampleVar("title")
+	tip := by["tip"].Links
+	if tip == nil || tip.CopyFire != pop+"tip"+tipQ || tip.CopyUpdate != pop+"tip/update"+tipQ ||
+		tip.Fire != pop+"tip"+tok+"&user=Ada" || tip.CopyStop != pop+"tip/stop"+tok ||
+		strings.Count(tip.CopyFire, "token=") != 1 {
+		t.Fatalf("tip %+v", tip)
+	}
+	shown := by["shown"].Links
+	if shown == nil || shown.CopyFire != pop+"shown"+tok+"&user=Ada&"+plQ ||
+		shown.Fire != pop+"shown"+tok+"&user=Ada&"+plQ ||
+		strings.Contains(shown.CopyFire, "title=") || strings.Contains(shown.CopyFire, "channel=") {
+		t.Fatalf("shown %+v", shown)
 	}
 	if st.StopAll != pop+"stop_all"+tok {
 		t.Fatal(st.StopAll)

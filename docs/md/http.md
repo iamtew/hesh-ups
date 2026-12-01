@@ -16,6 +16,8 @@ These addresses only work on the PC running Hesh Ups.
 
 Anything after `?` can fill `{curly braces}` in the text. `{user}`, `{amount}`, and `{message}` are the usual ones. They are not special — a `{name}` in the text is filled by `name=` on the link.
 
+**Copy fire URL** and **Copy update URL** already list each `{name}` from that slot (a group includes its members), with a sample: Ada, 500, hello-there, or a stable two-word stand-in. Swap the samples for the bot’s own values. **Copy stop URL** has none of them. The Fire button on Triggers still sends only Ada.
+
 | Add | What it does |
 | --- | --- |
 | `user`, `amount`, `message`, … | Fills that word in the text |

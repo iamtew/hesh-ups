@@ -114,9 +114,9 @@
         '<button type="button" class="btn-fire" data-act="fire">' + icon("player-play") + " Fire</button>" +
         '<button type="button" data-act="update">' + icon("letter-t") + " Update</button>" +
         '<button type="button" data-act="stop">' + icon("x") + " Stop</button>" +
-        '<button type="button" class="icon-btn" data-act="copy-fire" title="Copy fire URL" aria-label="Copy fire URL">' + icon("link") + "</button>" +
+        '<button type="button" class="icon-btn" data-act="copy-fire" title="Copy fire URL" aria-label="Copy fire URL">' + icon("link-f") + "</button>" +
         '<button type="button" class="icon-btn" data-act="copy-update" title="Copy update URL" aria-label="Copy update URL">' + icon("letter-t") + "</button>" +
-        '<button type="button" class="icon-btn" data-act="copy-stop" title="Copy stop URL" aria-label="Copy stop URL">' + icon("copy") + "</button>" +
+        '<button type="button" class="icon-btn" data-act="copy-stop" title="Copy stop URL" aria-label="Copy stop URL">' + icon("link-s") + "</button>" +
         "</span>";
       row.querySelector(".label").textContent = s.label || s.id;
       row.querySelector(".id").textContent = s.id;
