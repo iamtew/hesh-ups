@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -80,6 +81,40 @@ func TestDropInTheme(t *testing.T) {
 	}
 	if strings.Contains(text, "<!--theme-css-->") || strings.Contains(text, "demo/theme.js") {
 		t.Fatalf("overlay injection: %s", text)
+	}
+}
+
+func TestOmittedTheme(t *testing.T) {
+	_, base := testSrv(t)
+	res, b := doJSON(t, "PUT", base+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "f", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi",
+		"playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatalf("text %d %s", res.StatusCode, b)
+	}
+	var text Slot
+	if err := json.Unmarshal(b, &text); err != nil {
+		t.Fatal(err)
+	}
+	if text.Theme != "base" {
+		t.Fatalf("text theme %q", text.Theme)
+	}
+	res, b = doJSON(t, "PUT", base+"/api/slots/logo", map[string]any{
+		"id": "logo", "label": "l", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "image", "media_path": "logo.png",
+		"playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatalf("image %d %s", res.StatusCode, b)
+	}
+	var img Slot
+	if err := json.Unmarshal(b, &img); err != nil {
+		t.Fatal(err)
+	}
+	if img.Theme != "plain" {
+		t.Fatalf("image theme %q", img.Theme)
 	}
 }
 

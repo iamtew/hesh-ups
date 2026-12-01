@@ -352,7 +352,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		sl.Playback = "once"
 	}
 	if sl.Theme == "" {
-		sl.Theme = "plain"
+		sl.Theme = "base"
 	}
 	if sl.MediaKind != "text" {
 		sl.Theme = "plain"

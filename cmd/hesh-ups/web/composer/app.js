@@ -1575,7 +1575,7 @@
           id: cid, label: kind, x: 16, y: 16, w: 160, h: 80, z: n,
           media_kind: kind, media_path: "", text_template: kind === "text" ? "New slot" : "",
           playback: "once", duration_ms: null, volume: 100, enabled: true,
-          parent_id: s.id, theme: "plain", look: { mark: nextMark() },
+          parent_id: s.id, theme: kind === "text" ? "base" : "plain", look: { mark: nextMark() },
         }),
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
@@ -1722,7 +1722,7 @@
       body: JSON.stringify({
         id: id, label: label, x: 80, y: 80, w: 320, h: 180, z: n,
         media_kind: "text", media_path: "", text_template: "New slot", playback: "once",
-        duration_ms: DEFAULT_DURATION_MS, volume: 100, enabled: true, parent_id: "", theme: "plain",
+        duration_ms: DEFAULT_DURATION_MS, volume: 100, enabled: true, parent_id: "", theme: "base",
         look: { mark: nextMark() },
       }),
     }).then(function () { sel = id; return load(); });
