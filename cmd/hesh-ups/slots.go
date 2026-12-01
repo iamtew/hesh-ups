@@ -48,27 +48,38 @@ type liveSlot struct {
 }
 
 type Slot struct {
-	ID           string `json:"id"`
-	Label        string `json:"label"`
-	X            int    `json:"x"`
-	Y            int    `json:"y"`
-	W            int    `json:"w"`
-	H            int    `json:"h"`
-	Z            int    `json:"z"`
-	MediaKind    string `json:"media_kind"`
-	MediaPath    string `json:"media_path"`
-	TextTemplate string `json:"text_template"`
-	Playback     string `json:"playback"`
-	DurationMS   *int   `json:"duration_ms"`
-	Volume       int    `json:"volume"`
-	Enabled      bool   `json:"enabled"`
-	CSSClass     string `json:"css_class,omitempty"`
-	ParentID     string `json:"parent_id"`
-	Theme        string `json:"theme"`
-	Look         Look   `json:"look"`
-	YouTube      string `json:"youtube"`
-	Visible      bool   `json:"visible,omitempty"`
-	Text         string `json:"text,omitempty"`
+	ID           string     `json:"id"`
+	Label        string     `json:"label"`
+	X            int        `json:"x"`
+	Y            int        `json:"y"`
+	W            int        `json:"w"`
+	H            int        `json:"h"`
+	Z            int        `json:"z"`
+	MediaKind    string     `json:"media_kind"`
+	MediaPath    string     `json:"media_path"`
+	TextTemplate string     `json:"text_template"`
+	Playback     string     `json:"playback"`
+	DurationMS   *int       `json:"duration_ms"`
+	Volume       int        `json:"volume"`
+	Enabled      bool       `json:"enabled"`
+	CSSClass     string     `json:"css_class,omitempty"`
+	ParentID     string     `json:"parent_id"`
+	Theme        string     `json:"theme"`
+	Look         Look       `json:"look"`
+	YouTube      string     `json:"youtube"`
+	Visible      bool       `json:"visible,omitempty"`
+	Text         string     `json:"text,omitempty"`
+	Links        *slotLinks `json:"links,omitempty"`
+}
+
+// Trigger URLs for one top-level slot. Built for /api/state. Not stored.
+type slotLinks struct {
+	Fire       string `json:"fire"`
+	Update     string `json:"update"`
+	Stop       string `json:"stop"`
+	CopyFire   string `json:"copy_fire"`
+	CopyUpdate string `json:"copy_update"`
+	CopyStop   string `json:"copy_stop"`
 }
 
 type fireOpts struct {

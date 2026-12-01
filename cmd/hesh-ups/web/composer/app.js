@@ -11,7 +11,6 @@
   var hint = document.getElementById("empty-hint");
   var downBanner = document.getElementById("down-banner");
   var textOverlay = document.getElementById("text-overlay");
-  var token = "";
   var statusTimer = null;
   var DEFAULT_DURATION_MS = 5000;
   var MARKS = ["#ee6b6b", "#e09a4a", "#b4c84a", "#4ec99a", "#5aa8e8", "#7a8cf0", "#b67ae8", "#e87ab0"];
@@ -130,46 +129,10 @@
     }
   }
 
-  function tokenQuery() {
-    return token ? "?token=" + encodeURIComponent(token) : "";
-  }
-
-  function youtubeKind(raw) {
-    raw = String(raw || "").trim();
-    if (!raw) return "";
-    try {
-      var u = new URL(raw.indexOf("://") >= 0 ? raw : "https://" + raw);
-      if (u.searchParams.get("list")) return "playlist";
-      if (u.searchParams.get("v")) return "yt";
-      var host = u.hostname.replace(/^www\./, "");
-      if (host === "youtu.be") return "yt";
-      if (/\/(shorts|embed|live)\//.test(u.pathname)) return "yt";
-    } catch (e) {}
-    if (/^(PL|RD|UU|FL|OL|LL)/i.test(raw) || /^[A-Za-z0-9_-]{13,}$/.test(raw)) return "playlist";
-    return "yt";
-  }
-
-  function youtubeQuery(s) {
-    var raw = String((s && s.youtube) || "").trim();
-    if (!raw) return "";
-    return youtubeKind(raw) + "=" + encodeURIComponent(raw);
-  }
-
-  function fireSample(s) {
-    var y = youtubeQuery(s);
-    return y ? "user=Ada&" + y : "user=Ada";
-  }
-
-  function popupURL(id, extra) {
-    var q = tokenQuery();
-    if (extra) q = q ? q + "&" + extra : "?" + extra;
-    return origin() + "/api/popup/" + encodeURIComponent(id) + q;
-  }
-
-  function updateURL(id, extra) {
-    var q = tokenQuery();
-    if (extra) q = q ? q + "&" + extra : "?" + extra;
-    return origin() + "/api/popup/" + encodeURIComponent(id) + "/update" + q;
+  function linksOf(s) {
+    if (!s) return null;
+    var top = slotById(fireId(s)) || s;
+    return top.links || null;
   }
 
   function copyText(text) {
@@ -1542,7 +1505,9 @@
       var fired = readForm(s);
       if (!fired) return;
       persist(s, fired).then(function () {
-        return fetch(popupURL(fireId(fired), fireSample(fired)), { method: "POST" });
+        var links = linksOf(slotById(fired.id) || fired);
+        if (!links || !links.fire) throw new Error("links");
+        return fetch(links.fire, { method: "POST" });
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         var fid = fireId(fired);
@@ -1561,7 +1526,9 @@
       var upd = readForm(s);
       if (!upd) return;
       persist(s, upd).then(function () {
-        return fetch(updateURL(fireId(upd), fireSample(upd)), { method: "POST" });
+        var links = linksOf(slotById(upd.id) || upd);
+        if (!links || !links.update) throw new Error("links");
+        return fetch(links.update, { method: "POST" });
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Updated " + fireId(upd));
@@ -1571,7 +1538,9 @@
       });
     }
     if (id === "f-stop") {
-      fetch(origin() + "/api/popup/" + encodeURIComponent(fireId(s)) + "/stop" + tokenQuery(), { method: "POST" }).then(function (r) {
+      var stopLinks = linksOf(s);
+      if (!stopLinks || !stopLinks.stop) { setStatus("Stop failed"); return; }
+      fetch(stopLinks.stop, { method: "POST" }).then(function (r) {
         if (r.ok) {
           var hid = slotById(fireId(s));
           if (hid) {
@@ -1583,12 +1552,14 @@
       }).catch(function () { setStatus("Stop failed"); });
     }
     if (id === "f-copy") {
-      var fireCopy = readForm(s) || s;
-      copyText(popupURL(fireId(fireCopy), youtubeQuery(fireCopy))).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
+      var fireLinks = linksOf(s);
+      if (!fireLinks || !fireLinks.copy_fire) { setStatus("Copy failed"); return; }
+      copyText(fireLinks.copy_fire).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
     }
     if (id === "f-copy-update") {
-      var updCopy = readForm(s) || s;
-      copyText(updateURL(fireId(updCopy), youtubeQuery(updCopy))).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
+      var updLinks = linksOf(s);
+      if (!updLinks || !updLinks.copy_update) { setStatus("Copy failed"); return; }
+      copyText(updLinks.copy_update).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
     }
     if (id === "f-add-member") {
       var kind = (document.getElementById("f-add-kind") || {}).value || "text";
@@ -1788,7 +1759,8 @@
     copyText(origin() + "/overlay/").then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
   });
   document.getElementById("stop-all").addEventListener("click", function () {
-    fetch(origin() + "/api/popup/stop_all" + tokenQuery(), { method: "POST" }).then(function (r) {
+    if (!state.stop_all) { setStatus("Stop all failed"); return; }
+    fetch(state.stop_all, { method: "POST" }).then(function (r) {
       if (r.ok) {
         state.slots.forEach(function (sl) { sl.visible = false; });
         state.slots.filter(function (sl) { return !sl.parent_id; }).forEach(paintSlotTree);
@@ -1972,7 +1944,6 @@
   window.addEventListener("resize", fitFills);
 
   window.heshStatus = setStatus;
-  window.heshSetToken = function (t) { token = t || ""; };
   window.heshApplyGrid = function (flags, snap) {
     if (gridReady) return;
     applyGridFlags(flags, snap);
@@ -1996,9 +1967,11 @@
         return r.json();
       }).then(function (s) {
         state.obs = s.obs;
+        state.stop_all = s.stop_all;
         (s.slots || []).forEach(function (sl) {
           var cur = slotById(sl.id);
           if (!cur) return;
+          cur.links = sl.links;
           var on = !!sl.visible;
           if (!!cur.visible === on) return;
           cur.visible = on;

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -227,16 +228,82 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.mu.Unlock()
+	origin := "http://" + r.Host
+	token := strings.TrimSpace(s.setting("token"))
+	for i := range slots {
+		if slots[i].ParentID != "" {
+			continue
+		}
+		slots[i].Links = popupLinks(origin, slots[i].ID, slots[i].YouTube, token)
+	}
 	scenes, ow, oh := s.obs.info()
 	if scenes == nil {
 		scenes = []string{}
 	}
 	writeJSON(w, 200, map[string]any{
-		"canvas": map[string]int{"w": cw, "h": ch},
-		"obs":    map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
-		"slots":  slots,
-		"events": s.recentEvents(50),
+		"canvas":   map[string]int{"w": cw, "h": ch},
+		"obs":      map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
+		"slots":    slots,
+		"events":   s.recentEvents(50),
+		"stop_all": origin + "/api/popup/stop_all" + joinQuery(tokenParam(token)),
 	})
+}
+
+// encodeURIComponent, so copied links match what the pages used to build.
+func encQuery(s string) string {
+	e := strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
+	return strings.NewReplacer(
+		"%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*", "%7E", "~",
+	).Replace(e)
+}
+
+func tokenParam(token string) string {
+	if token == "" {
+		return ""
+	}
+	return "token=" + encQuery(token)
+}
+
+func youtubeParam(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	kind, id := parseYouTube(raw)
+	if kind == "" || id == "" {
+		return ""
+	}
+	key := "yt"
+	if kind == "playlist" {
+		key = "playlist"
+	}
+	return key + "=" + encQuery(raw)
+}
+
+func joinQuery(parts ...string) string {
+	var q []string
+	for _, p := range parts {
+		if p != "" {
+			q = append(q, p)
+		}
+	}
+	if len(q) == 0 {
+		return ""
+	}
+	return "?" + strings.Join(q, "&")
+}
+
+func popupLinks(origin, id, youtube, token string) *slotLinks {
+	base := origin + "/api/popup/" + id
+	tok := tokenParam(token)
+	yt := youtubeParam(youtube)
+	fireQ := joinQuery(tok, "user=Ada", yt)
+	copyQ := joinQuery(tok, yt)
+	stopQ := joinQuery(tok)
+	return &slotLinks{
+		Fire: base + fireQ, Update: base + "/update" + fireQ, Stop: base + "/stop" + stopQ,
+		CopyFire: base + copyQ, CopyUpdate: base + "/update" + copyQ, CopyStop: base + "/stop" + stopQ,
+	}
 }
 
 func (s *Server) handleSlots(w http.ResponseWriter, r *http.Request) {
@@ -308,6 +375,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.db.Exec(`DELETE FROM slots WHERE parent_id=?`, id)
 	}
 	s.broadcastConfig()
+	sl.Links = nil
 	writeJSON(w, 200, sl)
 }
 

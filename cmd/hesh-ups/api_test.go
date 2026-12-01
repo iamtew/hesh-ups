@@ -1120,7 +1120,7 @@ func TestTriggersPage(t *testing.T) {
 	}
 	defer jsRes.Body.Close()
 	js, _ := io.ReadAll(jsRes.Body)
-	if !strings.Contains(string(js), `/update`) || !strings.Contains(string(js), "Copy update URL") {
+	if !strings.Contains(string(js), "copy_update") || !strings.Contains(string(js), "Copy update URL") || !strings.Contains(string(js), ".update") {
 		t.Fatal("triggers must copy and POST update")
 	}
 	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -1940,6 +1940,87 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(obs[route:end], "true") {
 		t.Fatal("reroute_audio must stay on")
+	}
+}
+
+func TestStateLinks(t *testing.T) {
+	_, ts := testSrv(t)
+	origin := ts
+	put := func(body map[string]any) {
+		t.Helper()
+		id := body["id"].(string)
+		res, b := doJSON(t, "PUT", origin+"/api/slots/"+id, body)
+		if res.StatusCode != 200 {
+			t.Fatalf("put %s %d %s", id, res.StatusCode, b)
+		}
+	}
+	text := func(id, label, yt string) map[string]any {
+		return map[string]any{
+			"id": id, "label": label, "x": 0, "y": 0, "w": 100, "h": 40, "z": 1,
+			"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100,
+			"enabled": true, "youtube": yt,
+		}
+	}
+	put(text("follow", "Follow", ""))
+	pl := "https://www.youtube.com/playlist?list=PLabcdefghijkl"
+	put(text("list", "List", pl))
+	put(text("clip", "Clip", "dQw4w9WgXcQ"))
+	put(text("junk", "Junk", "not a url"))
+	put(map[string]any{
+		"id": "raid", "label": "Raid", "x": 0, "y": 0, "w": 200, "h": 80, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
+	})
+	put(map[string]any{
+		"id": "raid-t", "label": "t", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "raid",
+	})
+	res, b := doJSON(t, "PUT", origin+"/api/settings", map[string]string{"token": "secret"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var st struct {
+		StopAll string `json:"stop_all"`
+		Slots   []Slot `json:"slots"`
+	}
+	getJSON(t, origin, "/api/state", &st)
+	by := map[string]Slot{}
+	for _, sl := range st.Slots {
+		by[sl.ID] = sl
+	}
+	pop := origin + "/api/popup/"
+	tok := "?token=secret"
+	follow := by["follow"].Links
+	if follow == nil ||
+		follow.Fire != pop+"follow"+tok+"&user=Ada" ||
+		follow.Update != pop+"follow/update"+tok+"&user=Ada" ||
+		follow.Stop != pop+"follow/stop"+tok ||
+		follow.CopyFire != pop+"follow"+tok ||
+		follow.CopyUpdate != pop+"follow/update"+tok ||
+		follow.CopyStop != pop+"follow/stop"+tok {
+		t.Fatalf("follow %+v", follow)
+	}
+	list := by["list"].Links
+	plQ := "playlist=" + encQuery(pl)
+	if list == nil || list.CopyFire != pop+"list"+tok+"&"+plQ || list.Fire != pop+"list"+tok+"&user=Ada&"+plQ {
+		t.Fatalf("list %+v", list)
+	}
+	clip := by["clip"].Links
+	if clip == nil || clip.CopyFire != pop+"clip"+tok+"&yt=dQw4w9WgXcQ" || !strings.Contains(clip.Fire, "user=Ada&yt=dQw4w9WgXcQ") {
+		t.Fatalf("clip %+v", clip)
+	}
+	junk := by["junk"].Links
+	if junk == nil || strings.Contains(junk.CopyFire, "yt=") || strings.Contains(junk.CopyFire, "playlist=") || strings.Contains(junk.Fire, "yt=") {
+		t.Fatalf("junk %+v", junk)
+	}
+	if by["raid-t"].Links != nil {
+		t.Fatalf("member links %+v", by["raid-t"].Links)
+	}
+	if by["raid"].Links == nil || by["raid"].Links.Fire != pop+"raid"+tok+"&user=Ada" {
+		t.Fatalf("group %+v", by["raid"].Links)
+	}
+	if st.StopAll != pop+"stop_all"+tok {
+		t.Fatal(st.StopAll)
 	}
 }
 

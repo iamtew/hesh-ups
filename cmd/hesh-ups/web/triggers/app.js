@@ -1,17 +1,12 @@
 (function () {
-  var token = "";
   window.heshStatus = setStatus;
-  window.heshSetToken = function (t) { token = t || ""; };
   var statusTimer = 0;
+  var stopAll = "";
   var lastKey = "";
   var byId = {};
   var downBanner = document.getElementById("down-banner");
   var list = document.getElementById("list");
   var empty = document.getElementById("empty");
-
-  function origin() {
-    return location.origin;
-  }
 
   function icon(name) {
     return '<svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-' + name + '"></use></svg>';
@@ -34,50 +29,9 @@
     }
   }
 
-  function tokenQuery() {
-    return token ? "?token=" + encodeURIComponent(token) : "";
-  }
-
-  function youtubeKind(raw) {
-    raw = String(raw || "").trim();
-    if (!raw) return "";
-    try {
-      var u = new URL(raw.indexOf("://") >= 0 ? raw : "https://" + raw);
-      if (u.searchParams.get("list")) return "playlist";
-      if (u.searchParams.get("v")) return "yt";
-      var host = u.hostname.replace(/^www\./, "");
-      if (host === "youtu.be") return "yt";
-      if (/\/(shorts|embed|live)\//.test(u.pathname)) return "yt";
-    } catch (e) {}
-    if (/^(PL|RD|UU|FL|OL|LL)/i.test(raw) || /^[A-Za-z0-9_-]{13,}$/.test(raw)) return "playlist";
-    return "yt";
-  }
-
-  function youtubeQuery(s) {
-    var raw = String((s && s.youtube) || "").trim();
-    if (!raw) return "";
-    return youtubeKind(raw) + "=" + encodeURIComponent(raw);
-  }
-
-  function fireSample(s) {
-    var y = youtubeQuery(s);
-    return y ? "user=Ada&" + y : "user=Ada";
-  }
-
-  function popupURL(id, extra) {
-    var q = tokenQuery();
-    if (extra) q = q ? q + "&" + extra : "?" + extra;
-    return origin() + "/api/popup/" + encodeURIComponent(id) + q;
-  }
-
-  function stopURL(id) {
-    return origin() + "/api/popup/" + encodeURIComponent(id) + "/stop" + tokenQuery();
-  }
-
-  function updateURL(id, extra) {
-    var q = tokenQuery();
-    if (extra) q = q ? q + "&" + extra : "?" + extra;
-    return origin() + "/api/popup/" + encodeURIComponent(id) + "/update" + q;
+  function linksOf(id) {
+    var s = byId[id];
+    return (s && s.links) || null;
   }
 
   function copyText(text) {
@@ -177,6 +131,7 @@
       downBanner.hidden = true;
       return r.json();
     }).then(function (s) {
+      stopAll = s.stop_all || "";
       var rows = topSlots(s.slots);
       byId = {};
       rows.forEach(function (row) { byId[row.id] = row; });
@@ -208,7 +163,9 @@
     var id = row.dataset.id;
     var act = btn.getAttribute("data-act");
     if (act === "fire") {
-      fetch(popupURL(id, fireSample(byId[id])), { method: "POST" }).then(function (r) {
+      var fire = linksOf(id);
+      if (!fire || !fire.fire) { setStatus("Fire failed"); return; }
+      fetch(fire.fire, { method: "POST" }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Fired " + id);
         return load();
@@ -216,7 +173,9 @@
       return;
     }
     if (act === "update") {
-      fetch(updateURL(id, fireSample(byId[id])), { method: "POST" }).then(function (r) {
+      var upd = linksOf(id);
+      if (!upd || !upd.update) { setStatus("Update failed"); return; }
+      fetch(upd.update, { method: "POST" }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Updated " + id);
         return load();
@@ -224,23 +183,21 @@
       return;
     }
     if (act === "stop") {
-      fetch(stopURL(id), { method: "POST" }).then(function (r) {
+      var stop = linksOf(id);
+      if (!stop || !stop.stop) { setStatus("Stop failed"); return; }
+      fetch(stop.stop, { method: "POST" }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Stopped " + id);
         return load();
       }).catch(function () { setStatus("Stop failed"); });
       return;
     }
-    if (act === "copy-fire") {
-      copyText(popupURL(id, youtubeQuery(byId[id]))).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
-      return;
-    }
-    if (act === "copy-update") {
-      copyText(updateURL(id, youtubeQuery(byId[id]))).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
-      return;
-    }
-    if (act === "copy-stop") {
-      copyText(stopURL(id)).then(function () { setStatus("Copied stop URL"); }).catch(function () { setStatus("Copy failed"); });
+    if (act === "copy-fire" || act === "copy-update" || act === "copy-stop") {
+      var copied = linksOf(id);
+      var key = act === "copy-fire" ? "copy_fire" : act === "copy-update" ? "copy_update" : "copy_stop";
+      var label = act === "copy-fire" ? "Copied fire URL" : act === "copy-update" ? "Copied update URL" : "Copied stop URL";
+      if (!copied || !copied[key]) { setStatus("Copy failed"); return; }
+      copyText(copied[key]).then(function () { setStatus(label); }).catch(function () { setStatus("Copy failed"); });
     }
   });
 
@@ -250,7 +207,9 @@
       ids.push(row.dataset.id);
     });
     Promise.all(ids.map(function (id) {
-      return fetch(popupURL(id, fireSample(byId[id])), { method: "POST" });
+      var links = linksOf(id);
+      if (!links || !links.fire) return Promise.reject(new Error("links"));
+      return fetch(links.fire, { method: "POST" });
     })).then(function () {
       setStatus(ids.length ? "Fired all" : "Nothing to fire");
       return load();
@@ -258,7 +217,8 @@
   });
 
   document.getElementById("btn-stop-all").addEventListener("click", function () {
-    fetch(origin() + "/api/popup/stop_all" + tokenQuery(), { method: "POST" }).then(function (r) {
+    if (!stopAll) { setStatus("Stop all failed"); return; }
+    fetch(stopAll, { method: "POST" }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       setStatus("Stopped all");
       return load();
@@ -267,7 +227,6 @@
 
   fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
     if (window.heshFillSettings) window.heshFillSettings(kv);
-    else token = kv.token || "";
     return load();
   }).then(function () {
     setInterval(load, 2000);
