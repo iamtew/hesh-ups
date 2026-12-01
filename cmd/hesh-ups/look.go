@@ -29,9 +29,15 @@ type Look struct {
 	VAlign     string `json:"v_align"`
 	Fit        string `json:"fit"`
 	Motion     string `json:"motion"`
-	Mark       string `json:"mark,omitempty"`
-	Primary    string `json:"primary,omitempty"` // theme plate; empty = theme CSS
-	Accent     string `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
+	Mark       string   `json:"mark,omitempty"`
+	Primary    string   `json:"primary,omitempty"` // theme plate; empty = theme CSS
+	Accent     string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
+	Aim        int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is real
+	Spread     int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
+	Density    int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
+	Speed      int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
+	Size       int      `json:"size,omitempty"`    // confetti: piece length px; 0 = unset
+	Colors     []string `json:"colors,omitempty"`  // confetti palette; empty = the eight marks
 }
 
 func defaultLook() Look {
@@ -68,9 +74,15 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		VAlign     string `json:"v_align"`
 		Fit        string `json:"fit"`
 		Motion     string `json:"motion"`
-		Mark       string `json:"mark"`
-		Primary    string `json:"primary"`
-		Accent     string `json:"accent"`
+		Mark       string   `json:"mark"`
+		Primary    string   `json:"primary"`
+		Accent     string   `json:"accent"`
+		Aim        int      `json:"aim"`
+		Spread     int      `json:"spread"`
+		Density    int      `json:"density"`
+		Speed      int      `json:"speed"`
+		Size       int      `json:"size"`
+		Colors     []string `json:"colors"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
@@ -84,6 +96,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
 		Align: r.Align, VAlign: r.VAlign, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
 		Primary: r.Primary, Accent: r.Accent,
+		Aim: r.Aim, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
 	}.norm()
 	return nil
 }
@@ -91,7 +104,8 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 func (l Look) empty() bool {
 	return l.Font == "" && l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
 		l.StrokeW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == "" &&
-		l.Primary == "" && l.Accent == ""
+		l.Primary == "" && l.Accent == "" &&
+		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0
 }
 
 func (l Look) norm() Look {
@@ -146,7 +160,76 @@ func (l Look) norm() Look {
 	if l.Accent != "" {
 		d.Accent = strings.ToLower(l.Accent)
 	}
+	d.Aim = l.Aim
+	d.Spread = l.Spread
+	d.Density = l.Density
+	d.Speed = l.Speed
+	d.Size = l.Size
+	if len(l.Colors) > 0 {
+		d.Colors = append([]string(nil), l.Colors...)
+	}
 	return d
+}
+
+// confettiLook fills cannon defaults. 0 on spread, density, speed, and size means unset.
+// Aim 0 is right and is kept. Call before validConfetti.
+func confettiLook(l Look) Look {
+	l = l.norm()
+	if l.Spread == 0 {
+		l.Spread = 50
+	}
+	if l.Density == 0 {
+		l.Density = 80
+	}
+	if l.Speed == 0 {
+		l.Speed = 900
+	}
+	if l.Size == 0 {
+		l.Size = 10
+	}
+	if len(l.Colors) == 0 {
+		l.Colors = append([]string(nil), lookMarks...)
+	} else {
+		cols := make([]string, len(l.Colors))
+		for i, c := range l.Colors {
+			cols[i] = strings.ToLower(strings.TrimSpace(c))
+		}
+		l.Colors = cols
+	}
+	return l
+}
+
+func (l Look) stripConfetti() Look {
+	l.Aim, l.Spread, l.Density, l.Speed, l.Size = 0, 0, 0, 0, 0
+	l.Colors = nil
+	return l
+}
+
+func validConfetti(l Look) (errKey, msg string) {
+	if l.Aim < 0 || l.Aim > 359 {
+		return "invalid_slot", "invalid look aim"
+	}
+	if l.Spread < 1 || l.Spread > 180 {
+		return "invalid_slot", "invalid look spread"
+	}
+	if l.Density < 1 || l.Density > 400 {
+		return "invalid_slot", "invalid look density"
+	}
+	if l.Speed < 100 || l.Speed > 3000 {
+		return "invalid_slot", "invalid look speed"
+	}
+	if l.Size < 4 || l.Size > 32 {
+		return "invalid_slot", "invalid look size"
+	}
+	if len(l.Colors) < 1 || len(l.Colors) > 8 {
+		return "invalid_slot", "invalid look color"
+	}
+	for _, c := range l.Colors {
+		if !hexColorRe.MatchString(c) {
+			return "invalid_slot", "invalid look color"
+		}
+	}
+	return "", ""
 }
 
 func validLook(l Look) (errKey, msg string) {

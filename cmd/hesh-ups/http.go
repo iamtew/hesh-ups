@@ -475,7 +475,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 			sl.TextTemplate = ""
 		}
 	}
-	if sl.MediaKind == "text" || sl.MediaKind == "group" {
+	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" {
 		sl.MediaPath = ""
 	}
 	if sl.MediaKind == "group" {
@@ -495,6 +495,11 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		sl.Look = defaultLook()
 	} else {
 		sl.Look = sl.Look.norm()
+	}
+	if sl.MediaKind == "confetti" {
+		sl.Look = confettiLook(sl.Look)
+	} else {
+		sl.Look = sl.Look.stripConfetti()
 	}
 	if key, msg := s.validSlot(sl); key != "" {
 		writeErr(w, 400, key, msg)

@@ -1693,6 +1693,66 @@ func TestLookRoundtrip(t *testing.T) {
 	}
 }
 
+func TestConfettiSlot(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
+		"id": "pop", "label": "Pop", "x": 400, "y": 800, "w": 320, "h": 180, "z": 1,
+		"media_kind": "confetti", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"spread": 180, "colors": []string{"#EE6B6B", "#5aa8e8"}},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var saved Slot
+	if json.Unmarshal(b, &saved) != nil || saved.MediaKind != "confetti" || saved.Look.Spread != 180 ||
+		saved.Look.Aim != 0 || saved.Look.Density != 80 || saved.Look.Speed != 900 || saved.Look.Size != 10 ||
+		len(saved.Look.Colors) != 2 || saved.Look.Colors[0] != "#ee6b6b" {
+		t.Fatalf("%s", b)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
+		"id": "pop", "label": "Pop", "x": 400, "y": 800, "w": 320, "h": 180, "z": 1,
+		"media_kind": "confetti", "playback": "once", "enabled": true,
+		"look": map[string]any{"spread": 181},
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "spread") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
+		"id": "pop", "label": "Pop", "x": 400, "y": 800, "w": 320, "h": 180, "z": 1,
+		"media_kind": "confetti", "playback": "once", "enabled": true,
+		"look": map[string]any{"colors": []string{"red"}},
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "color") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
+		"id": "pop", "label": "Pop", "x": 0, "y": 0, "w": 10, "h": 10, "z": 1,
+		"media_kind": "confetti", "playback": "once", "enabled": true, "parent_id": "box",
+	})
+	if res.StatusCode != 400 {
+		t.Fatal("confetti in a group", res.StatusCode, string(b))
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/pop", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	lk, _ := show["look"].(map[string]any)
+	if show["media_kind"] != "confetti" || show["media_url"] != "" || lk["spread"] != float64(180) {
+		t.Fatal(show)
+	}
+}
+
 func TestLookThemeColors(t *testing.T) {
 	_, ts := testSrv(t)
 	put := func(look map[string]any) (*http.Response, []byte) {
