@@ -401,7 +401,7 @@ Fire query (all optional):
 - `yt` — YouTube watch URL or 11-char id. Same fill via oEmbed (`video_id` instead of `list_id`).
 - any other key — template vars (`user`, `amount`, `message`, …). Reserved: `duration_ms`, `token`, `media`, `volume`.
 
-If both `playlist` and `yt` are omitted, a text slot’s saved `youtube` field is used (URL or id; list vs video is detected). Fetch failure still **200**; those vars become the error line. No `playlist` / `yt` / `youtube` → no outbound fetch.
+If both `playlist` and `yt` are omitted, a text slot’s saved `youtube` field is used (URL or id; list vs video is detected). Fetch failure still **200**. Those vars become one fixed line: `Could not load playlist. Is it public?` or `Could not load video`. The transport error is not shown. The fill gives up after a few seconds, and a group shares that budget with its parent. No `playlist` / `yt` / `youtube` → no outbound fetch.
 
 `ticker` is `title by channel` items joined with ` • `.
 

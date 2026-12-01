@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseYouTube(t *testing.T) {
@@ -197,6 +198,61 @@ func TestFireYouTubeQueryOverride(t *testing.T) {
 	}
 	if !strings.Contains(string(b), `"text":"Mine"`) {
 		t.Fatal(string(b))
+	}
+}
+
+func TestYouTubeFailureIsFixedLine(t *testing.T) {
+	s, ts := testSrv(t)
+	s.yt.HTTP = &http.Client{Transport: &tripCount{}}
+	s.yt.Invidious = []string{"http://inv.example", "http://inv.example"}
+	s.yt.Relays = []string{"http://relay.example/?u="}
+	res, b := doJSON(t, "PUT", ts+"/api/slots/credits", map[string]any{
+		"id": "credits", "label": "Credits", "x": 10, "y": 10, "w": 800, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "{title}",
+		"playback": "once", "duration_ms": 5000, "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/credits?playlist=PLabcdefghijklm", nil)
+	if res.StatusCode != 200 || !strings.Contains(string(b), "Could not load playlist. Is it public?") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if strings.Contains(string(b), "example") || strings.Contains(string(b), "EOF") || strings.Contains(string(b), "http") {
+		t.Fatal(string(b))
+	}
+}
+
+type hangRT struct{ n int }
+
+func (h *hangRT) RoundTrip(r *http.Request) (*http.Response, error) {
+	h.n++
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}
+
+func TestYouTubeWalkGivesUp(t *testing.T) {
+	s, ts := testSrv(t)
+	h := &hangRT{}
+	s.yt.HTTP = &http.Client{Transport: h}
+	s.yt.Invidious = []string{"http://a.example", "http://b.example", "http://c.example"}
+	s.yt.Relays = []string{"http://d.example/?u=", "http://e.example/?u="}
+	res, b := doJSON(t, "PUT", ts+"/api/slots/credits", map[string]any{
+		"id": "credits", "label": "Credits", "x": 10, "y": 10, "w": 800, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "{title}",
+		"playback": "once", "duration_ms": 5000, "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	start := time.Now()
+	res, b = doJSON(t, "POST", ts+"/api/popup/credits?playlist=PLabcdefghijklm", nil)
+	elapsed := time.Since(start)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if elapsed > 7*time.Second || h.n < 1 || h.n > 3 {
+		t.Fatalf("elapsed %s hops %d", elapsed, h.n)
 	}
 }
 

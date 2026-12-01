@@ -27,7 +27,7 @@ Anything after `?` can fill `{curly braces}` in the text. `{user}`, `{amount}`, 
 | `media` | A different file for this time |
 | `volume` | 0–100 for this time |
 
-`{ticker}` is each `title by channel`, separated with a bullet. Composer **YouTube URL or ID** is the same thing when the link has no `playlist` or `yt`. Triggers copies that onto the fire URL. The playlist has to be public; there is no API key. If the fetch fails, the popup still shows and those words become the error.
+`{ticker}` is each `title by channel`, separated with a bullet. Composer **YouTube URL or ID** is the same thing when the link has no `playlist` or `yt`. Triggers copies that onto the fire URL. The playlist has to be public; there is no API key. If the fetch fails, the popup still shows and those words become `Could not load playlist. Is it public?` or `Could not load video`.
 
 If you set a token in Composer **Settings**, the link Triggers copies already includes it. Leave the token empty unless you want that.
 

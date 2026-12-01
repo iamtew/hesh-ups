@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -131,13 +132,13 @@ func (s *Server) fireMedia(sl Slot, opt fireOpts, cur string) (string, int, stri
 	return path, 200, "", ""
 }
 
-func (s *Server) groupShowMembers(id string, vars map[string]string) ([]showMember, int, string, string) {
+func (s *Server) groupShowMembers(ctx context.Context, id string, vars map[string]string) ([]showMember, int, string, string) {
 	var members []showMember
 	for _, c := range s.childSlots(id) {
 		if !c.Enabled {
 			continue
 		}
-		members = append(members, s.memberPayload(c, vars))
+		members = append(members, s.memberPayload(ctx, c, vars))
 	}
 	if len(members) == 0 {
 		return nil, 400, "empty_slot", "empty slot"
@@ -158,10 +159,12 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	if opt.Volume != nil {
 		vol = clampVolume(*opt.Volume)
 	}
-	s.fillYouTube(sl, vars)
+	ctx, cancel := context.WithTimeout(context.Background(), ytBudget)
+	defer cancel()
+	s.fillYouTube(ctx, sl, vars)
 	var members []showMember
 	if sl.MediaKind == "group" {
-		members, code, errKey, errMsg = s.groupShowMembers(id, vars)
+		members, code, errKey, errMsg = s.groupShowMembers(ctx, id, vars)
 		if code != 200 {
 			return "", code, errKey, errMsg
 		}
@@ -239,9 +242,11 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 		vol = clampVolume(*opt.Volume)
 	}
 	var members []showMember
-	s.fillYouTube(sl, vars)
+	ctx, cancel := context.WithTimeout(context.Background(), ytBudget)
+	defer cancel()
+	s.fillYouTube(ctx, sl, vars)
 	if sl.MediaKind == "group" {
-		members, code, errKey, errMsg = s.groupShowMembers(id, vars)
+		members, code, errKey, errMsg = s.groupShowMembers(ctx, id, vars)
 		if code != 200 {
 			return "", code, errKey, errMsg
 		}
@@ -274,13 +279,13 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	return text, 200, "", ""
 }
 
-func (s *Server) memberPayload(c Slot, vars map[string]string) showMember {
+func (s *Server) memberPayload(ctx context.Context, c Slot, vars map[string]string) showMember {
 	th := c.Theme
 	if th == "" {
 		th = "plain"
 	}
 	local := cloneVars(vars)
-	s.fillYouTube(c, local)
+	s.fillYouTube(ctx, c, local)
 	return showMember{
 		ID: c.ID, MediaKind: c.MediaKind, MediaURL: mediaURLKind(c.MediaKind, c.MediaPath),
 		Playback: c.Playback, Volume: c.Volume, Text: renderTemplate(c.TextTemplate, local),

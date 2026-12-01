@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,6 +10,13 @@ import (
 	"regexp"
 	"strings"
 	"time"
+)
+
+// One down host must not stall the take. The whole fill shares ytBudget;
+// each hop dies at ytHop.
+const (
+	ytHop    = 2 * time.Second
+	ytBudget = 4 * time.Second
 )
 
 const ytTickerSep = " • "
@@ -33,7 +41,7 @@ type ytItem struct {
 
 func defaultYT() *ytClient {
 	return &ytClient{
-		HTTP: &http.Client{Timeout: 4 * time.Second},
+		HTTP: &http.Client{Timeout: ytHop},
 		Invidious: []string{
 			"https://inv.nadeko.net",
 			"https://inv.tux.pizza",
@@ -52,7 +60,7 @@ func (s *Server) ytClient() *ytClient {
 		s.yt = defaultYT()
 	}
 	if s.yt.HTTP == nil {
-		s.yt.HTTP = &http.Client{Timeout: 4 * time.Second}
+		s.yt.HTTP = &http.Client{Timeout: ytHop}
 	}
 	return s.yt
 }
@@ -173,7 +181,7 @@ func formatTicker(items []ytItem) string {
 	return strings.Join(parts, ytTickerSep)
 }
 
-func (s *Server) fillYouTube(sl Slot, vars map[string]string) {
+func (s *Server) fillYouTube(ctx context.Context, sl Slot, vars map[string]string) {
 	if vars == nil {
 		return
 	}
@@ -208,9 +216,9 @@ func (s *Server) fillYouTube(sl Slot, vars map[string]string) {
 	}
 	var err error
 	if kind == "playlist" {
-		err = s.fetchPlaylist(id, vars)
+		err = s.fetchPlaylist(ctx, id, vars)
 	} else {
-		err = s.fetchVideo(id, vars)
+		err = s.fetchVideo(ctx, id, vars)
 	}
 	if err != nil {
 		s.applyYTErr(vars, sl.ID, err.Error())
@@ -224,7 +232,9 @@ func (s *Server) handleYouTube(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vars := map[string]string{}
-	s.fillYouTube(Slot{YouTube: raw}, vars)
+	ctx, cancel := context.WithTimeout(r.Context(), ytBudget)
+	defer cancel()
+	s.fillYouTube(ctx, Slot{YouTube: raw}, vars)
 	if vars["video_id"] == "" && vars["list_id"] == "" {
 		writeJSON(w, http.StatusOK, map[string]string{})
 		return
@@ -243,11 +253,11 @@ func (s *Server) applyYTErr(vars map[string]string, slotID, msg string) {
 	setIfAbsent(vars, "ticker", msg)
 }
 
-func (s *Server) fetchVideo(id string, vars map[string]string) error {
+func (s *Server) fetchVideo(ctx context.Context, id string, vars map[string]string) error {
 	yt := s.ytClient()
 	watch := "https://www.youtube.com/watch?v=" + url.QueryEscape(id)
 	u := yt.OEmbed + "?format=json&url=" + url.QueryEscape(watch)
-	b, err := yt.get(u)
+	b, err := yt.get(ctx, u)
 	if err != nil {
 		return fmt.Errorf("Could not load video")
 	}
@@ -268,19 +278,19 @@ func (s *Server) fetchVideo(id string, vars map[string]string) error {
 	return nil
 }
 
-func (s *Server) fetchPlaylist(id string, vars map[string]string) error {
+func (s *Server) fetchPlaylist(ctx context.Context, id string, vars map[string]string) error {
 	yt := s.ytClient()
-	var last error
 	for _, host := range yt.Invidious {
+		if ctx.Err() != nil {
+			break
+		}
 		u := strings.TrimRight(host, "/") + "/api/v1/playlists/" + url.PathEscape(id)
-		b, err := yt.get(u)
+		b, err := yt.get(ctx, u)
 		if err != nil {
-			last = err
 			continue
 		}
 		title, items := parseInvidious(b)
 		if len(items) == 0 {
-			last = fmt.Errorf("Unexpected playlist shape")
 			continue
 		}
 		applyPlaylist(vars, id, title, items)
@@ -288,25 +298,21 @@ func (s *Server) fetchPlaylist(id string, vars map[string]string) error {
 	}
 	feed := "https://www.youtube.com/feeds/videos.xml?playlist_id=" + url.QueryEscape(id)
 	for _, prefix := range yt.Relays {
-		b, err := yt.get(prefix + url.QueryEscape(feed))
+		if ctx.Err() != nil {
+			break
+		}
+		b, err := yt.get(ctx, prefix+url.QueryEscape(feed))
 		if err != nil {
-			last = err
 			continue
 		}
 		title, items := parseRelay(b)
 		if len(items) == 0 {
-			last = fmt.Errorf("Unexpected feed shape")
 			continue
 		}
 		applyPlaylist(vars, id, title, items)
 		return nil
 	}
-	if last == nil {
-		last = fmt.Errorf("Could not load playlist. Is it public?")
-	} else {
-		last = fmt.Errorf("%s — Could not load playlist. Is it public?", last.Error())
-	}
-	return last
+	return fmt.Errorf("Could not load playlist. Is it public?")
 }
 
 func applyPlaylist(vars map[string]string, id, title string, items []ytItem) {
@@ -391,8 +397,14 @@ func relayAuthor(raw json.RawMessage) string {
 	return ""
 }
 
-func (c *ytClient) get(u string) ([]byte, error) {
-	res, err := c.HTTP.Get(u)
+func (c *ytClient) get(ctx context.Context, u string) ([]byte, error) {
+	hop, cancel := context.WithTimeout(ctx, ytHop)
+	defer cancel()
+	req, err := http.NewRequestWithContext(hop, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.HTTP.Do(req)
 	if err != nil {
 		return nil, err
 	}
