@@ -14,7 +14,7 @@ import (
 )
 
 var defaultSettings = map[string]string{
-	"schema_version":     "3",
+	"schema_version":     "4",
 	"bind":               "127.0.0.1",
 	"port":               "18745",
 	"token":              "",
@@ -60,7 +60,7 @@ func migrate(db *sql.DB) error {
 		return createSchema(db)
 	}
 	n, _ := strconv.Atoi(ver)
-	if n > 3 {
+	if n > 4 {
 		return fmt.Errorf("schema_version %d is newer than this binary", n)
 	}
 	if n < 2 {
@@ -80,6 +80,14 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 		if _, err := db.Exec(`UPDATE settings SET value='3' WHERE key='schema_version'`); err != nil {
+			return err
+		}
+	}
+	if n < 4 {
+		if _, err := db.Exec(`ALTER TABLE slots ADD COLUMN youtube TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+		if _, err := db.Exec(`UPDATE settings SET value='4' WHERE key='schema_version'`); err != nil {
 			return err
 		}
 	}
@@ -107,7 +115,8 @@ func createSchema(db *sql.DB) error {
 			css_class TEXT,
 			parent_id TEXT NOT NULL DEFAULT '',
 			theme TEXT NOT NULL DEFAULT 'plain',
-			look TEXT NOT NULL DEFAULT ''
+			look TEXT NOT NULL DEFAULT '',
+			youtube TEXT NOT NULL DEFAULT ''
 		)`,
 		`CREATE TABLE IF NOT EXISTS event_log (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -151,7 +160,7 @@ func (s *Server) setSetting(key, value string) error {
 	return err
 }
 
-const slotCols = `id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look`
+const slotCols = `id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube`
 
 func (s *Server) loadSlots() ([]Slot, error) {
 	rows, err := s.db.Query(`SELECT ` + slotCols + ` FROM slots`)
@@ -181,7 +190,7 @@ func scanSlot(rows interface {
 	var css sql.NullString
 	var look string
 	var en int
-	err := rows.Scan(&sl.ID, &sl.Label, &sl.X, &sl.Y, &sl.W, &sl.H, &sl.Z, &sl.MediaKind, &sl.MediaPath, &sl.TextTemplate, &sl.Playback, &dur, &sl.Volume, &en, &css, &sl.ParentID, &sl.Theme, &look)
+	err := rows.Scan(&sl.ID, &sl.Label, &sl.X, &sl.Y, &sl.W, &sl.H, &sl.Z, &sl.MediaKind, &sl.MediaPath, &sl.TextTemplate, &sl.Playback, &dur, &sl.Volume, &en, &css, &sl.ParentID, &sl.Theme, &look, &sl.YouTube)
 	if err != nil {
 		return sl, err
 	}
@@ -218,13 +227,13 @@ func (s *Server) upsertSlot(sl Slot) error {
 	if sl.Enabled {
 		en = 1
 	}
-	_, err := s.db.Exec(`INSERT INTO slots(id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+	_, err := s.db.Exec(`INSERT INTO slots(id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET label=excluded.label,x=excluded.x,y=excluded.y,w=excluded.w,h=excluded.h,z=excluded.z,
 		media_kind=excluded.media_kind,media_path=excluded.media_path,text_template=excluded.text_template,playback=excluded.playback,
 		duration_ms=excluded.duration_ms,volume=excluded.volume,enabled=excluded.enabled,css_class=excluded.css_class,
-		parent_id=excluded.parent_id,theme=excluded.theme,look=excluded.look`,
-		sl.ID, sl.Label, sl.X, sl.Y, sl.W, sl.H, sl.Z, sl.MediaKind, sl.MediaPath, sl.TextTemplate, sl.Playback, dur, sl.Volume, en, sl.CSSClass, sl.ParentID, sl.Theme, encodeLook(sl.Look))
+		parent_id=excluded.parent_id,theme=excluded.theme,look=excluded.look,youtube=excluded.youtube`,
+		sl.ID, sl.Label, sl.X, sl.Y, sl.W, sl.H, sl.Z, sl.MediaKind, sl.MediaPath, sl.TextTemplate, sl.Playback, dur, sl.Volume, en, sl.CSSClass, sl.ParentID, sl.Theme, encodeLook(sl.Look), sl.YouTube)
 	return err
 }
 

@@ -166,7 +166,7 @@ func validLook(l Look) (errKey, msg string) {
 		return "invalid_slot", "invalid look font"
 	}
 	switch l.Fit {
-	case "shrink", "wrap", "ellipsis":
+	case "shrink", "wrap", "ellipsis", "ticker":
 	default:
 		return "invalid_slot", "invalid look fit"
 	}

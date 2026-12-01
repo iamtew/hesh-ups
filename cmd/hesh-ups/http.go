@@ -36,6 +36,8 @@ type Server struct {
 	seq    map[string]int
 	timers map[string]*time.Timer
 
+	yt *ytClient
+
 	// Tests stub these; tray sets real ones. Nil = 204 and do nothing.
 	onQuit     func()
 	onHelp     func()
@@ -62,6 +64,7 @@ func NewServer(dbPath, version string) (*Server, error) {
 		live:     map[string]liveSlot{},
 		seq:      map[string]int{},
 		timers:   map[string]*time.Timer{},
+		yt:       defaultYT(),
 	}
 	s.hub.onEnded = s.ended
 	s.obs = newOBS(s)
@@ -247,6 +250,9 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	}
 	if sl.MediaKind == "group" {
 		sl.TextTemplate = ""
+	}
+	if sl.MediaKind != "text" {
+		sl.YouTube = ""
 	}
 	if sl.ParentID != "" {
 		p, ok := s.getSlot(sl.ParentID)
@@ -602,12 +608,13 @@ func (s *Server) configMsg() map[string]any {
 		ParentID     string `json:"parent_id"`
 		Theme        string `json:"theme"`
 		Look         Look   `json:"look"`
+		YouTube      string `json:"youtube"`
 	}
 	rows := make([]row, 0, len(slots))
 	for _, sl := range slots {
 		rows = append(rows, row{
 			sl.ID, sl.Label, sl.X, sl.Y, sl.W, sl.H, sl.Z, sl.MediaKind, sl.MediaPath,
-			sl.TextTemplate, sl.Playback, sl.DurationMS, sl.Volume, sl.Enabled, sl.ParentID, sl.Theme, sl.Look.norm(),
+			sl.TextTemplate, sl.Playback, sl.DurationMS, sl.Volume, sl.Enabled, sl.ParentID, sl.Theme, sl.Look.norm(), sl.YouTube,
 		})
 	}
 	return map[string]any{"type": "config", "canvas": map[string]int{"w": cw, "h": ch}, "slots": rows}

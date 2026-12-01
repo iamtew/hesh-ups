@@ -1357,7 +1357,7 @@ func TestSchemaV1Migrate(t *testing.T) {
 	if !ok || sl.MediaKind != "text" || sl.Theme != "plain" {
 		t.Fatalf("%v %v", ok, sl)
 	}
-	if s.setting("schema_version") != "3" {
+	if s.setting("schema_version") != "4" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if sl.Look.Fit != "shrink" || sl.Look.Motion != "fade" {

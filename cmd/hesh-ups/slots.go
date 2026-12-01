@@ -70,6 +70,7 @@ type Slot struct {
 	ParentID     string `json:"parent_id"`
 	Theme        string `json:"theme"`
 	Look         Look   `json:"look"`
+	YouTube      string `json:"youtube"`
 	Visible      bool   `json:"visible,omitempty"`
 	Text         string `json:"text,omitempty"`
 }
@@ -128,7 +129,7 @@ func (s *Server) groupShowMembers(id string, vars map[string]string) ([]showMemb
 		if !c.Enabled {
 			continue
 		}
-		members = append(members, memberPayload(c, vars))
+		members = append(members, s.memberPayload(c, vars))
 	}
 	if len(members) == 0 {
 		return nil, 400, "empty_slot", "empty slot"
@@ -149,6 +150,7 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	if opt.Volume != nil {
 		vol = clampVolume(*opt.Volume)
 	}
+	s.fillYouTube(sl, vars)
 	var members []showMember
 	if sl.MediaKind == "group" {
 		members, code, errKey, errMsg = s.groupShowMembers(id, vars)
@@ -228,6 +230,7 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 		vol = clampVolume(*opt.Volume)
 	}
 	var members []showMember
+	s.fillYouTube(sl, vars)
 	if sl.MediaKind == "group" {
 		members, code, errKey, errMsg = s.groupShowMembers(id, vars)
 		if code != 200 {
@@ -262,14 +265,16 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	return text, 200, "", ""
 }
 
-func memberPayload(c Slot, vars map[string]string) showMember {
+func (s *Server) memberPayload(c Slot, vars map[string]string) showMember {
 	th := c.Theme
 	if th == "" {
 		th = "plain"
 	}
+	local := cloneVars(vars)
+	s.fillYouTube(c, local)
 	return showMember{
 		ID: c.ID, MediaKind: c.MediaKind, MediaURL: mediaURLKind(c.MediaKind, c.MediaPath),
-		Playback: c.Playback, Volume: c.Volume, Text: renderTemplate(c.TextTemplate, vars),
+		Playback: c.Playback, Volume: c.Volume, Text: renderTemplate(c.TextTemplate, local),
 		Theme: th, Look: c.Look.norm(), X: c.X, Y: c.Y, W: c.W, H: c.H, Z: c.Z,
 	}
 }
