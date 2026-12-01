@@ -227,6 +227,12 @@ body.admin input[type="checkbox"] { width: auto; }
 .text-preview .popup {
   position: relative; flex: none; overflow: hidden;
 }
+.text-foot {
+  flex: none; display: flex; justify-content: flex-end; gap: 8px;
+  padding: 10px 16px; border-top: 1px solid var(--line);
+}
+.text-foot button { width: auto; margin: 0; padding: 8px 14px; }
+#text-save { color: var(--accent); border-color: var(--accent); }
 #inspector button { display: inline-flex; align-items: center; gap: 6px; margin: 4px 4px 0 0; padding: 6px 10px; }
 .muted { color: var(--muted); }
 #stage-wrap { flex: 1; min-width: 0; background: #1a1a1a; display: flex; align-items: center; justify-content: center; position: relative; }

@@ -154,6 +154,35 @@ func TestFireYouTubeSlotField(t *testing.T) {
 	}
 }
 
+func TestGetYouTubePreview(t *testing.T) {
+	s, ts := testSrv(t)
+	wireYT(s, startYTStub(t))
+	res, b := doJSON(t, "GET", ts+"/api/youtube", nil)
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "GET", ts+"/api/youtube?url=dQw4w9WgXcQ", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var vars map[string]string
+	if json.Unmarshal(b, &vars) != nil {
+		t.Fatal(string(b))
+	}
+	if vars["title"] != "Never Gonna" || vars["channel"] != "Rick" || vars["video_id"] != "dQw4w9WgXcQ" {
+		t.Fatal(vars)
+	}
+	s.yt.HTTP = &http.Client{Transport: &tripCount{}}
+	res, b = doJSON(t, "GET", ts+"/api/youtube?url=dQw4w9WgXcQ", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	vars = map[string]string{}
+	if json.Unmarshal(b, &vars) != nil || len(vars) != 0 {
+		t.Fatal(string(b))
+	}
+}
+
 func TestFireYouTubeQueryOverride(t *testing.T) {
 	s, ts := testSrv(t)
 	wireYT(s, startYTStub(t))

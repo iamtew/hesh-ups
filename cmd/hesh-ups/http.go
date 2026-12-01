@@ -96,6 +96,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/slots/{id}", s.handlePutSlot)
 	mux.HandleFunc("POST /api/slots/{id}/duplicate", s.handleDuplicateSlot)
 	mux.HandleFunc("DELETE /api/slots/{id}", s.handleDeleteSlot)
+	mux.HandleFunc("GET /api/youtube", s.handleYouTube)
 	mux.HandleFunc("GET /api/media", s.handleListMedia)
 	mux.HandleFunc("POST /api/media", s.handleUpload)
 	mux.HandleFunc("GET /api/settings", s.handleGetSettings)

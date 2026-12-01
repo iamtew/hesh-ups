@@ -217,6 +217,21 @@ func (s *Server) fillYouTube(sl Slot, vars map[string]string) {
 	}
 }
 
+func (s *Server) handleYouTube(w http.ResponseWriter, r *http.Request) {
+	raw := strings.TrimSpace(r.URL.Query().Get("url"))
+	if raw == "" {
+		writeErr(w, http.StatusBadRequest, "invalid_slot", "empty url")
+		return
+	}
+	vars := map[string]string{}
+	s.fillYouTube(Slot{YouTube: raw}, vars)
+	if vars["video_id"] == "" && vars["list_id"] == "" {
+		writeJSON(w, http.StatusOK, map[string]string{})
+		return
+	}
+	writeJSON(w, http.StatusOK, vars)
+}
+
 func (s *Server) applyYTErr(vars map[string]string, slotID, msg string) {
 	if msg == "" {
 		msg = "Could not load playlist. Is it public?"

@@ -80,7 +80,7 @@
       <div id="text-panel" role="dialog" aria-modal="true" aria-labelledby="text-title">
         <div class="settings-head">
           <span id="text-title">Text</span>
-          <button type="button" id="text-close" aria-label="Close text">
+          <button type="button" id="text-close" aria-label="Cancel">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-x"></use></svg>
           </button>
         </div>
@@ -94,7 +94,7 @@
               <span class="text-chip-label">YouTube</span>
               <div id="text-chips-yt" class="text-chip-list"></div>
             </div>
-            <p class="settings-hint">YouTube placeholders fill when YouTube URL or ID is set, or the fire link has playlist or yt.</p>
+            <p class="settings-hint">Fills when YouTube URL or ID is set.</p>
             <div class="text-chip-row">
               <span class="text-chip-label">Custom</span>
               <span class="text-custom">
@@ -106,6 +106,10 @@
           <div class="text-split">
             <textarea id="text-source" spellcheck="true"></textarea>
             <div id="text-preview" class="text-preview" aria-label="Preview"></div>
+          </div>
+          <div class="text-foot">
+            <button type="button" id="text-cancel">Cancel</button>
+            <button type="button" id="text-save">Save</button>
           </div>
         </div>
       </div>

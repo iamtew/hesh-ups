@@ -79,17 +79,8 @@
     { name: "list_id", label: "list id" },
     { name: "video_id", label: "video id" },
   ];
-  var SAMPLE_VARS = {
-    user: "Ada",
-    amount: "1",
-    message: "hello",
-    title: "Never Gonna Give You Up",
-    channel: "Rick Astley",
-    playlist_title: "Greatest Hits",
-    ticker: "Never Gonna Give You Up by Rick Astley",
-    list_id: "PLsample",
-    video_id: "dQw4w9WgXcQ",
-  };
+  var ytPreview = {};
+  var textDraft = "";
 
   function kindIcon(s) {
     if (s.media_kind === "group") return "stack-2";
@@ -680,7 +671,9 @@
 
   function previewText(tmpl) {
     var filled = String(tmpl || "").replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (_, name) {
-      return SAMPLE_VARS[name] != null ? SAMPLE_VARS[name] : "";
+      if (ytPreview[name]) return ytPreview[name];
+      if (name === "user") return "Ada";
+      return name;
     });
     return esc(filled);
   }
@@ -765,25 +758,64 @@
     paintTextPreview();
   }
 
+  function hideTextEditor() {
+    stopThemes(document.getElementById("text-preview"));
+    textOverlay.hidden = true;
+    ytPreview = {};
+  }
+
+  function loadYouTubePreview() {
+    ytPreview = {};
+    var url = String(val("f-youtube", "") || "").trim();
+    if (!url) {
+      paintTextPreview();
+      return;
+    }
+    fetch("/api/youtube?url=" + encodeURIComponent(url)).then(function (r) {
+      if (!r.ok) return {};
+      return r.json();
+    }).then(function (v) {
+      if (textOverlay.hidden) return;
+      ytPreview = v && typeof v === "object" ? v : {};
+      paintTextPreview();
+    }).catch(function () {
+      if (!textOverlay.hidden) paintTextPreview();
+    });
+  }
+
   function openTextEditor() {
     if (!textOverlay.hidden) return;
     var ft = document.getElementById("f-text");
     if (!ft) return;
     fileMenu.hidden = true;
+    textDraft = ft.value;
     document.getElementById("text-source").value = ft.value;
     textOverlay.hidden = false;
-    paintTextPreview();
+    loadYouTubePreview();
     setTimeout(function () {
       var src = document.getElementById("text-source");
       if (src) src.focus();
     }, 0);
   }
 
-  function closeTextEditor() {
+  function cancelTextEditor() {
+    if (textOverlay.hidden) return;
+    var src = document.getElementById("text-source");
+    if (src) src.value = textDraft;
+    var ft = document.getElementById("f-text");
+    if (ft) ft.value = textDraft;
+    var s = slotById(sel);
+    if (s) s.text_template = textDraft;
+    hideTextEditor();
+    applyInspectorPreview();
+  }
+
+  function saveTextEditor() {
     if (textOverlay.hidden) return;
     syncTextSourceToForm();
-    stopThemes(document.getElementById("text-preview"));
-    textOverlay.hidden = true;
+    var src = document.getElementById("text-source");
+    if (src) textDraft = src.value;
+    hideTextEditor();
     applyInspectorPreview();
     var s = slotById(sel);
     if (!s) return;
@@ -1449,7 +1481,11 @@
     var s = slotById(sel);
     if (!s) return;
     e.preventDefault();
-    if (!textOverlay.hidden) syncTextSourceToForm();
+    if (!textOverlay.hidden) {
+      syncTextSourceToForm();
+      var src = document.getElementById("text-source");
+      if (src) textDraft = src.value;
+    }
     var body = readForm(s);
     if (body) persist(s, body).catch(function () {});
   });
@@ -1686,10 +1722,9 @@
   window.addEventListener("resize", function () {
     if (!textOverlay.hidden) paintTextPreview();
   });
-  document.getElementById("text-close").addEventListener("click", closeTextEditor);
-  textOverlay.addEventListener("click", function (e) {
-    if (e.target === textOverlay) closeTextEditor();
-  });
+  document.getElementById("text-close").addEventListener("click", cancelTextEditor);
+  document.getElementById("text-cancel").addEventListener("click", cancelTextEditor);
+  document.getElementById("text-save").addEventListener("click", saveTextEditor);
   inspector.addEventListener("click", function (e) {
     if (e.target.id === "f-text") openTextEditor();
   });
@@ -1699,7 +1734,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (!textOverlay.hidden) {
-      closeTextEditor();
+      cancelTextEditor();
       return;
     }
     closeSettings();
