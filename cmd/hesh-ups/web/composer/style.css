@@ -191,7 +191,42 @@ body.admin input[type="checkbox"] { width: auto; }
 #inspector .dur-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 #inspector .dur-row input { flex: 1; min-width: 0; width: auto; }
 #inspector .dur-row button { margin: 0; flex: none; }
-#inspector textarea { min-height: 3em; max-height: 8em; resize: vertical; }
+#inspector textarea { min-height: 3em; max-height: 8em; resize: vertical; cursor: pointer; }
+#text-panel {
+  width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px #000a;
+}
+.text-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.text-chips { flex: none; padding: 10px 16px 8px; border-bottom: 1px solid var(--line); }
+.text-chip-row { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0; }
+.text-chip-label {
+  flex: none; width: 5.5em; padding-top: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
+}
+.text-chip-list { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+.text-chip-list button {
+  width: auto; margin: 0; padding: 4px 8px;
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.2;
+}
+.text-chip-list button .ph-name { font-size: 12px; color: var(--text); }
+.text-chip-list button .ph-token { font-size: 10px; color: var(--muted); font-family: Consolas, "JetBrains Mono", monospace; }
+.text-custom { display: flex; gap: 6px; flex: 1; min-width: 0; max-width: 28em; align-items: center; }
+.text-custom input { width: auto; flex: 1; min-width: 0; }
+.text-custom button { width: auto; margin: 0; padding: 6px 10px; }
+.text-chips .settings-hint { margin: 0 0 4px  calc(5.5em + 10px); }
+.text-split { flex: 1; min-height: 0; display: flex; }
+#text-source {
+  flex: 1; min-width: 0; min-height: 0; width: auto; height: auto; resize: none;
+  border: none; border-right: 1px solid var(--line); border-radius: 0;
+  padding: 16px; font: 14px/1.4 Consolas, "JetBrains Mono", monospace;
+}
+.text-preview {
+  flex: 1; min-width: 0; position: relative; overflow: hidden;
+  background: #111; display: flex; align-items: center; justify-content: center;
+}
+.text-preview .popup {
+  position: relative; flex: none; overflow: hidden;
+}
 #inspector button { display: inline-flex; align-items: center; gap: 6px; margin: 4px 4px 0 0; padding: 6px 10px; }
 .muted { color: var(--muted); }
 #stage-wrap { flex: 1; min-width: 0; background: #1a1a1a; display: flex; align-items: center; justify-content: center; position: relative; }

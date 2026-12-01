@@ -11,6 +11,7 @@
   var hint = document.getElementById("empty-hint");
   var downBanner = document.getElementById("down-banner");
   var settingsOverlay = document.getElementById("settings-overlay");
+  var textOverlay = document.getElementById("text-overlay");
   var fileMenu = document.getElementById("file-menu");
   var btnFile = document.getElementById("btn-file");
   var token = "";
@@ -65,6 +66,30 @@
     { id: "jetbrains", name: "JetBrains Mono" },
     { id: "outfit", name: "Outfit" },
   ];
+  var FIRE_PH = [
+    { name: "user", label: "user" },
+    { name: "amount", label: "amount" },
+    { name: "message", label: "message" },
+  ];
+  var YT_PH = [
+    { name: "title", label: "title" },
+    { name: "channel", label: "channel" },
+    { name: "playlist_title", label: "playlist title" },
+    { name: "ticker", label: "ticker" },
+    { name: "list_id", label: "list id" },
+    { name: "video_id", label: "video id" },
+  ];
+  var SAMPLE_VARS = {
+    user: "Ada",
+    amount: "1",
+    message: "hello",
+    title: "Never Gonna Give You Up",
+    channel: "Rick Astley",
+    playlist_title: "Greatest Hits",
+    ticker: "Never Gonna Give You Up by Rick Astley",
+    list_id: "PLsample",
+    video_id: "dQw4w9WgXcQ",
+  };
 
   function kindIcon(s) {
     if (s.media_kind === "group") return "stack-2";
@@ -299,7 +324,16 @@
       (s.slots || []).forEach(function (sl) {
         sl.enabled = sl.enabled !== false && sl.enabled !== 0 && sl.enabled !== "0";
       });
+      var draft = null;
+      if (!textOverlay.hidden) {
+        var src = document.getElementById("text-source");
+        if (src) draft = src.value;
+      }
       state = s;
+      if (draft != null && sel) {
+        var sl = slotById(sel);
+        if (sl) sl.text_template = draft;
+      }
       render();
     }).catch(function () {
       downBanner.hidden = false;
@@ -646,9 +680,115 @@
 
   function previewText(tmpl) {
     var filled = String(tmpl || "").replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, function (_, name) {
-      return name === "user" ? "Ada" : "";
+      return SAMPLE_VARS[name] != null ? SAMPLE_VARS[name] : "";
     });
     return esc(filled);
+  }
+
+  function phToken(name) {
+    return "{" + name + "}";
+  }
+
+  function fillChipList(el, list) {
+    el.innerHTML = "";
+    list.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.dataset.ph = p.name;
+      b.innerHTML = '<span class="ph-name">' + esc(p.label) + '</span><span class="ph-token">' + esc(phToken(p.name)) + "</span>";
+      el.appendChild(b);
+    });
+  }
+
+  function syncTextSourceToForm() {
+    var src = document.getElementById("text-source");
+    var ft = document.getElementById("f-text");
+    if (src && ft) ft.value = src.value;
+    var s = slotById(sel);
+    if (s && src) s.text_template = src.value;
+  }
+
+  function paintTextPreview() {
+    var host = document.getElementById("text-preview");
+    if (!host) return;
+    stopThemes(host);
+    host.innerHTML = "";
+    var s = slotById(sel);
+    var src = document.getElementById("text-source");
+    var tmpl = src ? src.value : (s && s.text_template) || "";
+    var theme = val("f-theme", (s && s.theme) || "plain");
+    var look = s && inspector.querySelector(".swatch") ? lookFromForm(s) : (s && s.look) || {};
+    var w = s ? Math.max(32, s.w) : 320;
+    var h = s ? Math.max(32, s.h) : 180;
+    var popup = document.createElement("div");
+    popup.className = "popup";
+    popup.setAttribute("data-theme", theme);
+    popup.style.width = w + "px";
+    popup.style.height = h + "px";
+    var wrap = document.createElement("div");
+    wrap.className = "banner-content" + (theme === "plain" ? "" : " theme-panel");
+    wrap.style.width = "100%";
+    wrap.style.height = "100%";
+    var t = document.createElement("div");
+    t.className = "banner-text";
+    t.innerHTML = previewText(tmpl);
+    wrap.appendChild(t);
+    popup.appendChild(wrap);
+    host.appendChild(popup);
+    if (window.applyLook) window.applyLook(popup, look);
+    var fx = themeFx();
+    if (theme !== "plain" && fx[theme] && fx[theme].start) fx[theme].start(wrap);
+    var box = host.getBoundingClientRect();
+    var scale = Math.min(box.width / w, box.height / h, 1);
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    popup.style.transformOrigin = "center center";
+    popup.style.transform = "scale(" + scale + ")";
+  }
+
+  function insertPlaceholder(name) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return;
+    var src = document.getElementById("text-source");
+    if (!src) return;
+    src.focus();
+    var tok = phToken(name);
+    var ok = false;
+    try { ok = document.execCommand("insertText", false, tok); } catch (e) { ok = false; }
+    if (!ok) {
+      var start = src.selectionStart || 0;
+      var end = src.selectionEnd || 0;
+      src.value = src.value.slice(0, start) + tok + src.value.slice(end);
+      var pos = start + tok.length;
+      src.setSelectionRange(pos, pos);
+    }
+    syncTextSourceToForm();
+    applyInspectorPreview();
+    paintTextPreview();
+  }
+
+  function openTextEditor() {
+    if (!textOverlay.hidden) return;
+    var ft = document.getElementById("f-text");
+    if (!ft) return;
+    fileMenu.hidden = true;
+    document.getElementById("text-source").value = ft.value;
+    textOverlay.hidden = false;
+    paintTextPreview();
+    setTimeout(function () {
+      var src = document.getElementById("text-source");
+      if (src) src.focus();
+    }, 0);
+  }
+
+  function closeTextEditor() {
+    if (textOverlay.hidden) return;
+    syncTextSourceToForm();
+    stopThemes(document.getElementById("text-preview"));
+    textOverlay.hidden = true;
+    applyInspectorPreview();
+    var s = slotById(sel);
+    if (!s) return;
+    var body = readForm(s);
+    if (body) persist(s, body).catch(function () {});
   }
 
   function slotLive(s) {
@@ -892,7 +1032,7 @@
     var ae = document.activeElement;
     var typing = ae && inspector.contains(ae) && ae.id !== "f-kind" && ae.id !== "f-file" &&
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
-    if (!(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
+    if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
     var cur = slotById(sel);
     document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur;
@@ -1309,6 +1449,7 @@
     var s = slotById(sel);
     if (!s) return;
     e.preventDefault();
+    if (!textOverlay.hidden) syncTextSourceToForm();
     var body = readForm(s);
     if (body) persist(s, body).catch(function () {});
   });
@@ -1517,8 +1658,51 @@
   settingsOverlay.addEventListener("click", function (e) {
     if (e.target === settingsOverlay) closeSettings();
   });
+  fillChipList(document.getElementById("text-chips-fire"), FIRE_PH);
+  fillChipList(document.getElementById("text-chips-yt"), YT_PH);
+  document.getElementById("text-chips-fire").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b && b.dataset.ph) insertPlaceholder(b.dataset.ph);
+  });
+  document.getElementById("text-chips-yt").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b && b.dataset.ph) insertPlaceholder(b.dataset.ph);
+  });
+  document.getElementById("text-custom-insert").addEventListener("click", function () {
+    var raw = String(document.getElementById("text-custom").value || "").replace(/^\{|\}$/g, "");
+    insertPlaceholder(raw);
+  });
+  document.getElementById("text-custom").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    var raw = String(e.target.value || "").replace(/^\{|\}$/g, "");
+    insertPlaceholder(raw);
+  });
+  document.getElementById("text-source").addEventListener("input", function () {
+    syncTextSourceToForm();
+    applyInspectorPreview();
+    paintTextPreview();
+  });
+  window.addEventListener("resize", function () {
+    if (!textOverlay.hidden) paintTextPreview();
+  });
+  document.getElementById("text-close").addEventListener("click", closeTextEditor);
+  textOverlay.addEventListener("click", function (e) {
+    if (e.target === textOverlay) closeTextEditor();
+  });
+  inspector.addEventListener("click", function (e) {
+    if (e.target.id === "f-text") openTextEditor();
+  });
+  inspector.addEventListener("focusin", function (e) {
+    if (e.target.id === "f-text") openTextEditor();
+  });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") closeSettings();
+    if (e.key !== "Escape") return;
+    if (!textOverlay.hidden) {
+      closeTextEditor();
+      return;
+    }
+    closeSettings();
   });
   document.addEventListener("click", function () {
     fileMenu.hidden = true;

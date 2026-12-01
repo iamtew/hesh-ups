@@ -76,6 +76,40 @@
         </div>
       </div>
     </div>
+    <div id="text-overlay" class="blur-overlay" hidden>
+      <div id="text-panel" role="dialog" aria-modal="true" aria-labelledby="text-title">
+        <div class="settings-head">
+          <span id="text-title">Text</span>
+          <button type="button" id="text-close" aria-label="Close text">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-x"></use></svg>
+          </button>
+        </div>
+        <div class="text-body">
+          <div class="text-chips">
+            <div class="text-chip-row">
+              <span class="text-chip-label">Fire</span>
+              <div id="text-chips-fire" class="text-chip-list"></div>
+            </div>
+            <div class="text-chip-row">
+              <span class="text-chip-label">YouTube</span>
+              <div id="text-chips-yt" class="text-chip-list"></div>
+            </div>
+            <p class="settings-hint">YouTube placeholders fill when YouTube URL or ID is set, or the fire link has playlist or yt.</p>
+            <div class="text-chip-row">
+              <span class="text-chip-label">Custom</span>
+              <span class="text-custom">
+                <input id="text-custom" type="text" spellcheck="false" autocomplete="off" placeholder="name" />
+                <button type="button" id="text-custom-insert">Insert</button>
+              </span>
+            </div>
+          </div>
+          <div class="text-split">
+            <textarea id="text-source" spellcheck="true"></textarea>
+            <div id="text-preview" class="text-preview" aria-label="Preview"></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="shell">
       <div id="bar">
         <div class="bar-left">
