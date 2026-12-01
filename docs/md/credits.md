@@ -14,6 +14,10 @@ Outline subset only (not the full set). Sprite: [vendor/tabler/icons.svg](../ven
 
 [PixiJS](https://pixijs.com/) v8.8.1, MIT. Copyright (c) 2013-2023 Mathew Groves, Chad Engler. Vendored at `cmd/hesh-ups/web/shared/vendor/pixi/` (`pixi.min.js`, `LICENSE`) for overlay/composer text-banner effects. No CDN.
 
+## iro.js
+
+[iro.js](https://iro.js.org/) v5.5.2, MPL-2.0. Copyright (c) 2016-2021 James Daniel. Vendored at `cmd/hesh-ups/web/shared/vendor/iro/` (`iro.min.js`, `LICENSE`) for composer Look fill/stroke. No CDN. Overlay does not load it.
+
 ## marked
 
 [marked](https://github.com/markedjs/marked) v18.1.2, MIT. [vendor/marked.min.js](../vendor/marked.min.js) powers the Pages viewer.

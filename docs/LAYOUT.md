@@ -203,6 +203,7 @@ cmd/hesh-ups/
       look.js               # text fit / type knobs on overlay + composer
       themes/<id>/theme.css + theme.js
       vendor/pixi/          # PixiJS MIT pin + LICENSE
+      vendor/iro/           # iro.js MPL-2.0 pin + LICENSE (composer Look fill/stroke)
 ```
 
 `package main`. Tests in `package main` (same package) so they can call the server without exporting a library. MUST NOT extract `internal/` until a second binary exists.
