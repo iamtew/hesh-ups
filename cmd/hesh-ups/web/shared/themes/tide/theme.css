@@ -1,0 +1,56 @@
+/* Tide — deep plate. Waterline: theme.js (PixiJS). */
+
+.popup[data-theme="tide"] {
+  --primary: #1f8cff;
+  --accent: #d8fff2;
+  --tide-plate: #041018;
+  --banner-bg: var(--tide-plate);
+  --banner-border: color-mix(in srgb, var(--primary) 50%, transparent);
+  --banner-text: #f3fbff;
+  --banner-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --banner-blur: 0px;
+  --banner-saturate: 100%;
+  --banner-radius: 14px;
+  --theme-text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.popup[data-theme="tide"] .theme-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--banner-text);
+  background: linear-gradient(180deg, #0c2438 0%, var(--tide-plate) 55%);
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: var(--banner-radius);
+  box-shadow: var(--banner-shadow);
+  text-shadow: var(--theme-text-shadow);
+}
+
+.popup[data-theme="tide"] .theme-panel .tide-pixi {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: inherit;
+}
+
+.popup[data-theme="tide"] .theme-panel > * {
+  position: relative;
+  z-index: 2;
+}
+
+.popup[data-theme="tide"] .theme-panel > .tide-pixi {
+  position: absolute;
+  z-index: 0;
+}
+
+.popup[data-theme="tide"] .theme-panel * {
+  text-shadow: var(--theme-text-shadow);
+}
+
+.popup[data-theme="tide"] .theme-panel .tide-pixi {
+  text-shadow: none;
+}
