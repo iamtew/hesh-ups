@@ -24,7 +24,7 @@ This bootstrap directory (`scratchpad/hesh-ups-bootstrap/`) is notes. It MUST NO
 | `cmd/hesh-ups/` | Idiomatic Go for a single binary. Import path is `…/cmd/hesh-ups`, not `…/src`. | GOPATH-era `src/`. Also avoiding `internal/` + `pkg/` + `api/` with one executable. |
 | `docs/` = Pages | GitHub’s supported project site. | A second tree (`site/`, `gh-pages`, MkDocs `public/`). Root `index.html` (that is a *user* Pages site, different product). |
 | Meat Bag product | Established Windows tray / OBS-adjacent patterns. Dist/MSI/shortcut/autostart are the product. `just run` is Clanker-only. | Clanker-shaped software: agent convenience as UX (example: console PE that dies when the terminal closes). |
-| App UI in `cmd/hesh-ups/web/` | Same package as `main`. `//go:embed all:web`. Dist is the exe. | Loose `webroot/` at repo root. Shipping a `web/` folder. AppData “override” skins. |
+| App UI in `cmd/hesh-ups/web/` | Same package as `main`. `//go:embed all:web`. Dist is the exe. Text themes may also be read from the data dir `themes\` folder. | Loose `webroot/` at repo root. Shipping a `web/` folder. AppData override of overlay, composer, or triggers HTML. |
 | DB in `%APPDATA%` | MSI upgrade must not delete slots. | SQLite next to the exe (jb2 does that; wrong here). |
 | `VERSION` file + ldflags | WiX/Just can read a file without Git. Binary can print the same number. | Zip named `0.0.1` while `/api/health` says `dev`. |
 
@@ -80,7 +80,7 @@ packaging/
 
 **MUST gitignore / MUST NOT commit:** `dist/`, `hesh-ups.exe`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `.env`.
 
-Runtime DB path is SPEC.md (`%APPDATA%\hesh-ups\` or `HESH_UPS_DB`). Not a Git directory.
+Runtime DB path is SPEC.md (`%APPDATA%\hesh-ups\` or `HESH_UPS_DB`). Text themes the operator adds live in `themes\` next to that DB. Not a Git directory.
 
 ---
 
@@ -156,6 +156,7 @@ docs/
 | `composer.md` | Slots, templates, playback, Test |
 | `triggers.md` | Fire/stop list, copy trigger URLs |
 | `overlay.md` | Canvas, overlay page, WebSocket |
+| `themes.md` | Text themes, copy Base into the data folder |
 | `http.md` | Trigger URLs, token, hide |
 | `obs.md` | obs-websocket, Browser Source, Match OBS |
 | `credits.md` | Vendored Tabler + marked + fonts notices |
@@ -201,7 +202,7 @@ cmd/hesh-ups/
       fonts.css             # @font-face for overlay/composer text slots
       fonts/<id>/           # OFL woff2 + LICENSE (inter, oswald, montserrat, rubik, playfair, jetbrains, outfit)
       look.js               # text fit / type knobs on overlay + composer
-      themes/<id>/theme.css + theme.js
+      themes/<id>/theme.css + theme.js + theme.json
       vendor/pixi/          # PixiJS MIT pin + LICENSE
       vendor/iro/           # iro.js MPL-2.0 pin + LICENSE (composer Look fill/stroke)
 ```
@@ -237,7 +238,7 @@ This is the **only** overlay/composer/triggers source. Compiled into the exe. No
 
 `GET /media/` is the **data** media folder (next to the DB). Not embedded.
 
-MUST NOT: copy `web/` next to the exe; read UI from cwd, exe dir, or `%APPDATA%`; an “override” or “reset overlay files” folder; a second HTML tree (`webroot/`, `www/`, `static/`, `docs/overlay`). Reinstall/rebuild is how UI comes back. User slot media stays in AppData.
+MUST NOT: copy `web/` next to the exe; read overlay, composer, or triggers HTML from cwd, exe dir, or `%APPDATA%`; an “override” or “reset overlay files” folder; a second HTML tree (`webroot/`, `www/`, `static/`, `docs/overlay`). Reinstall/rebuild is how that UI comes back. User slot media stays in AppData. Text theme folders are the exception: `%APPDATA%\hesh-ups\themes\<id>\` (`theme.css`, optional `theme.js` and `theme.json`), served at `/shared/themes/<id>/`, same id ahead of the embedded folder.
 
 ---
 
@@ -306,7 +307,7 @@ AGENTS.md: `docs/SPEC.md` + this layout; Meat Bag is the user; `master`; **ship 
 ## 12. Do not “fix”
 
 - Pages stays **`/docs` on `master`**.
-- Overlay/composer/triggers stay in `cmd/hesh-ups/web/` and **embed**. No disk UI, no AppData skin folder.
+- Overlay/composer/triggers stay in `cmd/hesh-ups/web/` and **embed**. No disk UI for those pages. Text theme folders in the data dir `themes\` are allowed.
 - Do not ship `web/` beside the exe.
 - Manual stays `docs/md/` + `docs.html` (no extra SSG).
 - Do not add `internal/` for one binary.

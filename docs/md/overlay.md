@@ -14,4 +14,4 @@ Each slot can fade, slide, or scale in. **Update** (while it is already up) chan
 
 Play once: a video or sound hides when the file ends, unless a duration is holding the last frame. Loop: it repeats until Stop or the time runs out. A picture or text with no duration stays until Stop. A group with no duration hides when its last one-shot clip ends, unless a member is set to loop.
 
-Text can look plain or like glass, with a font from the slot list, size (max px), color, outline, align, v_align, and fit (`shrink` fills the box, `wrap`, `ellipsis`, or `ticker` to fill height and scroll). A group shows its members inside the group box. `{title}` / `{ticker}` on a text slot come from Fire `playlist` / `yt` or the slot’s YouTube URL or ID.
+Text can look plain or use a theme. **Base** is a dark broadcast plate with a light bar on the left. Font, size, color, and outline still come from the slot. How to add your own theme is in [Themes](themes.md). Reload this page and the OBS Browser Source after you add one. A group shows its members inside the group box. `{title}` / `{ticker}` on a text slot come from Fire `playlist` / `yt` or the slot’s YouTube URL or ID.

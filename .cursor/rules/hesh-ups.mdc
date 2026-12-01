@@ -13,6 +13,6 @@ Behavior: `docs/SPEC.md`. File layout: `docs/LAYOUT.md`. `AGENTS.md` for ship/te
 - Pinned deps only. No extra HTTP framework, ORM, second WS lib, obs-websocket helper, Wails, Fyne, npm.
 - `go test`: app `Serve` on `127.0.0.1:0` with a temp DB. No `httptest`. Never exec the exe, never start tray/WebView, never `Listen` on `:18745`.
 - Live check: only the tray already on `http://127.0.0.1:18745`. Health up → use it; never start a second. Health down → skip live check (`go test` is enough); do not `just run` to fill the desk. If the Meat Bag asked you to start it, stop that same process when you are done. Do not restart because a Clanker shell died. Do not leave it running. No AppData copy, no `HESH_UPS_DB` / `HESH_UPS_HTTP`, no other port.
-- Overlay/composer/triggers live in `cmd/hesh-ups/web/` and embed. No disk UI, no AppData skins.
+- Overlay/composer/triggers live in `cmd/hesh-ups/web/` and embed. No disk UI for those pages. Text themes may also live in the data dir `themes` folder.
 - Pages: `docs/` on `master`. No second site tree.
 - Work on `master`. Ship it = commit + push. No PRs unless asked.
