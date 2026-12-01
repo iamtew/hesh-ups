@@ -1,0 +1,56 @@
+/* Orbit — ink plate. Rings: theme.js (PixiJS). */
+
+.popup[data-theme="orbit"] {
+  --primary: #c4b5fd;
+  --accent: #f5f3ff;
+  --orbit-plate: #100c18;
+  --banner-bg: var(--orbit-plate);
+  --banner-border: color-mix(in srgb, var(--primary) 40%, transparent);
+  --banner-text: #f8f6ff;
+  --banner-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --banner-blur: 0px;
+  --banner-saturate: 100%;
+  --banner-radius: 14px;
+  --theme-text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.popup[data-theme="orbit"] .theme-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--banner-text);
+  background: radial-gradient(120% 80% at 50% 50%, #1a1428 0%, var(--orbit-plate) 70%);
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, transparent);
+  border-radius: var(--banner-radius);
+  box-shadow: var(--banner-shadow);
+  text-shadow: var(--theme-text-shadow);
+}
+
+.popup[data-theme="orbit"] .theme-panel .orbit-pixi {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: inherit;
+}
+
+.popup[data-theme="orbit"] .theme-panel > * {
+  position: relative;
+  z-index: 2;
+}
+
+.popup[data-theme="orbit"] .theme-panel > .orbit-pixi {
+  position: absolute;
+  z-index: 0;
+}
+
+.popup[data-theme="orbit"] .theme-panel * {
+  text-shadow: var(--theme-text-shadow);
+}
+
+.popup[data-theme="orbit"] .theme-panel .orbit-pixi {
+  text-shadow: none;
+}
