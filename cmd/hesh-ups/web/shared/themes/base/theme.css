@@ -1,0 +1,44 @@
+/* Base — broadcast lower-third. Skeleton for a text theme.
+   Copy this folder into the data themes directory, then change three ids:
+   1. the folder name (a slug: letters, numbers, dashes)
+   2. data-theme="base" below
+   3. THEME_ID in theme.js
+   The name in the Theme list is theme.json. Look still owns font, size, fill, and stroke. */
+
+.popup[data-theme="base"] {
+  --base-plate: rgba(8, 10, 14, 0.92);
+  --base-rail: #e7e4dc;
+  --base-hairline: rgba(255, 255, 255, 0.35);
+  --banner-bg: var(--base-plate);
+  --banner-border: transparent;
+  --banner-text: #fff;
+  --banner-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  --banner-blur: 0px;
+  --banner-saturate: 100%;
+  --banner-radius: 2px;
+}
+
+.popup[data-theme="base"] .theme-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--base-plate);
+  border: none;
+  border-radius: var(--banner-radius, 2px);
+  box-shadow:
+    inset 0 1px 0 var(--base-hairline),
+    0 8px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.popup[data-theme="base"] .theme-panel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--base-rail);
+  pointer-events: none;
+}

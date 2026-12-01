@@ -47,13 +47,7 @@
     });
   }
 
-  var THEMES = [
-    { id: "plain", name: "Plain" },
-    { id: "lcd-glass", name: "LCD Glass" },
-    { id: "sesh-glass", name: "Sesh Glass" },
-    { id: "sesh-glass-old", name: "Sesh Glass Old" },
-    { id: "3026-d3c0", name: "3026 D3C0" },
-  ];
+  var THEMES = [{ id: "plain", name: "Plain" }];
   var FONTS = [
     { id: "inter", name: "Inter" },
     { id: "oswald", name: "Oswald" },
@@ -1261,7 +1255,7 @@
       var lk = s.look || {};
       var themeOpts = "";
       THEMES.forEach(function (th) {
-        themeOpts += '<option value="' + th.id + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + th.name + "</option>";
+        themeOpts += '<option value="' + esc(th.id) + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + esc(th.name) + "</option>";
       });
       html += inspSec("text", "Text",
         '<label>Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
@@ -1913,7 +1907,14 @@
     applyGridFlags(flags, snap);
   };
   window.heshReload = function () { return load(); };
-  fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
+  fetch("/api/themes").then(function (r) {
+    if (!r.ok) throw new Error("themes");
+    return r.json();
+  }).then(function (list) {
+    if (list && list.length) THEMES = list;
+  }).catch(function () {}).then(function () {
+    return fetch("/api/settings");
+  }).then(function (r) { return r.json(); }).then(function (kv) {
     if (window.heshFillSettings) window.heshFillSettings(kv);
     return load();
   }).then(function () {

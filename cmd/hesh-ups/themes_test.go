@@ -1,0 +1,84 @@
+package main
+
+import (
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDropInTheme(t *testing.T) {
+	s, base := testSrv(t)
+	dir := filepath.Join(s.dataDir, "themes", "demo")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "theme.css"), []byte("/*demo-plate*/"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "theme.json"), []byte(`{"name":"Demo"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var list []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	res := getJSON(t, base, "/api/themes", &list)
+	if res.StatusCode != 200 {
+		t.Fatalf("themes %d", res.StatusCode)
+	}
+	got := map[string]string{}
+	for _, th := range list {
+		got[th.ID] = th.Name
+	}
+	if got["plain"] != "Plain" || got["base"] != "Base" || got["demo"] != "Demo" {
+		t.Fatalf("themes %+v", list)
+	}
+	if list[0].ID != "plain" {
+		t.Fatalf("plain first: %+v", list)
+	}
+
+	res, b := doJSON(t, "PUT", base+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "f", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi", "theme": "demo",
+		"playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatalf("put demo %d %s", res.StatusCode, b)
+	}
+	res, b = doJSON(t, "PUT", base+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "f", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi", "theme": "no-such",
+		"playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 400 {
+		t.Fatalf("bad theme %d %s", res.StatusCode, b)
+	}
+
+	cssRes, err := http.Get(base + "/shared/themes/demo/theme.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(cssRes.Body)
+	cssRes.Body.Close()
+	if cssRes.StatusCode != 200 || !strings.Contains(string(body), "demo-plate") {
+		t.Fatalf("css %d %s", cssRes.StatusCode, body)
+	}
+
+	page, err := http.Get(base + "/overlay/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	text := string(html)
+	if page.StatusCode != 200 || !strings.Contains(text, "/shared/themes/demo/theme.css") || !strings.Contains(text, "/shared/themes/base/theme.css") || !strings.Contains(text, "/shared/themes/lcd-glass/theme.js") {
+		t.Fatalf("overlay tags missing: %s", text)
+	}
+	if strings.Contains(text, "<!--theme-css-->") || strings.Contains(text, "demo/theme.js") {
+		t.Fatalf("overlay injection: %s", text)
+	}
+}

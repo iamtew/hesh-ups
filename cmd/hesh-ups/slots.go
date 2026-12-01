@@ -17,10 +17,6 @@ var (
 	phRe     = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 )
 
-var themes = map[string]bool{
-	"plain": true, "lcd-glass": true, "sesh-glass": true, "sesh-glass-old": true, "3026-d3c0": true,
-}
-
 type showMember struct {
 	ID        string `json:"id"`
 	MediaKind string `json:"media_kind"`
@@ -385,7 +381,7 @@ func renderTemplate(tmpl string, vars map[string]string) string {
 	return html.EscapeString(out)
 }
 
-func validSlot(sl Slot) (errKey, msg string) {
+func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 	if !slotIDRe.MatchString(sl.ID) {
 		return "invalid_slot", "invalid slot id"
 	}
@@ -406,7 +402,7 @@ func validSlot(sl Slot) (errKey, msg string) {
 	if sl.Theme == "" {
 		sl.Theme = "plain"
 	}
-	if !themes[sl.Theme] {
+	if !s.themeOK(sl.Theme) {
 		return "invalid_slot", "invalid theme"
 	}
 	if sl.Look.empty() {

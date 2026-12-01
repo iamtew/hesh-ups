@@ -51,7 +51,12 @@ func NewServer(dbPath, version string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Join(filepath.Dir(dbPath), "media"), 0755); err != nil {
+	root := filepath.Dir(dbPath)
+	if err := os.MkdirAll(filepath.Join(root, "media"), 0755); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Join(root, "themes"), 0755); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -94,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/state", s.handleState)
 	mux.HandleFunc("GET /api/slots", s.handleSlots)
+	mux.HandleFunc("GET /api/themes", s.handleThemes)
 	mux.HandleFunc("PUT /api/slots/{id}", s.handlePutSlot)
 	mux.HandleFunc("POST /api/slots/{id}/duplicate", s.handleDuplicateSlot)
 	mux.HandleFunc("DELETE /api/slots/{id}", s.handleDeleteSlot)
@@ -127,12 +133,32 @@ func (s *Server) Handler() http.Handler {
 	composer, _ := fs.Sub(webFS, "web/composer")
 	triggers, _ := fs.Sub(webFS, "web/triggers")
 	shared, _ := fs.Sub(webFS, "web/shared")
-	mux.Handle("/overlay/", http.StripPrefix("/overlay/", http.FileServer(http.FS(overlay))))
-	mux.Handle("/composer/", http.StripPrefix("/composer/", http.FileServer(http.FS(composer))))
+	mux.Handle("/overlay/", http.StripPrefix("/overlay/", s.pageHandler(overlay)))
+	mux.Handle("/composer/", http.StripPrefix("/composer/", s.pageHandler(composer)))
 	mux.Handle("/triggers/", http.StripPrefix("/triggers/", http.FileServer(http.FS(triggers))))
-	mux.Handle("/shared/", http.StripPrefix("/shared/", http.FileServer(http.FS(shared))))
+	mux.Handle("/shared/", http.StripPrefix("/shared/", http.FileServer(http.FS(userThemeFS{dataDir: s.dataDir, base: shared}))))
 	mux.HandleFunc("GET /media/", s.handleMediaFile)
 	return mux
+}
+
+func (s *Server) pageHandler(fsys fs.FS) http.Handler {
+	files := http.FileServer(http.FS(fsys))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			p := strings.TrimPrefix(r.URL.Path, "/")
+			if p == "" || p == "index.html" {
+				b, err := fs.ReadFile(fsys, "index.html")
+				if err != nil {
+					http.NotFound(w, r)
+					return
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write(s.injectThemes(b))
+				return
+			}
+		}
+		files.ServeHTTP(w, r)
+	})
 }
 
 func redirectSlash(w http.ResponseWriter, r *http.Request) {
@@ -269,7 +295,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	} else {
 		sl.Look = sl.Look.norm()
 	}
-	if key, msg := validSlot(sl); key != "" {
+	if key, msg := s.validSlot(sl); key != "" {
 		writeErr(w, 400, key, msg)
 		return
 	}
