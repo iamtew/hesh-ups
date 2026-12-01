@@ -203,7 +203,7 @@ CREATE TABLE slots (
 | `stroke_w` | 0–20 | `3` (`0` = no stroke) |
 | `align` | `left` / `center` / `right` | `center` |
 | `v_align` | `top` / `middle` / `bottom` | `middle` |
-| `fit` | `shrink` / `wrap` / `ellipsis` / `ticker` | `shrink` (fill height up to `font_size`, then shrink until the string fits; `ticker` fills height and scrolls a duplicate track at ~80px/s — transform on that track, never `#canvas`; no scroll when the line already fits) |
+| `fit` | `shrink` / `wrap` / `ellipsis` / `ticker` | `shrink` (fill height up to `font_size`, then shrink until the string fits; `ticker` fills height and scrolls a duplicate track — duration from copy width and type size, transform on that track, never `#canvas`; no scroll when the line already fits) |
 | `motion` | `fade` / `slide` / `scale` | `fade` (top-level slot; group box, not children) |
 | `mark` | one of eight hexes (composer plot chrome) | omitted; composer hashes `id` until set |
 

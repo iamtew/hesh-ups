@@ -17,12 +17,17 @@
     };
   }
 
-  function fillHeight(t, box, size, strokeW) {
-    var inner = box.h - strokeW * 2;
-    var fs = Math.min(size, Math.floor(inner / 1.05));
-    if (fs < 8) fs = 8;
-    t.style.fontSize = fs + "px";
+  function fillHeight(t, boxEl, size, strokeW) {
+    var fs = size;
     t.style.lineHeight = "1.05";
+    for (;;) {
+      t.style.fontSize = fs + "px";
+      var inner = innerBox(boxEl).h - strokeW * 2;
+      var cap = Math.floor(inner / 1.05);
+      if (cap < 8) cap = 8;
+      if (fs <= cap) break;
+      fs = cap;
+    }
     return fs;
   }
 
@@ -56,7 +61,6 @@
       wrap.style.alignItems = valign === "top" ? "flex-start" : valign === "bottom" ? "flex-end" : "center";
     }
     var boxEl = wrap || host;
-    var box = innerBox(boxEl);
     if (fit === "ellipsis") {
       unwrapTicker(t);
       t.style.whiteSpace = "nowrap";
@@ -68,15 +72,15 @@
     t.style.maxHeight = "none";
     if (fit === "ticker") {
       t.style.whiteSpace = "nowrap";
-      fillHeight(t, box, size, sw);
+      fillHeight(t, boxEl, size, sw);
       wrapTicker(t);
-      paceTicker(t, box);
+      paceTicker(t, innerBox(boxEl), parseFloat(t.style.fontSize) || size);
       return;
     }
     unwrapTicker(t);
     t.style.whiteSpace = "normal";
     if (fit !== "shrink") return;
-    var fs = fillHeight(t, box, size, sw);
+    var fs = fillHeight(t, boxEl, size, sw);
     while (fs > 8 && (t.scrollHeight > boxEl.clientHeight + 1 || t.scrollWidth > boxEl.clientWidth + 1)) {
       fs--;
       t.style.fontSize = fs + "px";
@@ -100,7 +104,7 @@
     t.appendChild(track);
   }
 
-  function paceTicker(t, box) {
+  function paceTicker(t, box, fs) {
     var track = t.querySelector(":scope > .ticker-track");
     if (!track) return;
     var copy = track.querySelector(".ticker-copy");
@@ -112,7 +116,8 @@
       return;
     }
     track.classList.remove("ticker-static");
-    var ms = Math.max(1000, Math.round(copy.offsetWidth / 80 * 1000));
+    var pxPerSec = Math.max(80, fs * 3);
+    var ms = Math.max(1000, Math.round(copy.offsetWidth / pxPerSec * 1000));
     track.style.setProperty("--ticker-ms", ms + "ms");
   }
 
