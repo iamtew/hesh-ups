@@ -1077,6 +1077,24 @@
     document.getElementById("f-copy-update").disabled = !fire;
   }
 
+  var INSP_OPEN_KEY = "hesh-ups-insp";
+  var inspOpen = {};
+  try {
+    inspOpen = JSON.parse(sessionStorage.getItem(INSP_OPEN_KEY) || "{}") || {};
+  } catch (e) {
+    inspOpen = {};
+  }
+
+  function saveInspOpen() {
+    try { sessionStorage.setItem(INSP_OPEN_KEY, JSON.stringify(inspOpen)); } catch (e) {}
+  }
+
+  function inspSec(id, title, inner, openDefault) {
+    var open = inspOpen[id];
+    if (open == null) open = openDefault;
+    return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + '</summary><div class="insp-body">' + inner + "</div></details>";
+  }
+
   function paintInspector() {
     var s = slotById(sel);
     if (!s) {
@@ -1097,73 +1115,77 @@
     } else if (child) {
       html += '<button type="button" class="where member" id="f-parent">In group · ' + esc((parent && (parent.label || parent.id)) || s.parent_id) + "</button>";
     }
-    if (!child) {
-      html += '<label>type <select id="f-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option><option value="group">group</option></select></label>';
-    } else {
-      html += '<label>type <select id="f-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>';
-    }
-    html +=
-      '<label>label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
-      '<label>id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
+    var kindOpts = '<option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option>';
+    html += inspSec("slot", "Slot",
+      "<label>Type <select id=\"f-kind\">" + kindOpts + (child ? "" : '<option value="group">group</option>') + "</select></label>" +
+      '<label>Label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
+      '<label>Id <input id="f-id" value="' + esc(s.id) + '" readonly></label>', true);
+    html += inspSec("transform", "Transform",
       '<div class="geom">' +
-      '<label>x <input id="f-x" type="number" value="' + s.x + '"></label>' +
-      '<label>y <input id="f-y" type="number" value="' + s.y + '"></label>' +
-      '<label>w <input id="f-w" type="number" value="' + s.w + '"></label>' +
-      '<label>h <input id="f-h" type="number" value="' + s.h + '"></label>' +
-      '<label class="span">z <input id="f-z" type="number" value="' + s.z + '"></label>' +
-      "</div>";
-    var curMark = markOf(s);
-    html += '<p class="muted">Color</p><div class="swatches">';
-    MARKS.forEach(function (c) {
-      html += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
-    });
-    html += "</div>";
+      '<label>X <input id="f-x" type="number" value="' + s.x + '"></label>' +
+      '<label>Y <input id="f-y" type="number" value="' + s.y + '"></label>' +
+      '<label>W <input id="f-w" type="number" value="' + s.w + '"></label>' +
+      '<label>H <input id="f-h" type="number" value="' + s.h + '"></label>' +
+      '<label class="span">Z <input id="f-z" type="number" value="' + s.z + '"></label>' +
+      "</div>", true);
     if (kind === "text") {
       var lk = s.look || {};
-      html += '<label>text_template <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>";
-      html += '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>';
-      html += '<label>theme <select id="f-theme">';
+      var themeOpts = "";
       THEMES.forEach(function (th) {
-        html += '<option value="' + th.id + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + th.name + "</option>";
+        themeOpts += '<option value="' + th.id + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + th.name + "</option>";
       });
-      html += "</select></label>";
-      html += '<label>font <select id="f-font">';
+      var fontOpts = "";
       FONTS.forEach(function (fn) {
-        html += '<option value="' + fn.id + '"' + ((lk.font || "inter") === fn.id ? " selected" : "") + ">" + fn.name + "</option>";
+        fontOpts += '<option value="' + fn.id + '"' + ((lk.font || "inter") === fn.id ? " selected" : "") + ">" + fn.name + "</option>";
       });
-      html += "</select></label>";
-      html += '<div class="geom">' +
-        '<label>size <input id="f-font-size" type="number" min="8" max="400" value="' + (lk.font_size || 24) + '"></label>' +
-        '<label>weight <select id="f-font-weight"><option value="400">400</option><option value="600">600</option><option value="700">700</option></select></label>' +
-        '<label>fill <input id="f-fill" type="text" value="' + esc(lk.fill || "#ffffff") + '"></label>' +
-        '<label>stroke <input id="f-stroke" type="text" value="' + esc(lk.stroke || "#111111") + '"></label>' +
-        '<label>stroke_w <input id="f-stroke-w" type="number" min="0" max="20" value="' + (lk.stroke_w != null ? lk.stroke_w : 3) + '"></label>' +
-        '<label>align <select id="f-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>' +
-        '<label>v_align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
-        '<label class="span">fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option></select></label>' +
-        "</div>";
-      html += '<p class="muted">size is the max; ticker fills the box height and scrolls long lines</p>';
+      html += inspSec("text", "Text",
+        '<label>Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
+        '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>' +
+        "<label>Theme <select id=\"f-theme\">" + themeOpts + "</select></label>", true);
+      html += inspSec("look", "Look",
+        "<label>Font <select id=\"f-font\">" + fontOpts + "</select></label>" +
+        '<div class="geom">' +
+        '<label>Size <input id="f-font-size" type="number" min="8" max="400" value="' + (lk.font_size || 24) + '"></label>' +
+        '<label>Weight <select id="f-font-weight"><option value="400">400</option><option value="600">600</option><option value="700">700</option></select></label>' +
+        '<label>Fill <input id="f-fill" type="text" value="' + esc(lk.fill || "#ffffff") + '"></label>' +
+        '<label>Stroke <input id="f-stroke" type="text" value="' + esc(lk.stroke || "#111111") + '"></label>' +
+        '<label>Stroke w <input id="f-stroke-w" type="number" min="0" max="20" value="' + (lk.stroke_w != null ? lk.stroke_w : 3) + '"></label>' +
+        '<label>Align <select id="f-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>' +
+        '<label>V align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
+        '<label class="span">Fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option></select></label>' +
+        "</div>" +
+        '<p class="muted">Size is the max; ticker fills the box height and scrolls long lines</p>', false);
     }
     if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
-      html += '<label class="file-drop">file <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>';
-      html += '<label>existing <select id="f-media"></select></label>';
-    }
-    if (kind === "video" || kind === "audio") {
-      html += '<label>playback <select id="f-play"><option>once</option><option>loop</option></select></label>';
-      html += '<label>volume <input id="f-vol" type="number" min="0" max="100" value="' + s.volume + '"></label>';
+      var mediaInner = '<label class="file-drop">File <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>' +
+        '<label>Existing <select id="f-media"></select></label>';
+      if (kind === "video" || kind === "audio") {
+        mediaInner += '<label>Playback <select id="f-play"><option>once</option><option>loop</option></select></label>' +
+          '<label>Volume <input id="f-vol" type="number" min="0" max="100" value="' + s.volume + '"></label>';
+      }
+      html += inspSec("media", "Media", mediaInner, true);
     }
     if (kind === "group") {
-      html += '<p class="muted">Members</p><ul id="f-members">';
+      var members = "";
       state.slots.filter(function (c) { return c.parent_id === s.id; }).forEach(function (c) {
-        html += "<li>" + esc(c.label || c.id) + " (" + esc(c.media_kind) + ")</li>";
+        members += "<li>" + esc(c.label || c.id) + " (" + esc(c.media_kind) + ")</li>";
       });
-      html += '</ul><label>add member <select id="f-add-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>';
-      html += '<p><button type="button" id="f-add-member">' + icon("plus") + " Add member</button></p>";
+      html += inspSec("members", "Members",
+        '<ul id="f-members">' + members + "</ul>" +
+        '<label>Add member <select id="f-add-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>' +
+        '<p><button type="button" id="f-add-member">' + icon("plus") + " Add member</button></p>", true);
     }
+    var curMark = markOf(s);
+    var sw = "";
+    MARKS.forEach(function (c) {
+      sw += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
+    });
+    html += inspSec("color", "Color", '<div class="swatches">' + sw + "</div>", false);
     if (!child) {
-      html += '<label>motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>';
-      html += '<label>duration_ms <span class="dur-row"><input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"><button type="button" id="f-reset">Reset</button></span></label>';
-      html += '<p class="muted">Blank duration stays on until Stop. Default for new slots is 5000.</p>';
+      html += inspSec("motion", "Motion",
+        '<label>Motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>' +
+        '<label>Duration <span class="dur-row"><input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"><button type="button" id="f-reset">Reset</button></span></label>' +
+        '<p class="muted">Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>', false);
     }
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
@@ -1490,6 +1512,14 @@
     var body = readForm(s);
     if (body) persist(s, body).catch(function () {});
   });
+  inspector.addEventListener("toggle", function (e) {
+    var el = e.target;
+    if (!el.classList || !el.classList.contains("insp-sec")) return;
+    var id = el.getAttribute("data-sec");
+    if (!id) return;
+    inspOpen[id] = el.open;
+    saveInspOpen();
+  }, true);
   inspector.addEventListener("input", function (e) {
     var id = e.target.id;
     if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-z" || id === "f-label" || id === "f-text" || id === "f-theme" ||

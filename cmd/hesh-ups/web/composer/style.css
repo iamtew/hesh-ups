@@ -107,7 +107,44 @@ body.admin input[type="checkbox"] { width: auto; }
 #inspector-pane .win-title {
   flex: none; padding-bottom: 8px; border-bottom: 1px solid var(--line);
 }
-#inspector { min-height: 0; }
+#inspector { min-height: 0; padding: 0; }
+#inspector > .muted { padding: 8px 10px; }
+#inspector .insp-sec { border-bottom: 1px solid var(--line); }
+#inspector .insp-sec > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 8px 10px;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  user-select: none;
+}
+#inspector .insp-sec > summary::-webkit-details-marker { display: none; }
+#inspector .insp-sec > summary::marker { content: ""; }
+#inspector .insp-sec > summary::before {
+  content: "";
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 4px 0 4px 6px;
+  border-color: transparent transparent transparent var(--muted);
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+#inspector .insp-sec[open] > summary::before {
+  border-width: 6px 4px 0 4px;
+  border-color: var(--muted) transparent transparent transparent;
+  vertical-align: 2px;
+}
+#inspector .insp-body { padding: 0 10px 10px; }
+#inspector .insp-body > label:first-child,
+#inspector .insp-body > .geom:first-child,
+#inspector .insp-body > .swatches:first-child,
+#inspector .insp-body > p:first-child,
+#inspector .insp-body > ul:first-child { margin-top: 0; }
 #layer-actions {
   flex: none;
   display: grid;
@@ -157,7 +194,7 @@ body.admin input[type="checkbox"] { width: auto; }
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #layer-list [data-eye] { width: auto; min-width: 28px; min-height: 28px; padding: 4px; flex: none; }
-.swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
 .swatch {
   width: 22px; height: 22px; padding: 0; border-radius: 50%;
   border: 2px solid transparent;
@@ -169,7 +206,7 @@ body.admin input[type="checkbox"] { width: auto; }
 #inspector-pane.in-group { box-shadow: inset 3px 0 var(--accent); }
 #inspector-pane.member { box-shadow: inset 3px 0 var(--accent2); }
 #inspector .where {
-  display: block; width: 100%; margin: 0 0 8px; padding: 8px 10px;
+  display: block; width: auto; margin: 8px 10px 0; padding: 8px 10px;
   font: 700 11px/1.2 Segoe UI, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
   text-align: left; color: var(--accent);
   border: 1px solid var(--accent); background: rgba(0, 128, 128, 0.08);
@@ -178,7 +215,7 @@ body.admin input[type="checkbox"] { width: auto; }
 #f-members { margin: 4px 0 0; padding: 0 0 0 1.1em; font-size: 12px; color: var(--text); }
 #layer-list button { width: auto; padding: 4px; }
 .win-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 16px; }
-#inspector label { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; }
+#inspector label { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
 #inspector .file-drop {
   padding: 8px;
   border: 1px dashed var(--line);
