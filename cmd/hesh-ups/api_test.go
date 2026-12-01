@@ -1216,6 +1216,57 @@ func TestGroupFire(t *testing.T) {
 	}
 }
 
+func TestGroupRules(t *testing.T) {
+	_, ts := testSrv(t)
+	put := func(body map[string]any) {
+		t.Helper()
+		id := body["id"].(string)
+		res, b := doJSON(t, "PUT", ts+"/api/slots/"+id, body)
+		if res.StatusCode != 200 {
+			t.Fatalf("put %s %d %s", id, res.StatusCode, b)
+		}
+	}
+	put(map[string]any{
+		"id": "raid", "label": "Raid", "x": 0, "y": 0, "w": 400, "h": 200, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
+	})
+	res, b := doJSON(t, "PUT", ts+"/api/slots/inner", map[string]any{
+		"id": "inner", "label": "Inner", "x": 0, "y": 0, "w": 80, "h": 40, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
+		"parent_id": "raid",
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "nested group") {
+		t.Fatalf("nested %d %s", res.StatusCode, b)
+	}
+	put(map[string]any{
+		"id": "raid-a", "label": "a", "x": 0, "y": 0, "w": 80, "h": 40, "z": 2,
+		"media_kind": "text", "text_template": "Hi {user}", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "raid",
+	})
+	put(map[string]any{
+		"id": "raid-b", "label": "b", "x": 0, "y": 40, "w": 80, "h": 40, "z": 1,
+		"media_kind": "text", "text_template": "{user} tipped {amount}", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "raid",
+	})
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/raid?user=Ada&amount=500", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	mem, _ := show["members"].([]any)
+	got := map[string]string{}
+	for _, raw := range mem {
+		m := raw.(map[string]any)
+		got[m["id"].(string)] = m["text"].(string)
+	}
+	if got["raid-a"] != "Hi Ada" || got["raid-b"] != "Ada tipped 500" {
+		t.Fatalf("members %v", got)
+	}
+}
+
 func TestGroupEnded(t *testing.T) {
 	s, ts := testSrv(t)
 	os.WriteFile(filepath.Join(s.mediaDir, "clip.webm"), []byte("x"), 0644)
