@@ -1728,12 +1728,14 @@
   }
 
   function sliderRow(id, label, value, min, max, unitHtml) {
-    return '<label class="span">' + label +
-      '<span class="unit-row">' +
-      '<input id="' + id + '-range" type="range" min="' + min + '" max="' + max + '" step="1" value="' + value + '" data-for="' + id + '">' +
+    return '<label class="span slider">' +
+      '<span class="slider-top"><span>' + label + "</span>" +
+      '<span class="num-unit">' +
       '<input id="' + id + '" type="number" min="' + min + '" max="' + max + '" step="1" value="' + value + '">' +
-      (unitHtml || "") +
-      "</span></label>";
+      (unitHtml || '<span class="unit"></span>') +
+      "</span></span>" +
+      '<input id="' + id + '-range" type="range" min="' + min + '" max="' + max + '" step="1" value="' + value + '" data-for="' + id + '">' +
+      "</label>";
   }
 
   function inspSec(id, title, inner, openDefault) {
