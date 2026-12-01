@@ -10,7 +10,7 @@ Three areas: the list of slots, the canvas, and the panel on the right. File men
 
 The dashed boxes are where popups will sit. They are not what viewers see. The slot name sits above the box, not inside the popup. Click-preview type is laid out in canvas pixels, the same as Overlay.
 
-Click a slot to preview it. `{user}` shows as Ada (same as **Test**). Other known placeholders show sample words in Composer only. Click a group to preview the whole group.
+Click a slot to preview it. `{user}` shows as Ada (same as **Test**). Other placeholders show their names unless the text editor loaded real YouTube fill. Click a group to preview the whole group.
 
 **Test** puts it on stream. An olive mark means it is on. **Update** changes the words on an already-live slot without playing the entrance again. **Stop**, the timer, or the end of the clip takes it down. The box stays on the canvas.
 
@@ -53,7 +53,7 @@ Video and audio: once, or loop. An olive mark means the slot is on screen.
 
 ## Test
 
-Click **text_template** to edit in a blur panel. Left is the stored text with `{placeholders}`. Right is a preview with sample fills (Ada, and fake YouTube words) in this slot’s look. Chips insert `{user}`, `{amount}`, `{message}`, and YouTube `{title}` `{channel}` `{playlist_title}` `{ticker}` `{list_id}` `{video_id}` at the caret. Custom inserts any `{name}` Streamer.bot will send. Typing `{foo}` by hand still works. Close, Escape, or click the blur to save.
+Click **text_template** to edit in a blur panel. Left is the stored text with `{placeholders}`. Right is a preview in this slot’s look: `{user}` is Ada; other keys show their names, or real YouTube words when **YouTube URL or ID** is set. Chips insert `{user}`, `{amount}`, `{message}`, and YouTube `{title}` `{channel}` `{playlist_title}` `{ticker}` `{list_id}` `{video_id}` at the caret. Custom inserts any `{name}` Streamer.bot will send. Typing `{foo}` by hand still works. **Save** keeps the text. **Cancel**, Escape, or X throw it away. Clicking the blur does not close. Ctrl+S Saves and stays in the editor.
 
 **Test** uses the same Fire link Streamer.bot will use (`user=Ada`, plus `playlist` or `yt` if **YouTube URL or ID** is set). Put `{title}`, `{channel}`, `{playlist_title}`, or `{ticker}` in the template. **Update** is the `/update` link. **Stop** is next to them. Copy those links, or use the full list on [Triggers](triggers.md).
 
