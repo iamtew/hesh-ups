@@ -1218,7 +1218,7 @@
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
     if (open == null) open = openDefault;
-    var reset = (id === "look" || id === "color" || id === "motion")
+    var reset = (id === "look" || id === "motion")
       ? '<button type="button" class="insp-reset" data-reset="' + id + '" title="Reset" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
@@ -1247,10 +1247,17 @@
       html += '<button type="button" class="where member" id="f-parent">In group · ' + esc((parent && (parent.label || parent.id)) || s.parent_id) + "</button>";
     }
     var kindOpts = '<option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option>';
+    var curMark = markOf(s);
+    var sw = "";
+    MARKS.forEach(function (c) {
+      sw += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
+    });
     html += inspSec("slot", "Slot",
       "<label>Type <select id=\"f-kind\">" + kindOpts + (child ? "" : '<option value="group">group</option>') + "</select></label>" +
       '<label>Label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
-      '<label>Id <input id="f-id" value="' + esc(s.id) + '" readonly></label>', true);
+      '<label>Id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
+      '<div class="mark-row">Color <button type="button" class="insp-reset" data-reset="color" title="Reset" aria-label="Reset Color">' + icon("refresh") + "</button></div>" +
+      '<div class="swatches">' + sw + "</div>", true);
     if (kind === "text") {
       var lk = s.look || {};
       var themeOpts = "";
@@ -1294,12 +1301,6 @@
         '<label>Add member <select id="f-add-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>' +
         '<p><button type="button" id="f-add-member">' + icon("plus") + " Add member</button></p>", true);
     }
-    var curMark = markOf(s);
-    var sw = "";
-    MARKS.forEach(function (c) {
-      sw += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
-    });
-    html += inspSec("color", "Color", '<div class="swatches">' + sw + "</div>", false);
     if (!child) {
       html += inspSec("motion", "Motion",
         '<label>Motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>' +

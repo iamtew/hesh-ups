@@ -1832,8 +1832,14 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "uploadPickedFile") || !strings.Contains(comp, "dragover") {
 		t.Fatal("composer file row must pick or drop")
 	}
-	if !strings.Contains(comp, `inspSec("color", "Color"`) || !strings.Contains(comp, `data-mark="`) || !strings.Contains(comp, "--mark") {
-		t.Fatal("composer Color swatches paint plot chrome")
+	slotSec := strings.Index(comp, `inspSec("slot", "Slot"`)
+	nextSec := strings.Index(comp[slotSec+1:], `inspSec(`)
+	slotBody := ""
+	if slotSec >= 0 && nextSec > 0 {
+		slotBody = comp[slotSec : slotSec+1+nextSec]
+	}
+	if slotBody == "" || !strings.Contains(slotBody, `class="swatches"`) || !strings.Contains(slotBody, `data-reset="color"`) || strings.Contains(comp, `inspSec("color"`) || !strings.Contains(comp, `data-mark="`) || !strings.Contains(comp, "--mark") {
+		t.Fatal("composer Color swatches sit in Slot and paint plot chrome")
 	}
 	if !strings.Contains(comp, "insp-sec") || !strings.Contains(comp, `"Slot"`) || !strings.Contains(comp, `"Transform"`) || !strings.Contains(comp, `"Look"`) || !strings.Contains(comp, `"Motion"`) {
 		t.Fatal("Properties must be Slot Transform Look Motion sections")
