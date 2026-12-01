@@ -10,7 +10,7 @@ Three areas: the list of slots, the canvas, and the panel on the right. File men
 
 The dashed boxes are where popups will sit. They are not what viewers see. The slot name sits above the box, not inside the popup. Click-preview type is laid out in canvas pixels, the same as Overlay.
 
-Click a slot to preview it. Sample text uses the name Ada, the same as **Test**. Click a group to preview the whole group.
+Click a slot to preview it. `{user}` shows as Ada (same as **Test**). Other known placeholders show sample words in Composer only. Click a group to preview the whole group.
 
 **Test** puts it on stream. An olive mark means it is on. **Update** changes the words on an already-live slot without playing the entrance again. **Stop**, the timer, or the end of the clip takes it down. The box stays on the canvas.
 
@@ -30,7 +30,7 @@ Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words, optional **YouTube URL or ID**, a look (plain or glass), font, size, weight, color, outline, align, v_align, and fit (long names shrink into the box; **ticker** scrolls) |
+| **text** | The words (click the compact `text_template` field for the big editor), optional **YouTube URL or ID**, a look (plain or glass), font, size, weight, color, outline, align, v_align, and fit (long names shrink into the box; **ticker** scrolls) |
 | **image** / **gif** | A file (pick or drop) |
 | **video** / **audio** | A file (pick or drop), once or loop, and volume |
 | **group** | A box. Other slots live inside it |
@@ -52,6 +52,8 @@ The field is `duration_ms` (milliseconds). Blank, or 0, stays until **Stop** or 
 Video and audio: once, or loop. An olive mark means the slot is on screen.
 
 ## Test
+
+Click **text_template** to edit in a blur panel. Left is the stored text with `{placeholders}`. Right is a preview with sample fills (Ada, and fake YouTube words) in this slot’s look. Chips insert `{user}`, `{amount}`, `{message}`, and YouTube `{title}` `{channel}` `{playlist_title}` `{ticker}` `{list_id}` `{video_id}` at the caret. Custom inserts any `{name}` Streamer.bot will send. Typing `{foo}` by hand still works. Close, Escape, or click the blur to save.
 
 **Test** uses the same Fire link Streamer.bot will use (`user=Ada`, plus `playlist` or `yt` if **YouTube URL or ID** is set). Put `{title}`, `{channel}`, `{playlist_title}`, or `{ticker}` in the template. **Update** is the `/update` link. **Stop** is next to them. Copy those links, or use the full list on [Triggers](triggers.md).
 
