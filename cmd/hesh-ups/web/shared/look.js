@@ -29,10 +29,24 @@
     return fs;
   }
 
+  function paintThemeColor(el, name, value) {
+    if (value) el.style.setProperty(name, value);
+    else el.style.removeProperty(name);
+  }
+
+  // Theme CSS reads these on the popup that carries data-theme.
+  // Composer calls applyLook on the inner fill, so walk up to that popup.
+  function paintThemeColors(host, look) {
+    var popup = (host.closest && host.closest(".popup")) || host;
+    paintThemeColor(popup, "--primary", look.primary);
+    paintThemeColor(popup, "--accent", look.accent);
+  }
+
   function applyLook(host, look) {
+    look = look || {};
+    paintThemeColors(host, look);
     var t = host.querySelector(".banner-text");
     if (!t) return;
-    look = look || {};
     var size = look.font_size || 24;
     var weight = look.font_weight || 600;
     var fill = look.fill || "#ffffff";

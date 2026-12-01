@@ -30,6 +30,8 @@ type Look struct {
 	Fit        string `json:"fit"`
 	Motion     string `json:"motion"`
 	Mark       string `json:"mark,omitempty"`
+	Primary    string `json:"primary,omitempty"` // theme plate; empty = theme CSS
+	Accent     string `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
 }
 
 func defaultLook() Look {
@@ -67,6 +69,8 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Fit        string `json:"fit"`
 		Motion     string `json:"motion"`
 		Mark       string `json:"mark"`
+		Primary    string `json:"primary"`
+		Accent     string `json:"accent"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
@@ -79,13 +83,15 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Font: r.Font, FontSize: r.FontSize, FontWeight: r.FontWeight,
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
 		Align: r.Align, VAlign: r.VAlign, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
+		Primary: r.Primary, Accent: r.Accent,
 	}.norm()
 	return nil
 }
 
 func (l Look) empty() bool {
 	return l.Font == "" && l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
-		l.StrokeW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == ""
+		l.StrokeW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == "" &&
+		l.Primary == "" && l.Accent == ""
 }
 
 func (l Look) norm() Look {
@@ -134,12 +140,20 @@ func (l Look) norm() Look {
 	if l.Mark != "" {
 		d.Mark = strings.ToLower(l.Mark)
 	}
+	if l.Primary != "" {
+		d.Primary = strings.ToLower(l.Primary)
+	}
+	if l.Accent != "" {
+		d.Accent = strings.ToLower(l.Accent)
+	}
 	return d
 }
 
 func validLook(l Look) (errKey, msg string) {
 	l = l.norm()
-	if !hexColorRe.MatchString(l.Fill) || !hexColorRe.MatchString(l.Stroke) {
+	if !hexColorRe.MatchString(l.Fill) || !hexColorRe.MatchString(l.Stroke) ||
+		(l.Primary != "" && !hexColorRe.MatchString(l.Primary)) ||
+		(l.Accent != "" && !hexColorRe.MatchString(l.Accent)) {
 		return "invalid_slot", "invalid look color"
 	}
 	if l.Mark != "" && !lookMarkOK(l.Mark) {
