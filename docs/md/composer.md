@@ -18,11 +18,11 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 ## Add a slot
 
-**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). Rename the label in the panel and the link changes; the old one stops working. The id is not typed. The type is the first control in the panel. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Drag the box to move it. Snap and the grid (thirds, center, safe area) are only in Composer.
+**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). Rename the **Label** in **Slot** and the link changes; the old one stops working. The **Id** is not typed. **Type** is in **Slot**. Properties is collapsible sections: **Slot**, **Transform**, then **Text** / **Media** / **Members** for the kind, then **Look** (text), **Color**, and **Motion**. **Look**, **Color**, and **Motion** start closed. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Drag the box to move it. Snap and the grid (thirds, center, safe area) are only in Composer.
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs, including duration **Reset**.
+The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs; **Duration** **Reset** is in **Motion**.
 
 ## Types
 
@@ -30,12 +30,12 @@ Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words (click the compact `text_template` field for the big editor), optional **YouTube URL or ID**, a look (plain or glass), font, size (max px), weight, color, outline, align, v_align, and fit (long names shrink into the box; **ticker** fills the height and scrolls) |
-| **image** / **gif** | A file (pick or drop) |
-| **video** / **audio** | A file (pick or drop), once or loop, and volume |
-| **group** | A box. Other slots live inside it |
+| **text** | The words (click **Text** for the big editor), optional **YouTube URL or ID**, Theme, then **Look**: Font, Size (max px), Weight, Fill, Stroke, Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
+| **image** / **gif** | A file (pick or drop) under **Media** |
+| **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media** |
+| **group** | A box. Other slots live inside it under **Members** |
 
-Slots you can fire also pick a motion: fade, slide, or scale.
+Slots you can fire also pick **Motion**: fade, slide, or scale, plus **Duration**.
 
 ## Groups
 
@@ -47,13 +47,13 @@ In Composer, a group box is dashed teal with a GROUP tag. Members are dashed oli
 
 ## How long it stays
 
-A popup and a banner are the same slot. How long it stays is `duration_ms` on that slot (milliseconds), not a second kind or a second URL.
+A popup and a banner are the same slot. How long it stays is **Duration** in **Motion** (milliseconds; the HTTP field is `duration_ms`), not a second kind or a second URL.
 
 Leave the field **blank**, or **0**, and Save. Then **Fire** (or **Test**) shows it until **Stop** or **Stop all**. That is a banner: a BRB, a now-playing line, a logo that should sit there. **Fire** again while it is up restarts it; it does not toggle off. **Update** changes the words without taking it down. Text, image, and gif with a blank duration come back if the app restarts. **Stop all** clears banners too.
 
 New slots start at **5000** (five seconds) so Test does not stick. Clear the field when you want it to stay.
 
-A video, audio, or gif file fills `duration_ms` with the file’s length. **Reset** puts that length back, or 5000 for other kinds.
+A video, audio, or gif file fills **Duration** with the file’s length. **Reset** puts that length back, or 5000 for other kinds.
 
 Video and audio: **once** still ends when the file ends, even if duration is blank. For a looping clip banner, set **loop** and clear duration. How long a group stays is set on the group: blank duration sticks unless the group is only play-once video/audio members.
 
@@ -61,7 +61,7 @@ An olive mark means the slot is on screen.
 
 ## Test
 
-Click **text_template** to edit in a blur panel. Left is the stored text with `{placeholders}`. Right is a preview in this slot’s look: `{user}` is Ada; other keys show their names, or real YouTube words when **YouTube URL or ID** is set. Chips insert `{user}`, `{amount}`, `{message}`, and YouTube `{title}` `{channel}` `{playlist_title}` `{ticker}` `{list_id}` `{video_id}` at the caret. Custom inserts any `{name}` Streamer.bot will send. Typing `{foo}` by hand still works. **Save** keeps the text. **Cancel**, Escape, or X throw it away. Clicking the blur does not close. Ctrl+S Saves and stays in the editor.
+Click **Text** to edit in a blur panel. Left is the stored text with `{placeholders}`. Right is a preview in this slot’s look: `{user}` is Ada; other keys show their names, or real YouTube words when **YouTube URL or ID** is set. Chips insert `{user}`, `{amount}`, `{message}`, and YouTube `{title}` `{channel}` `{playlist_title}` `{ticker}` `{list_id}` `{video_id}` at the caret. Custom inserts any `{name}` Streamer.bot will send. Typing `{foo}` by hand still works. **Save** keeps the text. **Cancel**, Escape, or X throw it away. Clicking the blur does not close. Ctrl+S Saves and stays in the editor.
 
 **Test** uses the same Fire link Streamer.bot will use (`user=Ada`, plus `playlist` or `yt` if **YouTube URL or ID** is set). Put `{title}`, `{channel}`, `{playlist_title}`, or `{ticker}` in the template. **Update** is the `/update` link. **Stop** is next to them. Copy those links, or use the full list on [Triggers](triggers.md).
 

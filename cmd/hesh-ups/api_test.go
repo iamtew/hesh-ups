@@ -1793,8 +1793,11 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "uploadPickedFile") || !strings.Contains(comp, "dragover") {
 		t.Fatal("composer file row must pick or drop")
 	}
-	if !strings.Contains(comp, ">Color<") || !strings.Contains(comp, `data-mark="`) || !strings.Contains(comp, "--mark") {
+	if !strings.Contains(comp, `inspSec("color", "Color"`) || !strings.Contains(comp, `data-mark="`) || !strings.Contains(comp, "--mark") {
 		t.Fatal("composer Color swatches paint plot chrome")
+	}
+	if !strings.Contains(comp, "insp-sec") || !strings.Contains(comp, `"Slot"`) || !strings.Contains(comp, `"Transform"`) || !strings.Contains(comp, `"Look"`) || !strings.Contains(comp, `"Motion"`) {
+		t.Fatal("Properties must be Slot Transform Look Motion sections")
 	}
 	lookJS := mustRead(t, "web/shared/look.js")
 	if strings.Contains(lookJS, "look.mark") || strings.Contains(js, "look.mark") {
