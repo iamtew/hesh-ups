@@ -11,9 +11,15 @@
 }
 #file-menu button { display: inline-flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 8px; padding: 8px; text-align: left; }
 #file-menu .file-surface {
-  display: flex; align-items: center; gap: 4px; margin: 0 0 4px;
+  display: flex; align-items: stretch; margin: 0 0 8px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--lift);
+  overflow: hidden;
 }
-#file-menu .file-surface button { width: auto; margin: 0; padding: 4px 6px; }
+#file-menu .file-surface:hover { border-color: var(--accent); }
+#file-menu .file-surface button {
+  width: auto; margin: 0; padding: 8px; border: 0; border-radius: 0; background: transparent;
+}
+#file-menu .file-surface button:hover { border-color: transparent; }
 #file-menu .file-surface button[data-act="window"] { flex: 1; }
 #file-menu .file-sep, #file-version { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 #file-menu .file-sep button:last-child { margin-bottom: 0; }
