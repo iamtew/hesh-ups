@@ -113,6 +113,22 @@ func (s *Server) linkOrigin() string {
 	return "http://" + addr
 }
 
+// overlayURL is what OBS should open. Host stays loopback. The port is the
+// one this process is listening on, not a port saved for the next start.
+func (s *Server) overlayURL() string {
+	s.mu.Lock()
+	addr := s.httpAddr
+	s.mu.Unlock()
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil || port == "" {
+		port = s.setting("port")
+		if port == "" {
+			port = "18745"
+		}
+	}
+	return "http://127.0.0.1:" + port + "/overlay/"
+}
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.handleHealth)

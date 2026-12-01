@@ -437,6 +437,23 @@ func TestParseAttachScenes(t *testing.T) {
 	}
 }
 
+func TestObsStatusAndOverlayURL(t *testing.T) {
+	if obsFailed([]byte(`{"result":true,"code":100}`)) != nil {
+		t.Fatal("ok status")
+	}
+	err := obsFailed([]byte(`{"result":false,"comment":"nope"}`))
+	if err == nil || err.Error() != "nope" {
+		t.Fatal(err)
+	}
+	if obsFailed([]byte(`{}`)) == nil {
+		t.Fatal("missing result")
+	}
+	s, ts := testSrv(t)
+	if s.overlayURL() != ts+"/overlay/" {
+		t.Fatalf("overlay %s listen %s settings port %s", s.overlayURL(), ts, s.setting("port"))
+	}
+}
+
 func TestEmptyAttachError(t *testing.T) {
 	if len(parseAttachScenes("[]", []string{"Cam"})) != 0 {
 		t.Fatal("[]")

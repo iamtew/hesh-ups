@@ -25,6 +25,7 @@ type obsClient struct {
 	wait    map[string]chan obsResp
 	cancel  context.CancelFunc
 	kickCh  chan struct{}
+	wmu     sync.Mutex // websocket writes are not concurrent-safe
 }
 
 type obsResp struct {
@@ -152,7 +153,7 @@ func (o *obsClient) session(ctx context.Context) error {
 		ident["d"] = map[string]any{"rpcVersion": 1, "authentication": obsAuth(pass, hello.D.Authentication.Salt, hello.D.Authentication.Challenge)}
 	}
 	b, _ := json.Marshal(ident)
-	if err := c.Write(ctx, websocket.MessageText, b); err != nil {
+	if err := o.write(ctx, c, b); err != nil {
 		c.Close(websocket.StatusNormalClosure, "")
 		return err
 	}
@@ -254,15 +255,40 @@ func (o *obsClient) request(typ string, data any) (json.RawMessage, error) {
 		body["d"].(map[string]any)["requestData"] = data
 	}
 	b, _ := json.Marshal(body)
-	if err := c.Write(context.Background(), websocket.MessageText, b); err != nil {
+	if err := o.write(context.Background(), c, b); err != nil {
 		return nil, err
 	}
 	select {
 	case r := <-ch:
-		return r.data, r.err
+		if err := obsFailed(r.status); err != nil {
+			return nil, err
+		}
+		return r.data, nil
 	case <-time.After(5 * time.Second):
 		return nil, errors.New("timeout")
 	}
+}
+
+func (o *obsClient) write(ctx context.Context, c *websocket.Conn, b []byte) error {
+	o.wmu.Lock()
+	defer o.wmu.Unlock()
+	return c.Write(ctx, websocket.MessageText, b)
+}
+
+// obsFailed is set when obs-websocket answers requestStatus.result false.
+// A response with no result is a failure; the HTTP call must not look like success.
+func obsFailed(status json.RawMessage) error {
+	var st struct {
+		Result  bool   `json:"result"`
+		Comment string `json:"comment"`
+	}
+	if json.Unmarshal(status, &st) != nil || !st.Result {
+		if st.Comment != "" {
+			return errors.New(st.Comment)
+		}
+		return errors.New("obs")
+	}
+	return nil
 }
 
 func obsAuth(password, salt, challenge string) string {
@@ -357,9 +383,8 @@ func (o *obsClient) ensureBrowserSource() error {
 	}
 	_ = json.Unmarshal(in, &il)
 	cw, ch := o.s.canvasSize()
-	port := o.s.setting("port")
 	settings := map[string]any{
-		"url":                   "http://127.0.0.1:" + port + "/overlay/",
+		"url":                   o.s.overlayURL(),
 		"width":                 cw,
 		"height":                ch,
 		"css":                   "body { background-color: rgba(0,0,0,0) !important; margin: 0; overflow: hidden; }",
@@ -401,8 +426,7 @@ func (o *obsClient) ensureBrowserSource() error {
 			return err
 		}
 	}
-	o.syncSourceOnScenes(name, all, want)
-	return nil
+	return o.syncSourceOnScenes(name, all, want)
 }
 
 func sceneHasSource(items []string, name string) bool {
@@ -420,7 +444,7 @@ type obsSceneItem struct {
 	SceneItemIndex int    `json:"sceneItemIndex"`
 }
 
-func (o *obsClient) syncSourceOnScenes(name string, all, want []string) {
+func (o *obsClient) syncSourceOnScenes(name string, all, want []string) error {
 	keep := map[string]bool{}
 	for _, n := range want {
 		keep[n] = true
@@ -432,7 +456,7 @@ func (o *obsClient) syncSourceOnScenes(name string, all, want []string) {
 	for _, scene := range all {
 		raw, err := o.request("GetSceneItemList", map[string]any{"sceneName": scene})
 		if err != nil {
-			continue
+			return err
 		}
 		var items struct {
 			SceneItems []obsSceneItem `json:"sceneItems"`
@@ -455,7 +479,7 @@ func (o *obsClient) syncSourceOnScenes(name string, all, want []string) {
 					"sceneItemEnabled": true,
 				})
 				if err != nil {
-					continue
+					return err
 				}
 				var created struct {
 					SceneItemId int `json:"sceneItemId"`
@@ -464,23 +488,28 @@ func (o *obsClient) syncSourceOnScenes(name string, all, want []string) {
 				id = created.SceneItemId
 			}
 			if id != 0 {
-				o.setStack(scene, id, stack)
+				if err := o.setStack(scene, id, stack); err != nil {
+					return err
+				}
 			}
 			continue
 		}
 		if found {
-			_, _ = o.request("RemoveSceneItem", map[string]any{
+			if _, err := o.request("RemoveSceneItem", map[string]any{
 				"sceneName":   scene,
 				"sceneItemId": id,
-			})
+			}); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
-func (o *obsClient) setStack(scene string, id int, stack string) {
+func (o *obsClient) setStack(scene string, id int, stack string) error {
 	raw, err := o.request("GetSceneItemList", map[string]any{"sceneName": scene})
 	if err != nil {
-		return
+		return err
 	}
 	var items struct {
 		SceneItems []obsSceneItem `json:"sceneItems"`
@@ -490,9 +519,10 @@ func (o *obsClient) setStack(scene string, id int, stack string) {
 	if stack != "back" && len(items.SceneItems) > 0 {
 		idx = len(items.SceneItems) - 1
 	}
-	_, _ = o.request("SetSceneItemIndex", map[string]any{
+	_, err = o.request("SetSceneItemIndex", map[string]any{
 		"sceneName":      scene,
 		"sceneItemId":    id,
 		"sceneItemIndex": idx,
 	})
+	return err
 }

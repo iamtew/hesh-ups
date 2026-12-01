@@ -462,7 +462,7 @@ Update that graphic: `GET /api/popup/follow/update?user=Bea`.
 
 OBS is optional. The overlay URL works if the Meat Bag adds a Browser Source by hand.
 
-`POST /api/obs/browser-source` — create or update the Browser Source named in settings `obs_browser_source` (default `hesh-ups`): overlay URL, width/height = canvas, shutdown-on-hide off, audio allowed. Attach to scenes in `obs_attach_scenes` (empty string = all), **Front** or **Back** per `obs_stack`. Unchecked scenes lose that item. An explicit empty list (`[]`, no scenes ticked) → `400` `empty_attach`; do not create and do not strip the source from every scene. If OBS disconnected → `503`.
+`POST /api/obs/browser-source` — create or update the Browser Source named in settings `obs_browser_source` (default `hesh-ups`): overlay URL, width/height = canvas, shutdown-on-hide off, audio allowed. Attach to scenes in `obs_attach_scenes` (empty string = all), **Front** or **Back** per `obs_stack`. Unchecked scenes lose that item. An explicit empty list (`[]`, no scenes ticked) → `400` `empty_attach`; do not create and do not strip the source from every scene. If OBS disconnected → `503`. If obs-websocket answers `requestStatus.result` false, HTTP 500. A scene that fails does not report success.
 
 `GET /api/obs/scenes` — refreshes OBS scene list + video settings: `{ "connected": true, "scenes": ["Cam", "BRB"], "canvas": {"w": 1920, "h": 1080} }`. Disconnected: `connected` false, empty scenes, canvas zeros.
 
@@ -595,7 +595,7 @@ If the name exists as a **different** kind → HTTP `409` `{"error":"input exist
 
 ### Browser Source `inputSettings` (the dump)
 
-Use this object for both Create and Set. `url` / `width` / `height` follow live settings (port, canvas).
+Use this object for both Create and Set. `width` / `height` follow the live canvas. `url` is `http://127.0.0.1:` plus the port this process is listening on. A port saved in settings applies on the next start; Create / update before that still points OBS at the live port.
 
 ```json
 {
