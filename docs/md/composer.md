@@ -20,11 +20,11 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 ## Add a slot
 
-**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). Rename the **Label** in **Slot** and the link changes; the old one stops working. The **Id** is not typed. **Type** and **Color** are in **Slot**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Media** / **Members** for the kind, then **Look** (text), **Motion**, and **Transform** (Left, Top, Width, Height, On top). **Look**, **Motion**, and **Transform** start closed. A higher **On top** number draws in front. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, center, safe area) are only in Composer.
+**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). Rename the **Label** in **Slot** and the link changes; the old one stops working. The **Id** is not typed. **Type** and **Color** are in **Slot**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Theme** / **Media** / **Members** for the kind, then **Font** (text), **Motion**, and **Transform** (Left, Top, Width, Height, On top). **Text** and **Theme** start open. **Font**, **Motion**, and **Transform** start closed. A higher **On top** number draws in front. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, center, safe area) are only in Composer.
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs. The **Reset** icon on **Look** and **Motion**, and on **Color** inside **Slot**, restores those defaults.
+The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs. The **Reset** icon on **Font** and **Motion**, and on **Color** inside **Slot**, restores those defaults.
 
 ## Types
 
@@ -32,7 +32,7 @@ Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words (click **Text** for the big editor), optional **YouTube URL or ID**, Theme (see [Themes](themes.md)), **Primary** and **Accent** when the theme is not Plain (empty uses the theme), then **Look**: Font (each name in that face), Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel plus HEX), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
+| **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel plus HEX), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
 | **image** / **gif** | A file (pick or drop) under **Media** |
 | **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media** |
 | **group** | A box. Other slots live inside it under **Members** |

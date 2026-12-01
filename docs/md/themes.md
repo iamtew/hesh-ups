@@ -2,7 +2,7 @@
 
 A text slot picks a **Theme** in Composer. A new text slot starts on **Base**. **Plain** is the stroked type with no plate. **Base** is a broadcast lower-third: a dark plate and a light bar on the left. The other names shipped with the app include **Aurora**, **Tide**, **Rain**, **Orbit**, and **Trace**.
 
-Font, size, fill, and stroke stay on **Look**. The theme is the plate around the words.
+Font, size, fill, and stroke stay on **Font**. The theme is the plate around the words.
 
 **Primary** and **Accent** sit under Theme when the theme is not Plain. They set `--primary` and `--accent` on the popup. Leave them and the theme’s own colors show. **Reset** on Primary clears Primary. **Reset** on Accent clears Accent. Base uses Primary for the plate and Accent for the left rail. Aurora, Tide, Rain, Orbit, and Trace use those two colors on the plate and on the motion. A theme you copy should define both variables and use them.
 

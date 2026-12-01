@@ -1238,7 +1238,7 @@
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
     if (open == null) open = openDefault;
-    var reset = (id === "look" || id === "motion")
+    var reset = (id === "font" || id === "motion")
       ? '<button type="button" class="insp-reset" data-reset="' + id + '" title="Reset" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
@@ -1294,10 +1294,11 @@
       }
       html += inspSec("text", "Text",
         '<label>Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
-        '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>' +
+        '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>', true);
+      html += inspSec("theme", "Theme",
         "<label>Theme <select id=\"f-theme\">" + themeOpts + "</select></label>" +
         themeColors, true);
-      html += inspSec("look", "Look",
+      html += inspSec("font", "Font",
         fontPickerHtml(lk.font || "inter") +
         '<div class="geom">' +
         '<label>Size <span class="unit-row"><input id="f-font-size" type="number" min="8" max="400" value="' + (lk.font_size || 24) + '"><span class="unit">pt</span></span></label>' +
@@ -1617,7 +1618,7 @@
     var s = slotById(sel);
     if (!s) return;
     var sec = btn.getAttribute("data-reset");
-    if (sec === "look") resetLookKnobs(s);
+    if (sec === "font") resetLookKnobs(s);
     else if (sec === "color") resetColor(s);
     else if (sec === "primary" || sec === "accent") resetThemeColor(s, sec);
     else if (sec === "motion") resetMotion(s);
