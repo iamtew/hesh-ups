@@ -123,6 +123,32 @@
     return token ? "?token=" + encodeURIComponent(token) : "";
   }
 
+  function youtubeKind(raw) {
+    raw = String(raw || "").trim();
+    if (!raw) return "";
+    try {
+      var u = new URL(raw.indexOf("://") >= 0 ? raw : "https://" + raw);
+      if (u.searchParams.get("list")) return "playlist";
+      if (u.searchParams.get("v")) return "yt";
+      var host = u.hostname.replace(/^www\./, "");
+      if (host === "youtu.be") return "yt";
+      if (/\/(shorts|embed|live)\//.test(u.pathname)) return "yt";
+    } catch (e) {}
+    if (/^(PL|RD|UU|FL|OL|LL)/i.test(raw) || /^[A-Za-z0-9_-]{13,}$/.test(raw)) return "playlist";
+    return "yt";
+  }
+
+  function youtubeQuery(s) {
+    var raw = String((s && s.youtube) || "").trim();
+    if (!raw) return "";
+    return youtubeKind(raw) + "=" + encodeURIComponent(raw);
+  }
+
+  function fireSample(s) {
+    var y = youtubeQuery(s);
+    return y ? "user=Ada&" + y : "user=Ada";
+  }
+
   function popupURL(id, extra) {
     var q = tokenQuery();
     if (extra) q = q ? q + "&" + extra : "?" + extra;
@@ -923,6 +949,7 @@
     if (kind === "text") {
       var lk = s.look || {};
       html += '<label>text_template <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>";
+      html += '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>';
       html += '<label>theme <select id="f-theme">';
       THEMES.forEach(function (th) {
         html += '<option value="' + th.id + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + th.name + "</option>";
@@ -941,7 +968,7 @@
         '<label>stroke_w <input id="f-stroke-w" type="number" min="0" max="20" value="' + (lk.stroke_w != null ? lk.stroke_w : 3) + '"></label>' +
         '<label>align <select id="f-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>' +
         '<label>v_align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
-        '<label class="span">fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option></select></label>' +
+        '<label class="span">fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option></select></label>' +
         "</div>";
     }
     if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
@@ -1063,6 +1090,7 @@
       media_kind: kind,
       media_path: val("f-media", s.media_path || "") || s.media_path || "",
       text_template: val("f-text", s.text_template || ""),
+      youtube: kind === "text" ? val("f-youtube", s.youtube || "") : "",
       playback: val("f-play", s.playback || "once"),
       duration_ms: durEl ? (durEl.value === "" ? null : +durEl.value) : s.duration_ms,
       volume: document.getElementById("f-vol") ? +document.getElementById("f-vol").value : s.volume,
@@ -1202,7 +1230,7 @@
       var fired = readForm(s);
       if (!fired) return;
       persist(s, fired).then(function () {
-        return fetch(popupURL(fireId(fired), "user=Ada"), { method: "POST" });
+        return fetch(popupURL(fireId(fired), fireSample(fired)), { method: "POST" });
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         var fid = fireId(fired);
@@ -1221,7 +1249,7 @@
       var upd = readForm(s);
       if (!upd) return;
       persist(s, upd).then(function () {
-        return fetch(updateURL(fireId(upd), "user=Ada"), { method: "POST" });
+        return fetch(updateURL(fireId(upd), fireSample(upd)), { method: "POST" });
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Updated " + fireId(upd));
@@ -1243,10 +1271,12 @@
       }).catch(function () { setStatus("Stop failed"); });
     }
     if (id === "f-copy") {
-      copyText(popupURL(fireId(s))).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
+      var fireCopy = readForm(s) || s;
+      copyText(popupURL(fireId(fireCopy), youtubeQuery(fireCopy))).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
     }
     if (id === "f-copy-update") {
-      copyText(updateURL(fireId(s))).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
+      var updCopy = readForm(s) || s;
+      copyText(updateURL(fireId(updCopy), youtubeQuery(updCopy))).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
     }
     if (id === "f-add-member") {
       var kind = (document.getElementById("f-add-kind") || {}).value || "text";
@@ -1285,7 +1315,7 @@
   inspector.addEventListener("input", function (e) {
     var id = e.target.id;
     if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-z" || id === "f-label" || id === "f-text" || id === "f-theme" ||
-        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-fill" || id === "f-stroke" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit") {
+        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-fill" || id === "f-stroke" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube") {
       applyInspectorPreview();
     }
   });
@@ -1303,7 +1333,7 @@
       return;
     }
     if (e.target.id === "f-id") return;
-    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
+    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1 };
     if (!persistIds[e.target.id]) return;
     var s = slotById(sel);

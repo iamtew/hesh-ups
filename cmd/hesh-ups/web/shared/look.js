@@ -38,14 +38,21 @@
       wrap.style.alignItems = valign === "top" ? "flex-start" : valign === "bottom" ? "flex-end" : "center";
     }
     if (fit === "ellipsis") {
+      unwrapTicker(t);
       t.style.whiteSpace = "nowrap";
       t.style.textOverflow = "ellipsis";
       t.style.maxHeight = "100%";
       return;
     }
     t.style.textOverflow = "clip";
-    t.style.whiteSpace = "normal";
     t.style.maxHeight = "none";
+    if (fit === "ticker") {
+      t.style.whiteSpace = "nowrap";
+      wrapTicker(t);
+      return;
+    }
+    unwrapTicker(t);
+    t.style.whiteSpace = "normal";
     if (fit !== "shrink") return;
     var box = wrap || host;
     var fs = size;
@@ -55,5 +62,23 @@
       t.style.fontSize = fs + "px";
     }
   }
+
+  function unwrapTicker(t) {
+    var track = t.querySelector(":scope > .ticker-track");
+    if (!track) return;
+    var copy = track.querySelector(".ticker-copy");
+    t.innerHTML = copy ? copy.innerHTML : "";
+  }
+
+  function wrapTicker(t) {
+    if (t.querySelector(":scope > .ticker-track")) return;
+    var html = t.innerHTML;
+    t.innerHTML = "";
+    var track = document.createElement("div");
+    track.className = "ticker-track";
+    track.innerHTML = '<span class="ticker-copy">' + html + '</span><span class="ticker-copy" aria-hidden="true">' + html + "</span>";
+    t.appendChild(track);
+  }
+
   w.applyLook = applyLook;
 })(window);

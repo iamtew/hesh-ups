@@ -39,6 +39,22 @@
   word-wrap: break-word;
 }
 
+.popup .ticker-track {
+  display: inline-flex;
+  width: max-content;
+  animation: hesh-ticker 18s linear infinite;
+}
+
+.popup .ticker-copy {
+  padding-right: 2em;
+  white-space: nowrap;
+}
+
+@keyframes hesh-ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
 .popup[data-theme="plain"] .banner-content {
   background: transparent;
   border: none;

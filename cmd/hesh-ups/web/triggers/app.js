@@ -2,6 +2,7 @@
   var token = "";
   var statusTimer = 0;
   var lastKey = "";
+  var byId = {};
   var downBanner = document.getElementById("down-banner");
   var list = document.getElementById("list");
   var empty = document.getElementById("empty");
@@ -33,6 +34,32 @@
 
   function tokenQuery() {
     return token ? "?token=" + encodeURIComponent(token) : "";
+  }
+
+  function youtubeKind(raw) {
+    raw = String(raw || "").trim();
+    if (!raw) return "";
+    try {
+      var u = new URL(raw.indexOf("://") >= 0 ? raw : "https://" + raw);
+      if (u.searchParams.get("list")) return "playlist";
+      if (u.searchParams.get("v")) return "yt";
+      var host = u.hostname.replace(/^www\./, "");
+      if (host === "youtu.be") return "yt";
+      if (/\/(shorts|embed|live)\//.test(u.pathname)) return "yt";
+    } catch (e) {}
+    if (/^(PL|RD|UU|FL|OL|LL)/i.test(raw) || /^[A-Za-z0-9_-]{13,}$/.test(raw)) return "playlist";
+    return "yt";
+  }
+
+  function youtubeQuery(s) {
+    var raw = String((s && s.youtube) || "").trim();
+    if (!raw) return "";
+    return youtubeKind(raw) + "=" + encodeURIComponent(raw);
+  }
+
+  function fireSample(s) {
+    var y = youtubeQuery(s);
+    return y ? "user=Ada&" + y : "user=Ada";
   }
 
   function popupURL(id, extra) {
@@ -149,6 +176,8 @@
       return r.json();
     }).then(function (s) {
       var rows = topSlots(s.slots);
+      byId = {};
+      rows.forEach(function (row) { byId[row.id] = row; });
       var key = layoutKey(rows);
       if (key !== lastKey) {
         lastKey = key;
@@ -177,7 +206,7 @@
     var id = row.dataset.id;
     var act = btn.getAttribute("data-act");
     if (act === "fire") {
-      fetch(popupURL(id, "user=Ada"), { method: "POST" }).then(function (r) {
+      fetch(popupURL(id, fireSample(byId[id])), { method: "POST" }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Fired " + id);
         return load();
@@ -185,7 +214,7 @@
       return;
     }
     if (act === "update") {
-      fetch(updateURL(id, "user=Ada"), { method: "POST" }).then(function (r) {
+      fetch(updateURL(id, fireSample(byId[id])), { method: "POST" }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Updated " + id);
         return load();
@@ -201,11 +230,11 @@
       return;
     }
     if (act === "copy-fire") {
-      copyText(popupURL(id)).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
+      copyText(popupURL(id, youtubeQuery(byId[id]))).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
       return;
     }
     if (act === "copy-update") {
-      copyText(updateURL(id)).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
+      copyText(updateURL(id, youtubeQuery(byId[id]))).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
       return;
     }
     if (act === "copy-stop") {
@@ -219,7 +248,7 @@
       ids.push(row.dataset.id);
     });
     Promise.all(ids.map(function (id) {
-      return fetch(popupURL(id, "user=Ada"), { method: "POST" });
+      return fetch(popupURL(id, fireSample(byId[id])), { method: "POST" });
     })).then(function () {
       setStatus(ids.length ? "Fired all" : "Nothing to fire");
       return load();
