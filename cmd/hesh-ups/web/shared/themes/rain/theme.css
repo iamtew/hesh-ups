@@ -1,0 +1,58 @@
+/* Rain — dark glass. Streaks: theme.js (PixiJS). */
+
+.popup[data-theme="rain"] {
+  --primary: #9fd6ff;
+  --accent: #e8f6ff;
+  --rain-plate: #0b1018;
+  --banner-bg: color-mix(in srgb, var(--rain-plate) 88%, var(--primary));
+  --banner-border: color-mix(in srgb, var(--primary) 35%, transparent);
+  --banner-text: #f7fbff;
+  --banner-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --banner-blur: 8px;
+  --banner-saturate: 120%;
+  --banner-radius: 14px;
+  --theme-text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.popup[data-theme="rain"] .theme-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--banner-text);
+  background: linear-gradient(180deg, rgba(18, 28, 40, 0.92) 0%, var(--rain-plate) 100%);
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+  border-radius: var(--banner-radius);
+  box-shadow: var(--banner-shadow);
+  backdrop-filter: blur(var(--banner-blur)) saturate(var(--banner-saturate));
+  -webkit-backdrop-filter: blur(var(--banner-blur)) saturate(var(--banner-saturate));
+  text-shadow: var(--theme-text-shadow);
+}
+
+.popup[data-theme="rain"] .theme-panel .rain-pixi {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: inherit;
+}
+
+.popup[data-theme="rain"] .theme-panel > * {
+  position: relative;
+  z-index: 2;
+}
+
+.popup[data-theme="rain"] .theme-panel > .rain-pixi {
+  position: absolute;
+  z-index: 0;
+}
+
+.popup[data-theme="rain"] .theme-panel * {
+  text-shadow: var(--theme-text-shadow);
+}
+
+.popup[data-theme="rain"] .theme-panel .rain-pixi {
+  text-shadow: none;
+}
