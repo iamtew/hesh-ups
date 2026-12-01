@@ -498,6 +498,14 @@
     return saveSlot(s);
   }
 
+  function resetThemeColors(s) {
+    var look = s.look || {};
+    delete look.primary;
+    delete look.accent;
+    s.look = look;
+    return saveSlot(s);
+  }
+
   function resetMotion(s) {
     var look = s.look || {};
     look.motion = "fade";
@@ -1076,13 +1084,63 @@
     return HEX_RE.test(String(s || ""));
   }
 
-  function colorRow(id, label, hex) {
+  function cssColorToHex(raw) {
+    raw = String(raw || "").trim().toLowerCase();
+    if (lookHexOK(raw)) {
+      if (raw.length === 4) return "#" + raw[1] + raw[1] + raw[2] + raw[2] + raw[3] + raw[3];
+      return raw;
+    }
+    var m = raw.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/);
+    if (!m) return "";
+    function h(n) {
+      var s = Math.max(0, Math.min(255, Math.round(Number(n)))).toString(16);
+      return s.length < 2 ? "0" + s : s;
+    }
+    return "#" + h(m[1]) + h(m[2]) + h(m[3]);
+  }
+
+  // Theme CSS is the default. A throwaway popup reads --primary and --accent.
+  function themeColorDefaults(theme) {
+    var popup = document.createElement("div");
+    popup.className = "popup";
+    popup.setAttribute("data-theme", theme || "");
+    popup.style.cssText = "position:absolute;left:-9999px;top:0;width:1px;height:1px;";
+    document.body.appendChild(popup);
+    var cs = getComputedStyle(popup);
+    var out = {
+      primary: cssColorToHex(cs.getPropertyValue("--primary")),
+      accent: cssColorToHex(cs.getPropertyValue("--accent")),
+    };
+    popup.remove();
+    return out;
+  }
+
+  function colorRow(id, label, hex, opt) {
+    opt = opt || {};
     hex = hex || "#ffffff";
+    var resetBtn = opt.reset
+      ? '<button type="button" class="insp-reset" data-reset="' + opt.reset + '" title="Reset" aria-label="Reset ' + label + '">' + icon("refresh") + "</button>"
+      : "";
+    var defAttr = opt.themeDefault ? ' data-theme-default="' + esc(opt.themeDefault) + '"' : "";
     return '<label class="span">' + label +
       '<span class="color-fields">' +
       '<button type="button" class="color-swatch" id="' + id + '-swatch" data-color-for="' + id + '" style="background:' + esc(hex) + '" aria-label="' + label + ' color"></button>' +
-      '<input id="' + id + '" type="text" spellcheck="false" autocomplete="off" value="' + esc(hex) + '">' +
+      '<input id="' + id + '" type="text" spellcheck="false" autocomplete="off" value="' + esc(hex) + '"' + defAttr + '>' +
+      resetBtn +
       "</span></label>";
+  }
+
+  // Empty when the field still shows the theme CSS default, so a theme change does not freeze that hex.
+  function themeColorValue(id, key, prev) {
+    var stored = prev && prev[key];
+    var el = document.getElementById(id);
+    if (!el) return stored || undefined;
+    var hex = lookHexOK(el.value) ? el.value.toLowerCase() : "";
+    if (!hex) return stored || undefined;
+    var d = (el.getAttribute("data-theme-default") || "").toLowerCase();
+    if (d && hex === d) return undefined;
+    if (!d && !stored && hex === "#ffffff") return undefined;
+    return hex;
   }
 
   function fontPickerHtml(cur) {
@@ -1264,10 +1322,19 @@
       THEMES.forEach(function (th) {
         themeOpts += '<option value="' + esc(th.id) + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + esc(th.name) + "</option>";
       });
+      var themeNow = s.theme || "plain";
+      var themeColors = "";
+      if (themeNow !== "plain") {
+        var defs = themeColorDefaults(themeNow);
+        themeColors =
+          colorRow("f-primary", "Primary", lk.primary || defs.primary || "#ffffff", { reset: "theme-colors", themeDefault: defs.primary || "" }) +
+          colorRow("f-accent", "Accent", lk.accent || defs.accent || "#ffffff", { themeDefault: defs.accent || "" });
+      }
       html += inspSec("text", "Text",
         '<label>Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
         '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>' +
-        "<label>Theme <select id=\"f-theme\">" + themeOpts + "</select></label>", true);
+        "<label>Theme <select id=\"f-theme\">" + themeOpts + "</select></label>" +
+        themeColors, true);
       html += inspSec("look", "Look",
         fontPickerHtml(lk.font || "inter") +
         '<div class="geom">' +
@@ -1375,6 +1442,8 @@
       fit: val("f-fit", prev.fit || "shrink"),
       motion: val("f-motion", prev.motion || "fade"),
       mark: (prev.mark && MARKS.indexOf(String(prev.mark).toLowerCase()) >= 0) ? prev.mark : undefined,
+      primary: themeColorValue("f-primary", "primary", prev),
+      accent: themeColorValue("f-accent", "accent", prev),
     };
   }
 
@@ -1578,6 +1647,7 @@
     var sec = btn.getAttribute("data-reset");
     if (sec === "look") resetLookKnobs(s);
     else if (sec === "color") resetColor(s);
+    else if (sec === "theme-colors") resetThemeColors(s);
     else if (sec === "motion") resetMotion(s);
   }, true);
   inspector.addEventListener("toggle", function (e) {
@@ -1590,7 +1660,7 @@
   }, true);
   inspector.addEventListener("input", function (e) {
     var id = e.target.id;
-    if (id === "f-fill" || id === "f-stroke") {
+    if (id === "f-fill" || id === "f-stroke" || id === "f-primary" || id === "f-accent") {
       if (!lookHexOK(e.target.value)) return;
       setLookColor(id, e.target.value, false);
       applyInspectorPreview();
@@ -1615,9 +1685,10 @@
       return;
     }
     if (e.target.id === "f-id") return;
-    if ((e.target.id === "f-fill" || e.target.id === "f-stroke") && !lookHexOK(e.target.value)) return;
+    if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
-      "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1 };
+      "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
+      "f-primary": 1, "f-accent": 1 };
     if (!persistIds[e.target.id]) return;
     var s = slotById(sel);
     if (!s) return;
