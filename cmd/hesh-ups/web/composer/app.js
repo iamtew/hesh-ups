@@ -2,6 +2,8 @@
   var state = { canvas: { w: 1920, h: 1080 }, slots: [], obs: { connected: false, scenes: [] } };
   var sel = null;
   var drag = null;
+  var layerDrag = null;
+  var layerDragMoved = false;
   var gridReady = false;
   var stage = document.getElementById("stage");
   var boxes = document.getElementById("boxes");
@@ -933,6 +935,160 @@
     }
   }
 
+  // Collapsed groups for this window. Missing id means open.
+  var LAYER_FOLD_KEY = "hesh-ups-layers";
+  var layerFold = {};
+  try { layerFold = JSON.parse(sessionStorage.getItem(LAYER_FOLD_KEY) || "{}") || {}; } catch (e) { layerFold = {}; }
+
+  function saveLayerFold() {
+    try { sessionStorage.setItem(LAYER_FOLD_KEY, JSON.stringify(layerFold)); } catch (e) {}
+  }
+
+  function layerCollapsed(id) { return layerFold[id] === false; }
+
+  function copySlot(s) {
+    var copy = {};
+    Object.keys(s).forEach(function (k) { copy[k] = s[k]; });
+    return copy;
+  }
+
+  function siblingsOf(parentId) {
+    var pid = parentId || "";
+    return state.slots.filter(function (c) { return (c.parent_id || "") === pid; }).sort(function (a, b) { return b.z - a.z; });
+  }
+
+  function putChain(slots) {
+    return afterWrites(function () {
+      var chain = Promise.resolve();
+      slots.forEach(function (sl) {
+        chain = chain.then(function () { return putSlot(sl); });
+      });
+      return chain.then(load);
+    }).catch(function () { return load(); });
+  }
+
+  // ponytail: one level. The server rejects a group inside a group.
+  function moveLayer(dragId, parentId, index) {
+    var s = slotById(dragId);
+    if (!s) return;
+    if (parentId && (s.media_kind === "group" || parentId === s.id)) { render(); return; }
+    var oldParent = s.parent_id || "";
+    var cur = siblingsOf(oldParent).findIndex(function (c) { return c.id === s.id; });
+    if (oldParent === (parentId || "") && (index === cur || index === cur + 1)) { render(); return; }
+    var dest = siblingsOf(parentId).filter(function (c) { return c.id !== s.id; });
+    if (index < 0) index = 0;
+    if (index > dest.length) index = dest.length;
+    var moved = copySlot(s);
+    if ((parentId || "") !== oldParent) {
+      var abs = absRect(s);
+      if (parentId) {
+        var p = slotById(parentId);
+        if (!p) { render(); return; }
+        moved.x = Math.round(abs.x - p.x);
+        moved.y = Math.round(abs.y - p.y);
+        moved.parent_id = parentId;
+        delete layerFold[parentId];
+        saveLayerFold();
+      } else {
+        moved.x = Math.round(abs.x);
+        moved.y = Math.round(abs.y);
+        moved.parent_id = "";
+      }
+    }
+    dest.splice(index, 0, moved);
+    var puts = [];
+    function stamp(list, forceId) {
+      var n = list.length;
+      list.forEach(function (sl, i) {
+        var z = n - i;
+        var live = slotById(sl.id);
+        var parentChanged = (sl.parent_id || "") !== ((live && live.parent_id) || "");
+        var xyChanged = live && (sl.x !== live.x || sl.y !== live.y);
+        if (sl.z !== z || parentChanged || xyChanged || sl.id === forceId) {
+          sl.z = z;
+          if (puts.indexOf(sl) < 0) puts.push(sl);
+        }
+      });
+    }
+    stamp(dest, moved.id);
+    if ((parentId || "") !== oldParent) {
+      stamp(siblingsOf(oldParent).filter(function (c) { return c.id !== s.id; }), "");
+    }
+    if (puts.length) putChain(puts);
+    else render();
+  }
+
+  function groupSelected() {
+    var s = slotById(sel);
+    if (!s || s.parent_id || s.media_kind === "group") return;
+    var label = freshSlotLabel();
+    var id = slotSlug(label);
+    var child = copySlot(s);
+    child.x = 0;
+    child.y = 0;
+    child.z = 1;
+    child.parent_id = id;
+    var group = {
+      id: id, label: label, x: s.x, y: s.y, w: s.w, h: s.h, z: s.z,
+      media_kind: "group", media_path: "", text_template: "", playback: "once",
+      duration_ms: s.duration_ms == null ? null : s.duration_ms,
+      volume: 100, enabled: isOn(s), parent_id: "", theme: "plain", youtube: "",
+      look: { mark: (s.look && s.look.mark) || nextMark(), motion: (s.look && s.look.motion) || "fade" },
+    };
+    afterWrites(function () {
+      return putSlot(group).then(function () { return putSlot(child); }).then(function () {
+        sel = id;
+        delete layerFold[id];
+        saveLayerFold();
+        return load();
+      });
+    }).catch(function () { return load(); });
+  }
+
+  function ungroupSelected() {
+    var g = slotById(sel);
+    if (!g || g.media_kind !== "group") return;
+    var kids = membersOf(g.id).map(copySlot);
+    var tops = siblingsOf("").filter(function (c) { return c.id !== g.id; });
+    var at = siblingsOf("").findIndex(function (c) { return c.id === g.id; });
+    if (at < 0) at = tops.length;
+    kids.forEach(function (c) {
+      var abs = absRect(slotById(c.id));
+      c.x = Math.round(abs.x);
+      c.y = Math.round(abs.y);
+      c.parent_id = "";
+    });
+    var ordered = tops.slice(0, at).concat(kids).concat(tops.slice(at));
+    var n = ordered.length;
+    var zOf = {};
+    ordered.forEach(function (sl, i) { zOf[sl.id] = n - i; });
+    var puts = [];
+    kids.forEach(function (c) {
+      c.z = zOf[c.id];
+      puts.push(c);
+    });
+    tops.forEach(function (sl) {
+      if (sl.z !== zOf[sl.id]) {
+        var copy = copySlot(sl);
+        copy.z = zOf[sl.id];
+        puts.push(copy);
+      }
+    });
+    var nextSel = kids.length ? kids[0].id : null;
+    afterWrites(function () {
+      var chain = Promise.resolve();
+      puts.forEach(function (sl) {
+        chain = chain.then(function () { return putSlot(sl); });
+      });
+      return chain.then(function () {
+        return fetch("/api/slots/" + encodeURIComponent(g.id), { method: "DELETE" });
+      }).then(function () {
+        sel = nextSel;
+        return load();
+      });
+    }).catch(function () { return load(); });
+  }
+
   function render() {
     setObsPill(state.obs && state.obs.connected);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
@@ -955,22 +1111,37 @@
       var row = document.createElement("div");
       row.className = "row";
       var on = isOn(s);
-      row.innerHTML = '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
+      var folded = s.media_kind === "group" && layerCollapsed(s.id);
+      var chev = s.media_kind === "group"
+        ? '<button type="button" class="chev' + (folded ? "" : " open") + '" data-chev="' + esc(s.id) + '" aria-label="' + (folded ? "Expand" : "Collapse") + '" aria-expanded="' + (folded ? "false" : "true") + '"></button>'
+        : '<span class="chev"></span>';
+      row.innerHTML = chev +
+        '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
         '<span class="pip" style="background:' + esc(markOf(s)) + '"></span>' +
         icon(kindIcon(s)) + '<span class="layer-name"></span>';
       row.querySelector(".layer-name").textContent = s.label || s.id;
       row.addEventListener("click", function (e) {
+        if (layerDragMoved) { layerDragMoved = false; return; }
         if (e.target.closest("[data-eye]")) {
           e.preventDefault();
           e.stopPropagation();
           toggleEye(s);
           return;
         }
+        if (e.target.closest("[data-chev]")) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (layerFold[s.id] === false) delete layerFold[s.id];
+          else layerFold[s.id] = false;
+          saveLayerFold();
+          render();
+          return;
+        }
         sel = s.id;
         render();
       });
       li.appendChild(row);
-      if (s.media_kind === "group") {
+      if (s.media_kind === "group" && !folded) {
         var sub = document.createElement("ul");
         sub.className = "members";
         membersOf(s.id).forEach(function (c) { sub.appendChild(layerRow(c)); });
@@ -1007,6 +1178,8 @@
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
     if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
     var cur = slotById(sel);
+    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group";
+    document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group";
     document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur;
     var on = !!cur;
@@ -1272,8 +1445,9 @@
     MARKS.forEach(function (c) {
       sw += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
     });
+    var slotInner = kind === "group" ? "" : "<label>Type <select id=\"f-kind\">" + kindOpts + "</select></label>";
     html += inspSec("slot", "Slot",
-      "<label>Type <select id=\"f-kind\">" + kindOpts + (child ? "" : '<option value="group">group</option>') + "</select></label>" +
+      slotInner +
       '<label>Label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
       '<label>Id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
       '<div class="mark-row">Color <button type="button" class="insp-reset" data-reset="color" title="Reset" aria-label="Reset Color">' + icon("refresh") + "</button></div>" +
@@ -1321,16 +1495,6 @@
       }
       html += inspSec("media", "Media", mediaInner, true);
     }
-    if (kind === "group") {
-      var members = "";
-      state.slots.filter(function (c) { return c.parent_id === s.id; }).forEach(function (c) {
-        members += "<li>" + esc(c.label || c.id) + " (" + esc(c.media_kind) + ")</li>";
-      });
-      html += inspSec("members", "Members",
-        '<ul id="f-members">' + members + "</ul>" +
-        '<label>Add member <select id="f-add-kind"><option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option></select></label>' +
-        '<p><button type="button" id="f-add-member">' + icon("plus") + " Add member</button></p>", true);
-    }
     if (!child) {
       html += inspSec("motion", "Motion",
         '<label>Motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>' +
@@ -1350,7 +1514,8 @@
         : "Canvas pixels. A higher On top number draws in front.") + "</p>", false);
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
-    document.getElementById("f-kind").value = kind;
+    var kindEl = document.getElementById("f-kind");
+    if (kindEl) kindEl.value = kind;
     var play = document.getElementById("f-play");
     if (play) play.value = s.playback || "once";
     var lk = s.look || {};
@@ -1564,26 +1729,6 @@
       if (!updAbs) { setStatus("Copy failed"); return; }
       copyText(updAbs).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
     }
-    if (id === "f-add-member") {
-      var kind = (document.getElementById("f-add-kind") || {}).value || "text";
-      var n = 1;
-      while (slotById(s.id + "-" + n)) n++;
-      var cid = s.id + "-" + n;
-      fetch("/api/slots/" + cid, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: cid, label: kind, x: 16, y: 16, w: 160, h: 80, z: n,
-          media_kind: kind, media_path: "", text_template: kind === "text" ? "New slot" : "",
-          playback: "once", duration_ms: null, volume: 100, enabled: true,
-          parent_id: s.id, theme: kind === "text" ? "base" : "plain", look: { mark: nextMark() },
-        }),
-      }).then(function (r) {
-        if (!r.ok) return errMsg(r).then(setStatus);
-        sel = cid;
-        return load();
-      });
-    }
   });
   document.getElementById("font-pop").addEventListener("click", function (e) {
     var b = e.target.closest("[data-font]");
@@ -1712,22 +1857,159 @@
     e.stopPropagation();
   });
 
+  function clearDropMarks() {
+    list.querySelectorAll(".drop-before, .drop-after, .drop-into, .dragging").forEach(function (el) {
+      el.classList.remove("drop-before", "drop-after", "drop-into", "dragging");
+    });
+  }
+
+  function dropTarget(clientY, dragId) {
+    var dragSlot = slotById(dragId);
+    if (!dragSlot) return null;
+    var bounds = list.getBoundingClientRect();
+    if (clientY < bounds.top || clientY > bounds.bottom) return null;
+    var rows = list.querySelectorAll(".row");
+    var hit = null;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i].getBoundingClientRect();
+      if (clientY >= r.top && clientY < r.bottom) { hit = rows[i]; break; }
+    }
+    if (!hit) {
+      var rest = siblingsOf("").filter(function (c) { return c.id !== dragId; });
+      return { parentId: "", index: rest.length, into: false, hitId: "", after: true };
+    }
+    var id = hit.parentElement.dataset.id;
+    var s = slotById(id);
+    if (!s) return null;
+    var rr = hit.getBoundingClientRect();
+    var rel = rr.height ? (clientY - rr.top) / rr.height : 0.5;
+    var after = rel >= 0.5;
+    if (s.media_kind === "group" && !s.parent_id && rel > 0.25 && rel < 0.75) {
+      if (dragSlot.media_kind === "group" || id === dragId) return null;
+      return { parentId: id, index: 0, into: true, hitId: id, after: false };
+    }
+    if (dragSlot.media_kind === "group" && s.parent_id) {
+      s = slotById(s.parent_id) || s;
+      id = s.id;
+    }
+    var parentId = dragSlot.media_kind === "group" ? "" : (s.parent_id || "");
+    var sibs = siblingsOf(parentId).filter(function (c) { return c.id !== dragId; });
+    var idx;
+    if (id === dragId) {
+      var at = siblingsOf(parentId).findIndex(function (c) { return c.id === dragId; });
+      idx = after ? at + 1 : at;
+      if (idx < 0) idx = 0;
+    } else {
+      idx = sibs.findIndex(function (c) { return c.id === id; });
+      if (idx < 0) idx = sibs.length;
+      else if (after) idx += 1;
+    }
+    return { parentId: parentId, index: idx, into: false, hitId: id, after: after };
+  }
+
+  function showDrop(dragId, t) {
+    clearDropMarks();
+    var row = list.querySelector('li[data-id="' + dragId + '"] > .row');
+    if (row) row.classList.add("dragging");
+    if (!t) return;
+    if (t.into) {
+      var host = list.querySelector('li[data-id="' + t.hitId + '"]');
+      if (host) host.classList.add("drop-into");
+      return;
+    }
+    if (!t.hitId) {
+      var tops = list.querySelectorAll(":scope > li");
+      var last = tops[tops.length - 1];
+      if (last) last.classList.add("drop-after");
+      return;
+    }
+    var li = list.querySelector('li[data-id="' + t.hitId + '"]');
+    if (li) li.classList.add(t.after ? "drop-after" : "drop-before");
+  }
+
+  function endLayerDrag(e) {
+    if (!layerDrag) return;
+    var job = layerDrag;
+    layerDrag = null;
+    var t = job.on ? dropTarget(e.clientY, job.id) : null;
+    clearDropMarks();
+    if (t) moveLayer(job.id, t.parentId, t.index);
+    else if (job.on) render();
+    else layerDragMoved = false;
+  }
+
+  list.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    if (e.target.closest("[data-eye]") || e.target.closest("[data-chev]")) return;
+    var row = e.target.closest(".row");
+    if (!row || !list.contains(row)) return;
+    var id = row.parentElement.dataset.id;
+    if (!id) return;
+    layerDrag = { id: id, x: e.clientX, y: e.clientY, on: false };
+    layerDragMoved = false;
+    sel = id;
+    row.setPointerCapture(e.pointerId);
+  });
+  list.addEventListener("pointermove", function (e) {
+    if (!layerDrag) return;
+    if (!layerDrag.on) {
+      if (Math.abs(e.clientX - layerDrag.x) < 4 && Math.abs(e.clientY - layerDrag.y) < 4) return;
+      layerDrag.on = true;
+      layerDragMoved = true;
+    }
+    showDrop(layerDrag.id, dropTarget(e.clientY, layerDrag.id));
+  });
+  list.addEventListener("pointerup", endLayerDrag);
+  list.addEventListener("pointercancel", function () {
+    layerDrag = null;
+    layerDragMoved = false;
+    clearDropMarks();
+    render();
+  });
+
   document.getElementById("add-slot").addEventListener("click", function () {
+    var cur = slotById(sel);
+    var parent = null;
+    if (cur && cur.media_kind === "group") parent = cur;
+    else if (cur && cur.parent_id) parent = slotById(cur.parent_id);
     var label = freshSlotLabel();
-    var id = slotSlug(label);
-    var n = 1;
-    state.slots.forEach(function (s) { if ((s.z || 0) >= n) n = s.z + 1; });
+    var id, x, y, w, h, z, parentId, dur;
+    if (parent) {
+      var n = 1;
+      while (slotById(parent.id + "-" + n)) n++;
+      id = parent.id + "-" + n;
+      x = 16; y = 16; w = 160; h = 80;
+      z = 1;
+      membersOf(parent.id).forEach(function (s) { if ((s.z || 0) >= z) z = s.z + 1; });
+      parentId = parent.id;
+      dur = null;
+      delete layerFold[parent.id];
+      saveLayerFold();
+    } else {
+      id = slotSlug(label);
+      x = 80; y = 80; w = 320; h = 180;
+      z = 1;
+      state.slots.forEach(function (s) { if ((s.z || 0) >= z) z = s.z + 1; });
+      parentId = "";
+      dur = DEFAULT_DURATION_MS;
+    }
     fetch("/api/slots/" + id, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        id: id, label: label, x: 80, y: 80, w: 320, h: 180, z: n,
+        id: id, label: label, x: x, y: y, w: w, h: h, z: z,
         media_kind: "text", media_path: "", text_template: "New slot", playback: "once",
-        duration_ms: DEFAULT_DURATION_MS, volume: 100, enabled: true, parent_id: "", theme: "base",
+        duration_ms: dur, volume: 100, enabled: true, parent_id: parentId, theme: "base",
         look: { mark: nextMark() },
       }),
-    }).then(function () { sel = id; return load(); });
+    }).then(function (r) {
+      if (!r.ok) return errMsg(r).then(setStatus);
+      sel = id;
+      return load();
+    });
   });
+  document.getElementById("group-slot").addEventListener("click", groupSelected);
+  document.getElementById("ungroup-slot").addEventListener("click", ungroupSelected);
   document.getElementById("dup-slot").addEventListener("click", function () {
     var s = slotById(sel);
     if (!s || s.parent_id) return;

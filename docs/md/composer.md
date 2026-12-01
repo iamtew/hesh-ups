@@ -20,11 +20,11 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 ## Add a slot
 
-**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). Rename the **Label** in **Slot** and the link changes; the old one stops working. The **Id** is not typed. **Type** and **Color** are in **Slot**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Theme** / **Media** / **Members** for the kind, then **Font** (text), **Motion**, and **Transform** (Left, Top, Width, Height, On top). **Text** and **Theme** start open. **Font**, **Motion**, and **Transform** start closed. A higher **On top** number draws in front. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, center, safe area) are only in Composer.
+**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). If a group or a member is selected, the new slot goes inside that group and the link stays the group's. Rename the **Label** in **Slot** and a top-level link changes; the old one stops working. The **Id** is not typed. **Type** and **Color** are in **Slot**. A group has no **Type**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Theme** / **Media** for the kind, then **Font** (text), **Motion**, and **Transform** (Left, Top, Width, Height, On top). **Text** and **Theme** start open. **Font**, **Motion**, and **Transform** start closed. A higher **On top** number draws in front. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, center, safe area) are only in Composer.
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs. The **Reset** icon on **Font** and **Motion**, and on **Color** inside **Slot**, restores those defaults.
+The Layers header **Group** wraps the selected top-level slot. **Ungroup** lifts its members out and removes the group. **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Drag a row to change order. The top of the list is in front. A line shows where it will land. The middle of a group row puts the slot inside that group. Drag a member up to the top list to take it out. A chevron collapses a group. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs. The **Reset** icon on **Font** and **Motion**, and on **Color** inside **Slot**, restores those defaults.
 
 ## Types
 
@@ -35,13 +35,15 @@ Each slot is one kind. The panel only shows the controls for that kind.
 | **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel plus HEX), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
 | **image** / **gif** | A file (pick or drop) under **Media** |
 | **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media** |
-| **group** | A box. Other slots live inside it under **Members** |
+| **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
 
 Slots you can fire also pick **Motion**: fade, slide, or scale, plus **Duration**.
 
 ## Groups
 
-A **group** is one box. Add members inside it. **Fire**, **Update**, **Stop**, and copy URLs use the group. Members are not their own links. How long it stays is set on the group.
+**Group** wraps the selected top-level slot. The group box matches that slot, and the slot sits at the top-left inside it. Drag other rows onto the group to put them inside. The box does not resize. Drag a member out to the top list to take it out. **Ungroup** puts every member back on the canvas and removes the group. While it is grouped, **Fire** uses the group link. The wrapped slot's old link 404s until **Ungroup**.
+
+**Fire**, **Update**, **Stop**, and copy URLs use the group. Members are not their own links. How long it stays is set on the group.
 
 In Composer, a group box is dashed teal with a GROUP tag. Members are dashed olive with IN and the group name. Click the banner in the panel to select the parent. OBS does not draw those tags.
 

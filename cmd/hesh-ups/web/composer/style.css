@@ -79,7 +79,7 @@ body.admin input[type="checkbox"] { width: auto; }
   width: 280px; flex: none; min-width: 0; min-height: 0; overflow: hidden;
   border-left: 1px solid var(--line);
 }
-.layers-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; }
+.layers-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px 10px; }
 .layers-tools { display: flex; align-items: center; gap: 4px; }
 .layers-tools button { width: auto; min-width: 28px; min-height: 28px; padding: 4px; }
 .layers-tools button:disabled { opacity: 0.4; cursor: default; }
@@ -187,8 +187,26 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #font-pop button:hover, #font-pop button[aria-selected="true"] { background: var(--lift); }
 #color-pop { padding: 10px; }
-#layer-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
+#layer-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; user-select: none; }
 #layer-list li { padding: 0; }
+#layer-list .chev {
+  width: 16px; min-width: 16px; height: 16px; min-height: 16px;
+  padding: 0; margin: 0; flex: none; position: relative;
+  background: transparent; border: none;
+}
+#layer-list span.chev { pointer-events: none; }
+#layer-list button.chev::before {
+  content: "";
+  position: absolute; left: 4px; top: 4px;
+  border-style: solid;
+  border-width: 4px 0 4px 6px;
+  border-color: transparent transparent transparent var(--muted);
+}
+#layer-list button.chev.open::before {
+  left: 2px; top: 6px;
+  border-width: 6px 4px 0 4px;
+  border-color: var(--muted) transparent transparent transparent;
+}
 #layer-list .row {
   display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; padding: 6px 8px; cursor: pointer;
   min-width: 0;
@@ -207,6 +225,20 @@ body.admin input[type="checkbox"] { width: auto; }
 #layer-list li.sel > .row { color: var(--accent); outline: 1px solid var(--accent); }
 #layer-list li.live > .row { box-shadow: inset 3px 0 var(--accent2); }
 #layer-list li.child.live > .row { box-shadow: inset 3px 0 var(--accent), inset 6px 0 var(--accent2); }
+#layer-list li.drop-before > .row {
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 100% 2px;
+  background-repeat: no-repeat;
+  background-position: top;
+}
+#layer-list li.drop-after > .row {
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 100% 2px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+#layer-list li.drop-into > .row { outline: 1px solid var(--accent); background-color: rgba(0, 128, 128, 0.22); }
+#layer-list .row.dragging { opacity: 0.45; }
 #layer-list .pip {
   width: 8px; height: 8px; border-radius: 50%; flex: none;
 }
@@ -232,7 +264,6 @@ body.admin input[type="checkbox"] { width: auto; }
   border: 1px solid var(--accent); background: rgba(0, 128, 128, 0.08);
 }
 #inspector button.where.member { color: var(--accent2); border-color: var(--accent2); background: rgba(127, 127, 0, 0.08); }
-#f-members { margin: 4px 0 0; padding: 0 0 0 1.1em; font-size: 12px; color: var(--text); }
 #layer-list button { width: auto; padding: 4px; }
 .win-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 16px; }
 #inspector label { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
