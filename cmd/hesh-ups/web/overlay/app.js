@@ -222,6 +222,14 @@
     n.setAttribute("data-kind", meta.media_kind || "");
     var mot = (meta.look && meta.look.motion) || "fade";
     n.setAttribute("data-motion", mot);
+    if (meta.media_kind === "confetti") {
+      n.style.left = "0px";
+      n.style.top = "0px";
+      n.style.width = (canvasW || 0) + "px";
+      n.style.height = (canvasH || 0) + "px";
+      n.style.zIndex = String(meta.z || 0);
+      return;
+    }
     n.style.left = (meta.x || 0) + "px";
     n.style.top = (meta.y || 0) + "px";
     n.style.width = (meta.w || 100) + "px";
@@ -316,10 +324,33 @@
     }
   }
 
+  function mountConfetti(n, msg, id) {
+    if (n._confettiStop) n._confettiStop();
+    var meta = slots[id] || {};
+    var look = msg.look || {};
+    var burst = msg.playback !== "loop" && !holdClock(msg);
+    var density = look.density || 80;
+    n._confettiStop = window.heshConfetti.start({
+      host: n,
+      w: canvasW || 1920,
+      h: canvasH || 1080,
+      x: meta.x || 0,
+      y: meta.y || 0,
+      aim: look.aim || 0,
+      spread: look.spread || 50,
+      speed: look.speed || 900,
+      size: look.size || 10,
+      colors: look.colors,
+      burst: burst ? density : 0,
+      rate: burst ? 0 : density,
+      onDone: burst ? function () { sendEnded(id, msg.seq); } : null,
+    });
+  }
+
   // Opacity or transform on an ancestor blanks video/audio in WebView2/CEF.
   function flatMedia(msg) {
     var kind = msg.media_kind;
-    if (kind === "video" || kind === "audio") return true;
+    if (kind === "confetti" || kind === "video" || kind === "audio") return true;
     if (kind !== "group") return false;
     var members = msg.members || [];
     for (var i = 0; i < members.length; i++) {
@@ -333,6 +364,10 @@
     var id = msg.id || msg.slot;
     hideGen[id] = (hideGen[id] || 0) + 1;
     var n = nodeFor(id);
+    if (n._confettiStop) {
+      n._confettiStop();
+      n._confettiStop = null;
+    }
     stopThemes(n);
     n.innerHTML = "";
     n.removeAttribute("data-theme");
@@ -373,6 +408,8 @@
         fillKind(child, m, ended);
         n.appendChild(child);
       });
+    } else if (kind === "confetti") {
+      mountConfetti(n, msg, id);
     } else {
       var ended = null;
       if ((kind === "video" || kind === "audio") && msg.playback !== "loop" && !holdClock(msg)) {
@@ -445,6 +482,7 @@
     }
     var kind = msg.media_kind;
     n.setAttribute("data-kind", kind || "");
+    if (kind === "confetti") return;
     if (kind === "group") {
       var once = 0;
       (msg.members || []).forEach(function (m) {
@@ -506,6 +544,10 @@
     var n = nodes[id];
     if (!n) return;
     hideGen[id] = (hideGen[id] || 0) + 1;
+    if (n._confettiStop) {
+      n._confettiStop();
+      n._confettiStop = null;
+    }
     var g = hideGen[id];
     n.classList.remove("is-on");
     n.querySelectorAll("video, audio").forEach(function (el) {

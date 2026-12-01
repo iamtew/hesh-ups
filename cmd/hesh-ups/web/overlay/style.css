@@ -43,6 +43,11 @@ html.is-preview body {
   transition: none;
 }
 
+.slot[data-kind="confetti"] {
+  overflow: visible;
+  background: transparent;
+}
+
 .slot img, .slot video {
   width: 100%;
   height: 100%;
