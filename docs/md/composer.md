@@ -1,8 +1,10 @@
 # Composer
 
-It opens when the app starts unless you uncheck **Composer** under Settings → App → Open at start. Tray **Open window** or **Open in browser** if you closed it. Triggers and Overlay preview stay closed unless those Open at start boxes are on.
+It opens when the app starts unless you uncheck **Composer** under Settings → App → Open at start. Click the tray **Composer** item if you closed it. Triggers and Overlay preview stay closed unless those Open at start boxes are on.
 
-The top bar **Triggers** and **Overlay preview** open those windows the same way the tray does. The copy icons next to them copy the page URL: paste **Copy overlay URL** into an OBS Browser Source, **Copy triggers URL** into OBS **Docks → Custom Browser Docks**.
+The brand menu has **Composer**, **Triggers**, and **Overlay preview**. Each one can **Open window**, **Open in browser**, or copy that page URL. The same menu is on Triggers. Paste **Copy overlay URL** into an OBS Browser Source, **Copy triggers URL** into OBS **Docks → Custom Browser Docks**.
+
+The top bar **Triggers** and **Overlay preview** still open those windows. The copy icons next to them copy the same page URLs.
 
 Three areas: the list of slots, the canvas, and the panel on the right. File menu → **Settings**, or click **OBS offline** / **OBS connected**, for OBS and Run at login.
 

@@ -53,7 +53,7 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 
 | Surface | What |
 | --- | --- |
-| Systray | Exit; composer, triggers, and overlay preview (WebView or system browser); OBS connected/disconnected. Menu items use vendored Tabler icons (`.ico`). |
+| Systray | Exit; **Composer**, **Triggers**, and **Overlay preview** each open that WebView; OBS connected/disconnected. Menu items use vendored Tabler icons (`.ico`). |
 | Overlay page | `GET /overlay/` — SPA, 100% canvas, **embedded in the exe**. Transparent in OBS; studio navy in tray/browser preview. |
 | Composer | `GET /composer/` — plot stage + OBS. Same embed. |
 | Triggers | `GET /triggers/` — fire/stop/copy-URL list of top-level slots. Same embed. `/board/` 301s here. |
@@ -61,7 +61,7 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 | Overlay WebSocket | `GET /ws` (upgrade) — server pushes events to overlay clients. |
 | obs-websocket client | JSON to local OBS. |
 
-Tray **Open window** uses WebView. **Open in browser** uses the system browser on the same URLs. Every WebView is created with `--autoplay-policy=no-user-gesture-required` (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`), the same policy OBS Browser Source uses.
+A tray click is **Open window** (WebView). **Open in browser** is in the Composer and Triggers file menu and uses the system browser on the same URLs. Every WebView is created with `--autoplay-policy=no-user-gesture-required` (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`), the same policy OBS Browser Source uses.
 
 ## Defaults
 
@@ -386,7 +386,7 @@ Update that graphic: `GET /api/popup/follow/update?user=Bea`.
 
 `POST /api/media` — `multipart/form-data`, field name `file`. Max **32 MiB**. Save under `media/` using the basename, sanitized to `[A-Za-z0-9._-]+` (reject `..`). Extension → `kind`: `png|jpg|jpeg|webp` → `image`; `gif` → `gif`; `mp4|webm` → `video`; `mp3|wav|ogg` → `audio`; else `400` `bad_media`. Too big → `too_large`. Response `{"path":"logo.png","kind":"image"}`. Collision: if the name exists, append `-` + short random suffix before the extension. Composer file pick or drop uses this, then `PUT` the slot with that `path` and `kind`. Inspector can also pick an existing `path` from `GET /api/media`.
 
-`GET /api/settings` — kv map of the keys above except `schema_version`. Composer settings modal uses this.
+`GET /api/settings` — kv map of the keys above except `schema_version`. The file menu Settings modal uses this.
 
 `PUT /api/settings` — upsert the kv keys listed above (JSON object of key → value). Port/bind change applies on **next process start** (response says so).
 
@@ -395,6 +395,8 @@ Update that graphic: `GET /api/popup/follow/update?user=Bea`.
 `POST /api/view/close` — 204; Terminate composer/overlay/triggers WebViews if open. Browser tabs still `window.close()`.
 
 `POST /api/view/open` — JSON `{"surface":"composer"|"triggers"|"overlay"}`. 204; tray opens that **Open window** (same sizes as the menu). Already open → no-op. Unknown surface or bad JSON → 400. Tests stub; MUST NOT start WebView.
+
+`POST /api/view/browser` — same JSON. 204; tray opens that URL in the system browser (`explorer.exe`). Unknown surface or bad JSON → 400. Tests stub; MUST NOT `exec`.
 
 `POST /api/help` — 204; open Pages `docs.html#composer` in the system browser. Tests stub; MUST NOT `exec`.
 
@@ -474,7 +476,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 [ layers | canvas (flex) | inspector ]
 ```
 
-**Top bar:** brand **file menu** (Settings, Help → `POST /api/help`, Close → `POST /api/view/close`, Quit, version); canvas 720p / 1080p (writes `canvas_w/h`); grid toggles (thirds, center, safe — composer-only, not drawn in OBS); Snap (default on); **Triggers** and **Overlay preview** (`POST /api/view/open`); each carries a **Copy triggers URL** / **Copy overlay URL** icon; **Stop all**; OBS pill (red down / olive up). Pill click opens Settings on OBS. Status line for copy/fire/stop/errors.
+**Top bar:** brand **file menu**, same on Triggers (`web/shared/menu.js`): **Composer**, **Triggers**, **Overlay preview**, each with **Open window** (`POST /api/view/open`), **Open in browser** (`POST /api/view/browser`), and **Copy composer URL** / **Copy triggers URL** / **Copy overlay URL**; then Settings, Help → `POST /api/help`, Close → `POST /api/view/close`, Quit, version. Canvas 720p / 1080p (writes `canvas_w/h`); grid toggles (thirds, center, safe — composer-only, not drawn in OBS); Snap (default on); bar **Triggers** and **Overlay preview** (`POST /api/view/open`); each carries a **Copy triggers URL** / **Copy overlay URL** icon; **Stop all**; OBS pill (red down / olive up). Pill click opens Settings on OBS. Status line for copy/fire/stop/errors.
 
 **Settings** is a blur modal with left nav, not a workspace tab. **OBS:** host, port, password, Browser Source name, OBS canvas size + **Match OBS** (writes `canvas_w/h` from `GetVideoSettings` `baseWidth`/`baseHeight`; disabled if offline), scene checkboxes, stack **Front** / **Back**, **Create / update Browser Source**. Save on close (`PUT /api/settings`); writing `obs_host` / `obs_port` / `obs_password` kicks the websocket so a new password is used immediately. **App:** Run at login; Open at start (Composer, Triggers, Overlay preview); fire token. No Connect/Disconnect UI — background reconnect. No scene Switch.
 
@@ -494,7 +496,7 @@ Overlay page: vanilla `web/overlay/index.html` (+ css/js). No frameworks. Transp
 
 ## Triggers
 
-Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`. Vanilla. Compact list, not the composer plot. No Pixi, no settings, no scene picker. Tabler icons from `/composer/icons.svg`. WebView ~640×760. `GET /board` and `/board/` 301 to `/triggers/`.
+Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`, plus `web/shared/menu.js`. Vanilla. Compact list, not the composer plot. No Pixi. Same file menu as Composer, including Settings. Tabler icons from `/composer/icons.svg`. WebView ~640×760. `GET /board` and `/board/` 301 to `/triggers/`.
 
 List **top-level** slots only (a group is one row; members are not fireable). Disabled slots stay on the list, dimmed; Fire still 404s.
 
@@ -599,9 +601,11 @@ Not in product: OBS hotkeys, Media Sources, auto hide of this source, vendor req
 
 Embedded `cmd/hesh-ups/icon.ico` (from `just icon` / `assets/logo.png`) for the tray notification glyph. Exe PE icon is `rsrc_windows_amd64.syso`. WebView windows use that PE icon (`WindowOptions.IconId`, not the default app glyph). Caption and page `<title>` are `Composer | Hesh Ups`, `Triggers | Hesh Ups`, `Overlay preview | Hesh Ups`. Menu items set Tabler `.ico` from `cmd/hesh-ups/icons/` via `MenuItem.SetIcon`. Overlay page has no chrome icons.
 
-- **Composer** ▸ **Open window** — WebView `http://127.0.0.1:{port}/composer/` (maximized, restore ~1280×800), caption `Composer | Hesh Ups`; tray start if `open_composer`. **Open in browser** — same URL in the system browser
-- **Triggers** ▸ **Open window** — WebView `http://127.0.0.1:{port}/triggers/` (~640×760), caption `Triggers | Hesh Ups`; tray start if `open_triggers`. **Open in browser** — same URL in the system browser
-- **Overlay preview** ▸ **Open window** — WebView `/overlay/` (1280×720 unless canvas fits), caption `Overlay preview | Hesh Ups`; tray start if `open_overlay`. **Open in browser** — same URL in the system browser
+- **Composer** — **Open window**. WebView `http://127.0.0.1:{port}/composer/` (maximized, restore ~1280×800), caption `Composer | Hesh Ups`; tray start if `open_composer`
+- **Triggers** — **Open window**. WebView `http://127.0.0.1:{port}/triggers/` (~640×760), caption `Triggers | Hesh Ups`; tray start if `open_triggers`
+- **Overlay preview** — **Open window**. WebView `/overlay/` (1280×720 unless canvas fits), caption `Overlay preview | Hesh Ups`; tray start if `open_overlay`
+
+**Open in browser** for those three URLs is the file menu, not a tray submenu.
 - **OBS: connected** / **OBS: disconnected** — label
 - **Run at login** — checkable; same as settings `autostart`
 - **Open data folder** — Explorer on `%APPDATA%\hesh-ups`

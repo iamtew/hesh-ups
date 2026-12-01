@@ -24,9 +24,9 @@ If it does:
 
 ## Tray
 
-- Composer — place the boxes. Opens at start. **Open window** or **Open in browser** if you closed it. Bar **Triggers** / **Overlay preview** open those windows.
-- Triggers — Fire, Stop, and copy the links. **Open window** or **Open in browser**
-- Overlay preview — what OBS shows. Empty until something fires. **Open window** or **Open in browser**
+- Composer — place the boxes. Opens at start. Click the tray item if you closed it. Bar **Triggers** / **Overlay preview** open those windows. The brand menu can **Open window**, **Open in browser**, or copy each page URL.
+- Triggers — Fire, Stop, and copy the links. Click the tray item. Same brand menu as Composer.
+- Overlay preview — what OBS shows. Empty until something fires. Click the tray item.
 - OBS connected / disconnected
 - Run at login
 - Open data folder
