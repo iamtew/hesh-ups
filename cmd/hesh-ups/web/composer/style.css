@@ -166,6 +166,8 @@ body.admin input[type="checkbox"] { width: auto; }
 #inspector .geom .span { grid-column: 1 / -1; }
 #inspector .unit-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 #inspector .unit-row input { flex: 1; min-width: 0; width: auto; }
+#inspector .unit-row input[type="range"] { flex: 1; padding: 0; accent-color: var(--accent); }
+#inspector .unit-row input[type="number"] { flex: none; width: 4.6em; }
 #inspector .unit { flex: none; color: var(--muted); font-size: 12px; }
 #inspector .color-fields { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 #inspector .color-swatch {

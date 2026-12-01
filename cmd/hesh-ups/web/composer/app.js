@@ -683,6 +683,19 @@
     return saveSlot(s);
   }
 
+  function resetConfetti(s) {
+    var look = s.look || {};
+    look.aim = 270;
+    look.spread = 50;
+    look.density = 80;
+    look.speed = 900;
+    look.size = 10;
+    look.colors = MARKS.slice();
+    s.look = look;
+    s.playback = "once";
+    return saveSlot(s);
+  }
+
   function resetMotion(s) {
     var look = s.look || {};
     look.motion = "fade";
@@ -1714,10 +1727,19 @@
     persistLookNow();
   }
 
+  function sliderRow(id, label, value, min, max, unitHtml) {
+    return '<label class="span">' + label +
+      '<span class="unit-row">' +
+      '<input id="' + id + '-range" type="range" min="' + min + '" max="' + max + '" step="1" value="' + value + '" data-for="' + id + '">' +
+      '<input id="' + id + '" type="number" min="' + min + '" max="' + max + '" step="1" value="' + value + '">' +
+      (unitHtml || "") +
+      "</span></label>";
+  }
+
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
     if (open == null) open = openDefault;
-    var reset = (id === "font" || id === "motion")
+    var reset = (id === "font" || id === "motion" || id === "confetti")
       ? '<button type="button" class="insp-reset" data-reset="' + id + '" title="Reset" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
@@ -1781,11 +1803,11 @@
       html += inspSec("font", "Font",
         fontPickerHtml(lk.font || "inter") +
         '<div class="geom">' +
-        '<label>Size <span class="unit-row"><input id="f-font-size" type="number" min="8" max="400" value="' + (lk.font_size || 24) + '"><span class="unit">pt</span></span></label>' +
+        sliderRow("f-font-size", "Size", lk.font_size || 24, 8, 400, '<span class="unit">pt</span>') +
         '<label>Weight <select id="f-font-weight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select></label>' +
         colorRow("f-fill", "Fill", lk.fill || "#ffffff") +
         colorRow("f-stroke", "Stroke", lk.stroke || "#111111") +
-        '<label>Stroke w <input id="f-stroke-w" type="number" min="0" max="20" value="' + (lk.stroke_w != null ? lk.stroke_w : 3) + '"></label>' +
+        sliderRow("f-stroke-w", "Stroke w", lk.stroke_w != null ? lk.stroke_w : 3, 0, 20) +
         '<label>Align <select id="f-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>' +
         '<label>V align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
         '<label class="span">Fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option></select></label>' +
@@ -1797,7 +1819,7 @@
         '<label>Existing <select id="f-media"></select></label>';
       if (kind === "video" || kind === "audio") {
         mediaInner += '<label>Playback <select id="f-play"><option>once</option><option>loop</option></select></label>' +
-          '<label>Volume <input id="f-vol" type="number" min="0" max="100" value="' + s.volume + '"></label>';
+          sliderRow("f-vol", "Volume", s.volume, 0, 100);
       }
       html += inspSec("media", "Media", mediaInner, true);
     }
@@ -1815,11 +1837,11 @@
       html += inspSec("confetti", "Confetti",
         '<div class="mark-row">Palette</div><div class="palette">' + chips + "</div>" +
         '<div class="geom">' +
-        '<label>Density <input id="f-density" type="number" min="1" max="400" value="' + ck.density + '"></label>' +
-        '<label>Spread <span class="unit-row"><input id="f-spread" type="number" min="1" max="180" value="' + ck.spread + '"><span class="unit">°</span></span></label>' +
-        '<label>Aim <span class="unit-row"><input id="f-aim" type="number" min="0" max="359" value="' + ck.aim + '"><span class="unit">°</span></span></label>' +
-        '<label>Speed <span class="unit-row"><input id="f-speed" type="number" min="100" max="3000" value="' + ck.speed + '"><span class="unit">px/s</span></span></label>' +
-        '<label>Size <span class="unit-row"><input id="f-size" type="number" min="4" max="32" value="' + ck.size + '"><span class="unit">px</span></span></label>' +
+        sliderRow("f-density", "Density", ck.density, 1, 400) +
+        sliderRow("f-spread", "Spread", ck.spread, 1, 180, '<span class="unit">°</span>') +
+        sliderRow("f-aim", "Aim", ck.aim, 0, 359, '<span class="unit">°</span>') +
+        sliderRow("f-speed", "Speed", ck.speed, 100, 3000, '<span class="unit">px/s</span>') +
+        sliderRow("f-size", "Size", ck.size, 4, 32, '<span class="unit">px</span>') +
         '<label class="span">Playback <select id="f-play"><option value="once">once</option><option value="loop">loop</option></select></label>' +
         "</div>" +
         '<p class="muted">0° points right, clockwise. A new cannon starts at 270°, 12 o\'clock. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
@@ -2148,6 +2170,7 @@
     else if (sec === "color") resetColor(s);
     else if (sec === "primary" || sec === "accent") resetThemeColor(s, sec);
     else if (sec === "motion") resetMotion(s);
+    else if (sec === "confetti") resetConfetti(s);
   }, true);
   inspector.addEventListener("toggle", function (e) {
     var el = e.target;
@@ -2157,8 +2180,22 @@
     inspOpen[id] = el.open;
     saveInspOpen();
   }, true);
+  function syncSlider(el) {
+    var forId = el.getAttribute && el.getAttribute("data-for");
+    if (forId) {
+      var num = document.getElementById(forId);
+      if (num) num.value = el.value;
+      return forId;
+    }
+    if (el.id) {
+      var range = document.getElementById(el.id + "-range");
+      if (range && el.type === "number") range.value = el.value;
+    }
+    return el.id;
+  }
+
   inspector.addEventListener("input", function (e) {
-    var id = e.target.id;
+    var id = syncSlider(e.target);
     if (id === "f-fill" || id === "f-stroke" || id === "f-primary" || id === "f-accent") {
       if (!lookHexOK(e.target.value)) return;
       setLookColor(id, e.target.value, false);
@@ -2186,15 +2223,16 @@
     }
     if (e.target.id === "f-id") return;
     if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
+    var field = syncSlider(e.target);
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1 };
-    if (!persistIds[e.target.id]) return;
+    if (!persistIds[field]) return;
     var s = slotById(sel);
     if (!s) return;
     var body = readForm(s);
     if (!body) return;
-    if (e.target.id === "f-kind") {
+    if (field === "f-kind") {
       if (body.media_kind === "text" && !body.text_template) body.text_template = "New slot";
       if (body.media_kind !== "text") body.text_template = "";
       if (body.media_kind === "text" || body.media_kind === "group") body.media_path = "";
