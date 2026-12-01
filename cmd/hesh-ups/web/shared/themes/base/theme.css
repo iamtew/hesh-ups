@@ -10,12 +10,18 @@
      .popup[data-theme="…"]
        .banner-content.theme-panel
          .banner-text
-   Look (font, size, fill, stroke) is set on .banner-text. This file paints the plate. */
+   Look (font, size, fill, stroke) is set on .banner-text. This file paints the plate.
+
+   Primary and Accent: the app sets --primary and --accent on .popup when the
+   operator picks them. Define both here (these are the defaults) and use them
+   in the plate. A copied theme keeps the same two variables. */
 
 /* Colors for this plate. --banner-* is what the app shell reads. */
 .popup[data-theme="base"] {
-  --base-plate: rgba(8, 10, 14, 0.92);
-  --base-rail: #e7e4dc;
+  --primary: #080a0e;
+  --accent: #e7e4dc;
+  --base-plate: color-mix(in srgb, var(--primary) 92%, transparent);
+  --base-rail: var(--accent);
   --base-hairline: rgba(255, 255, 255, 0.35);
   --banner-bg: var(--base-plate);
   --banner-border: transparent;

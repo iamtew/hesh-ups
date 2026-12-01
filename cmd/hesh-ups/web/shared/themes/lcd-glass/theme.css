@@ -5,11 +5,13 @@
    plus a tiny staggered readout tear on title/message (CSS only). */
 
 .popup[data-theme="lcd-glass"] {
+  --primary: #0e223e;
+  --accent: #305c90;
   --lcd-text-primary: #e0fefe;
   --lcd-text-base: #eee;
 
-  --lcd-glass-grad-a: rgba(14, 34, 62, 0.55);
-  --lcd-glass-grad-b: rgba(48, 92, 144, 0.28);
+  --lcd-glass-grad-a: color-mix(in srgb, var(--primary) 55%, transparent);
+  --lcd-glass-grad-b: color-mix(in srgb, var(--accent) 28%, transparent);
   --lcd-glass-border: rgba(170, 220, 255, 0.22);
   --lcd-glass-inset-highlight: rgba(255, 255, 255, 0.18);
   --lcd-glass-shadow: rgba(0, 0, 0, 0.25);

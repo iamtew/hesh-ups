@@ -3,11 +3,13 @@
    Pulse: themes/sesh-glass-old/theme.js writes --theme-text-shadow on the panel (or an ancestor). */
 
 .popup[data-theme="sesh-glass-old"] {
+  --primary: #f20d0d;
+  --accent: #e5f20d;
   --sesh-text-primary: #fff6e8;
   --sesh-text-base: #eee;
 
-  --sesh-glass-old-grad-a: rgba(242, 13, 13, 0.72);
-  --sesh-glass-old-grad-b: rgba(229, 242, 13, 0.5);
+  --sesh-glass-old-grad-a: color-mix(in srgb, var(--primary) 72%, transparent);
+  --sesh-glass-old-grad-b: color-mix(in srgb, var(--accent) 50%, transparent);
   --sesh-glass-old-border: rgba(255, 230, 90, 0.32);
   --sesh-glass-old-inset-highlight: rgba(255, 255, 255, 0.18);
   --sesh-glass-old-shadow: rgba(0, 0, 0, 0.25);
@@ -24,8 +26,8 @@
   --sesh-aberration-soft: rgba(242, 13, 13, 0.35);
 
   /* Opposite of glass gradient (#E5F20D → #F20D0D), masked into Ben-Day dots */
-  --sesh-halftone-grad-a: #e5f20d;
-  --sesh-halftone-grad-b: #f20d0d;
+  --sesh-halftone-grad-a: var(--accent);
+  --sesh-halftone-grad-b: var(--primary);
   --sesh-halftone-size-x: 22px;
   --sesh-halftone-size-y: 19px;
   --sesh-halftone-radius: 5.5px;
