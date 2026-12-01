@@ -64,6 +64,7 @@
       t.style.whiteSpace = "nowrap";
       t.style.textOverflow = "ellipsis";
       t.style.maxHeight = "100%";
+      refitWhenFontsReady(host, look);
       return;
     }
     t.style.textOverflow = "clip";
@@ -73,15 +74,26 @@
       wrapTicker(t);
       var tfs = fillHeight(t, boxEl, size, sw);
       paceTicker(t, innerBox(boxEl), tfs);
+      refitWhenFontsReady(host, look);
       return;
     }
     unwrapTicker(t);
     t.style.whiteSpace = "normal";
-    if (fit !== "shrink") return;
+    if (fit !== "shrink") {
+      refitWhenFontsReady(host, look);
+      return;
+    }
     var fs = fillHeight(t, boxEl, size, sw);
     while (fs > 8 && (t.scrollHeight > boxEl.clientHeight + 1 || t.scrollWidth > boxEl.clientWidth + 1)) {
       fs--;
       t.style.fontSize = fs + "px";
+    }
+    refitWhenFontsReady(host, look);
+  }
+
+  function refitWhenFontsReady(host, look) {
+    if (document.fonts && document.fonts.status !== "loaded") {
+      document.fonts.ready.then(function () { applyLook(host, look); });
     }
   }
 
