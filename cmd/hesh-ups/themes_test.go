@@ -84,7 +84,7 @@ func TestDropInTheme(t *testing.T) {
 }
 
 func TestThemeColorVars(t *testing.T) {
-	for _, id := range []string{"base", "lcd-glass", "sesh-glass", "sesh-glass-old", "3026-d3c0"} {
+	for _, id := range []string{"base", "lcd-glass", "sesh-glass", "sesh-glass-old", "3026-d3c0", "aurora"} {
 		b, err := os.ReadFile(filepath.Join("web", "shared", "themes", id, "theme.css"))
 		if err != nil {
 			t.Fatal(err)
