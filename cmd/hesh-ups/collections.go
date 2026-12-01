@@ -44,6 +44,51 @@ func (s *Server) getCollection(id string) (Collection, bool) {
 	return c, true
 }
 
+// rejectStaleCollection stops a save from the collection that was on the screen
+// from landing after a switch. Empty means an older client; those writes still apply.
+func (s *Server) rejectStaleCollection(w http.ResponseWriter, id string) bool {
+	if id == "" || id == s.activeCollection() {
+		return false
+	}
+	writeErr(w, 409, "collection_changed", "collection changed")
+	return true
+}
+
+// ensureActiveCollection points a dangling active id at a real collection.
+// Stickies for the missing id are dropped so they cannot come back on the wrong set.
+func (s *Server) ensureActiveCollection() {
+	if _, ok := s.getCollection(s.activeCollection()); ok {
+		return
+	}
+	cols, err := s.listCollections()
+	if err != nil || len(cols) == 0 {
+		return
+	}
+	_, _ = s.db.Exec(`DELETE FROM visible`)
+	_ = s.setSetting("active_collection", cols[0].ID)
+	s.setCanvas(cols[0].CanvasW, cols[0].CanvasH)
+}
+
+func (s *Server) labelTaken(label, exceptID string) bool {
+	var id string
+	err := s.db.QueryRow(`SELECT id FROM collections WHERE id<>? AND lower(label)=lower(?)`, exceptID, strings.TrimSpace(label)).Scan(&id)
+	return err == nil
+}
+
+// nextCollection is the following row in the same order as the list, wrapping.
+func (s *Server) nextCollection(id string) (Collection, bool) {
+	cols, err := s.listCollections()
+	if err != nil || len(cols) < 2 {
+		return Collection{}, false
+	}
+	for i, c := range cols {
+		if c.ID == id {
+			return cols[(i+1)%len(cols)], true
+		}
+	}
+	return cols[0], true
+}
+
 func (s *Server) collectionTaken(id string) bool {
 	var n int
 	return s.db.QueryRow(`SELECT 1 FROM collections WHERE id=?`, id).Scan(&n) == nil
@@ -87,6 +132,9 @@ func (s *Server) renameCollection(id, label string) (Collection, int, string, st
 	label = strings.TrimSpace(label)
 	if label == "" {
 		return Collection{}, 400, "invalid_collection", "invalid collection"
+	}
+	if s.labelTaken(label, id) {
+		return Collection{}, 400, "invalid_collection", "name taken"
 	}
 	if _, err := s.db.Exec(`UPDATE collections SET label=? WHERE id=?`, label, id); err != nil {
 		return Collection{}, 500, "error", err.Error()
@@ -152,7 +200,13 @@ func (s *Server) deleteCollection(id string) (int, string, string) {
 		return 400, "invalid_collection", "last collection"
 	}
 	if s.activeCollection() == id {
-		return 400, "invalid_collection", "active collection"
+		next, ok := s.nextCollection(id)
+		if !ok {
+			return 400, "invalid_collection", "last collection"
+		}
+		if code, key, msg := s.activateCollection(next.ID); code != 200 {
+			return code, key, msg
+		}
 	}
 	tx, err := s.db.Begin()
 	if err != nil {

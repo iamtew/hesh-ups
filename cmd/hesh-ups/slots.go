@@ -67,6 +67,7 @@ type Slot struct {
 	Theme        string     `json:"theme"`
 	Look         Look       `json:"look"`
 	YouTube      string     `json:"youtube"`
+	CollectionID string     `json:"collection_id,omitempty"`
 	Visible      bool       `json:"visible,omitempty"`
 	Text         string     `json:"text,omitempty"`
 	Links        *slotLinks `json:"links,omitempty"`

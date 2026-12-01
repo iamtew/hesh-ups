@@ -78,6 +78,7 @@ func NewServer(dbPath, version string) (*Server, error) {
 	}
 	s.hub.onEnded = s.ended
 	s.obs = newOBS(s)
+	s.ensureActiveCollection()
 	s.restoreVisible()
 	return s, nil
 }
@@ -443,6 +444,9 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid_slot", "id mismatch")
 		return
 	}
+	if s.rejectStaleCollection(w, sl.CollectionID) {
+		return
+	}
 	if sl.Playback == "" {
 		sl.Playback = "once"
 	}
@@ -494,6 +498,9 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteSlot(w http.ResponseWriter, r *http.Request) {
+	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+		return
+	}
 	id := r.PathValue("id")
 	if sl, ok := s.getSlot(id); ok && sl.ParentID != "" {
 		s.hide(sl.ParentID, "delete")
@@ -507,6 +514,9 @@ func (s *Server) handleDeleteSlot(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDuplicateSlot(w http.ResponseWriter, r *http.Request) {
+	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+		return
+	}
 	sl, code, key, msg := s.duplicateSlot(r.PathValue("id"))
 	if code != 200 {
 		writeErr(w, code, key, msg)

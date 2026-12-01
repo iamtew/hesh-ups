@@ -129,6 +129,7 @@ Every error JSON is:
 | `unknown_collection` | 404 |
 | `invalid_slot` / `reserved_id` / `empty_slot` / `bad_media` / `too_large` | 400 |
 | `invalid_collection` | 400 |
+| `collection_changed` | 409 |
 | `unauthorized` | 401 |
 | `input_wrong_kind` | 409 |
 | `not_visible` | 409 |
@@ -423,21 +424,21 @@ Update that graphic: `GET /api/popup/follow/update?user=Bea`.
 
 `GET /api/themes` — `[{id, name}]`. `plain` first (built in, no folder), then every discovered id. A folder counts when it has `theme.css`. `theme.json` `name` is the label; missing json uses the id. `example.html` in the Base folder is a static preview of the same markup; the app does not load it. A data-dir folder with the same id replaces the shipped theme. Unknown `theme` on `PUT /api/slots/{id}` is `400`. Omitted `theme` on a text slot is `base`. Other kinds store `plain`.
 
-`PUT /api/slots/{id}` — upsert one slot (JSON body = columns; if body has `id` it must match the URL). Invalid slug, reserved id, `media_kind`, `playback`, `theme`, `look`, bad `parent_id`, or empty payload for that kind → `400`.
+`PUT /api/slots/{id}` — upsert one slot (JSON body = columns; if body has `id` it must match the URL). Invalid slug, reserved id, `media_kind`, `playback`, `theme`, `look`, bad `parent_id`, or empty payload for that kind → `400`. Body `collection_id`, when set, must be the active collection; otherwise `409` `collection_changed` and nothing is written. Omitted `collection_id` still saves.
 
-`POST /api/slots/{id}/duplicate` — copy a **top-level** slot (offset 24px). The copy's id is the slug of `{label} copy`, then `{label} copy 2`, and so on if that id is taken. Groups copy children with new ids. Member id → `404` `unknown_slot`. Response is the new slot.
+`POST /api/slots/{id}/duplicate` — copy a **top-level** slot (offset 24px). The copy's id is the slug of `{label} copy`, then `{label} copy 2`, and so on if that id is taken. Groups copy children with new ids. Member id → `404` `unknown_slot`. Response is the new slot. Query `collection`, when set and not active, is `409` `collection_changed`.
 
-`DELETE /api/slots/{id}` — remove slot; if visible, stop first. Deleting a group also deletes its children. Both deletes stay inside the active collection.
+`DELETE /api/slots/{id}` — remove slot; if visible, stop first. Deleting a group also deletes its children. Both deletes stay inside the active collection. Query `collection`, when set and not active, is `409` `collection_changed`.
 
 `POST /api/collections` — body `{"label":"Night"}`. Empty collection, not activated. Id is the slug of the label; a taken id becomes `Night 2`. Bad or empty label → `400` `invalid_collection`.
 
-`PUT /api/collections/{id}` — body `{"label"}`. Renames. Id stays. Unknown → `404` `unknown_collection`.
+`PUT /api/collections/{id}` — body `{"label"}`. Renames. Id stays. A label another collection already has → `400` `invalid_collection` (`name taken`). Unknown → `404` `unknown_collection`.
 
 `POST /api/collections/{id}/duplicate` — copy every slot (same slot ids, shared media paths) and the canvas into `{label} copy`, then `{label} copy 2`. Not activated.
 
 `POST /api/collections/{id}/activate` — Stop all, set active, copy that canvas into `canvas_w` / `canvas_h`, broadcast overlay config. Already active does not stop. Unknown → `404` `unknown_collection`.
 
-`DELETE /api/collections/{id}` — delete that collection and its slots. Media files stay. `400` `invalid_collection` if it is active (`active collection`) or the only one (`last collection`).
+`DELETE /api/collections/{id}` — delete that collection and its slots. Media files stay. The last collection is `400` `invalid_collection` (`last collection`). Deleting the one that is on switches to the next collection in the list first (Stop all, that canvas), then deletes. A missing `active_collection` on startup is pointed at the first collection, and its sticky rows are dropped.
 
 `GET /api/media` — `{"files":[{"path":"logo.png","kind":"image"}]}` from the `media/` directory (no table).
 

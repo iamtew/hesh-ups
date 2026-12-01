@@ -2154,7 +2154,14 @@ func TestStateLinks(t *testing.T) {
 }
 
 func TestCollections(t *testing.T) {
-	_, ts := testSrv(t)
+	s, ts := testSrv(t)
+	if err := s.setSetting("active_collection", "gone"); err != nil {
+		t.Fatal(err)
+	}
+	s.ensureActiveCollection()
+	if s.activeCollection() != "main" {
+		t.Fatal(s.activeCollection())
+	}
 	put := func(text string) {
 		t.Helper()
 		res, b := doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
@@ -2229,8 +2236,32 @@ func TestCollections(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(string(b), "Other Ada") {
 		t.Fatal(res.StatusCode, string(b))
 	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Stale {user}", "playback": "once", "volume": 100, "enabled": true,
+		"collection_id": "main",
+	})
+	if res.StatusCode != 409 || !strings.Contains(string(b), "collection changed") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
+	if res.StatusCode != 200 || !strings.Contains(string(b), "Other Ada") || strings.Contains(string(b), "Stale") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/collections/main", map[string]string{"label": "Main copy"})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "name taken") {
+		t.Fatal(res.StatusCode, string(b))
+	}
 	res, b = doJSON(t, "DELETE", ts+"/api/collections/main-copy", nil)
-	if res.StatusCode != 400 {
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if st["collection"].(map[string]any)["id"] != "night" {
+		t.Fatal(st["collection"])
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
+	if res.StatusCode != 404 {
 		t.Fatal(res.StatusCode, string(b))
 	}
 	res, b = doJSON(t, "DELETE", ts+"/api/collections/main", nil)
@@ -2238,10 +2269,6 @@ func TestCollections(t *testing.T) {
 		t.Fatal(res.StatusCode, string(b))
 	}
 	res, b = doJSON(t, "DELETE", ts+"/api/collections/night", nil)
-	if res.StatusCode != 200 {
-		t.Fatal(res.StatusCode, string(b))
-	}
-	res, b = doJSON(t, "DELETE", ts+"/api/collections/main-copy", nil)
 	if res.StatusCode != 400 || !strings.Contains(string(b), "last collection") {
 		t.Fatal(res.StatusCode, string(b))
 	}

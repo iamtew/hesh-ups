@@ -141,7 +141,14 @@
           canvasH = msg.canvas.h;
         }
         fitCanvas();
-        Object.keys(nodes).forEach(place);
+        Object.keys(nodes).forEach(function (id) {
+          if (slots[id]) {
+            place(id);
+            return;
+          }
+          if (nodes[id].parentNode) nodes[id].parentNode.removeChild(nodes[id]);
+          delete nodes[id];
+        });
         return;
       }
       if (msg.type === "snapshot") {

@@ -244,10 +244,17 @@
       (s.slots || []).forEach(function (sl) {
         sl.enabled = sl.enabled !== false && sl.enabled !== 0 && sl.enabled !== "0";
       });
+      var prevCol = state.collection && state.collection.id;
+      var nextCol = s.collection && s.collection.id;
+      var switched = prevCol && nextCol && prevCol !== nextCol;
       var draft = null;
-      if (!textOverlay.hidden) {
+      if (!switched && !textOverlay.hidden) {
         var src = document.getElementById("text-source");
         if (src) draft = src.value;
+      }
+      if (switched) {
+        textOverlay.hidden = true;
+        if (sel && !(s.slots || []).some(function (sl) { return sl.id === sel; })) sel = null;
       }
       state = s;
       if (draft != null && sel) {
@@ -260,7 +267,13 @@
     });
   }
 
+  function collectionQuery() {
+    if (!state.collection || !state.collection.id) return "";
+    return "?collection=" + encodeURIComponent(state.collection.id);
+  }
+
   function putSlot(slot) {
+    if (state.collection && state.collection.id) slot.collection_id = state.collection.id;
     return fetch("/api/slots/" + encodeURIComponent(slot.id), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -503,7 +516,7 @@
           });
         });
         return chain.then(function () {
-          return fetch("/api/slots/" + encodeURIComponent(from), { method: "DELETE" });
+          return fetch("/api/slots/" + encodeURIComponent(from) + collectionQuery(), { method: "DELETE" });
         });
       }).then(function () {
         sel = body.id;
@@ -1081,7 +1094,7 @@
         chain = chain.then(function () { return putSlot(sl); });
       });
       return chain.then(function () {
-        return fetch("/api/slots/" + encodeURIComponent(g.id), { method: "DELETE" });
+        return fetch("/api/slots/" + encodeURIComponent(g.id) + collectionQuery(), { method: "DELETE" });
       }).then(function () {
         sel = nextSel;
         return load();
@@ -2002,6 +2015,7 @@
         media_kind: "text", media_path: "", text_template: "New slot", playback: "once",
         duration_ms: dur, volume: 100, enabled: true, parent_id: parentId, theme: "base",
         look: { mark: nextMark() },
+        collection_id: state.collection && state.collection.id,
       }),
     }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
@@ -2014,7 +2028,7 @@
   document.getElementById("dup-slot").addEventListener("click", function () {
     var s = slotById(sel);
     if (!s || s.parent_id) return;
-    fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate", { method: "POST" }).then(function (r) {
+    fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate" + collectionQuery(), { method: "POST" }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       return r.json().then(function (sl) {
         sel = sl.id;
@@ -2026,7 +2040,7 @@
   document.getElementById("del-slot").addEventListener("click", function () {
     var s = slotById(sel);
     if (!s) return;
-    fetch("/api/slots/" + encodeURIComponent(s.id), { method: "DELETE" }).then(function () { sel = null; return load(); });
+    fetch("/api/slots/" + encodeURIComponent(s.id) + collectionQuery(), { method: "DELETE" }).then(function () { sel = null; return load(); });
   });
 
   function openSurface(surface) {
@@ -2252,6 +2266,7 @@
         downBanner.hidden = true;
         return r.json();
       }).then(function (s) {
+        if (window.heshPaintCollection) window.heshPaintCollection(s);
         var next = s.collection && s.collection.id;
         var cur = state.collection && state.collection.id;
         if (next && cur && next !== cur) {

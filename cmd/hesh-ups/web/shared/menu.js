@@ -115,12 +115,16 @@
   });
 
   var activeCollection = { id: "main", label: "Main" };
+  var collectionLive = false;
+  var collectionCount = 1;
 
   window.heshPaintCollection = function (s) {
     var sel = document.getElementById("collection");
     if (!sel || !s) return;
     if (s.collection && s.collection.id) activeCollection = s.collection;
+    collectionLive = (s.slots || []).some(function (sl) { return !!sl.visible; });
     var cols = s.collections || [];
+    collectionCount = cols.length;
     var same = sel.options.length === cols.length;
     for (var i = 0; same && i < cols.length; i++) {
       if (sel.options[i].value !== cols[i].id || sel.options[i].textContent !== cols[i].label) same = false;
@@ -160,7 +164,15 @@
   var colSel = document.getElementById("collection");
   if (colSel) {
     colSel.addEventListener("change", function () {
-      collectionCall("/api/collections/" + encodeURIComponent(colSel.value) + "/activate", "POST");
+      var next = colSel.value;
+      var prev = activeCollection.id;
+      if (!next || next === prev) return;
+      var label = colSel.options[colSel.selectedIndex] ? colSel.options[colSel.selectedIndex].textContent : next;
+      if (collectionLive && !window.confirm("Switch to " + label + "? Popups on air will stop.")) {
+        colSel.value = prev;
+        return;
+      }
+      collectionCall("/api/collections/" + encodeURIComponent(next) + "/activate", "POST");
     });
   }
   document.getElementById("file-col-new").addEventListener("click", function () {
@@ -180,8 +192,12 @@
   });
   document.getElementById("file-col-delete").addEventListener("click", function () {
     hideMenu();
+    if (collectionCount < 2) {
+      note("Can't delete the last collection");
+      return;
+    }
     var name = activeCollection.label || "this collection";
-    if (!window.confirm("Delete collection " + name + "? Its popups are removed. Media files stay.")) return;
+    if (!window.confirm("Delete collection " + name + "? Its popups are removed. Another collection is switched on, and popups on air will stop. Media files stay.")) return;
     collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "DELETE");
   });
 
