@@ -618,6 +618,37 @@ func TestR17Ended(t *testing.T) {
 	_ = c.Write(context.Background(), websocket.MessageText, []byte(`{"type":"ended","slot":"nope"}`))
 }
 
+func TestStaleTimerDoesNotHideNewTake(t *testing.T) {
+	s, ts := testSrv(t)
+	doJSON(t, "PUT", ts+"/api/slots/logo", map[string]any{
+		"id": "logo", "label": "Logo", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi", "playback": "once",
+		"duration_ms": 5000, "volume": 100, "enabled": true,
+	})
+	doJSON(t, "POST", ts+"/api/popup/logo", nil)
+	doJSON(t, "POST", ts+"/api/popup/logo", nil)
+	s.mu.Lock()
+	cur := s.seq["logo"]
+	s.mu.Unlock()
+	s.hideSeq("logo", "duration", cur-1)
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	if !slotVisible(st, "logo") {
+		t.Fatal("stale duration hid the new take")
+	}
+	s.hideSeq("logo", "duration", cur)
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "logo") {
+		t.Fatal("matching duration left it up")
+	}
+	doJSON(t, "POST", ts+"/api/popup/logo", nil)
+	s.hide("logo", "")
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "logo") {
+		t.Fatal("stop left it up")
+	}
+}
+
 func TestDurationHoldsEnded(t *testing.T) {
 	s, ts := testSrv(t)
 	os.WriteFile(filepath.Join(s.mediaDir, "clip.webm"), []byte("x"), 0644)

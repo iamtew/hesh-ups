@@ -310,7 +310,7 @@ Media library is the `media/` directory (`GET /api/media` lists it). No extra ta
 3. Connect obs-websocket in the background; reconnect with backoff. Tray/composer show connected or not. Tests MUST NOT start systray or WebView. Tray start opens **Open window** for each of Composer, Triggers, Overlay preview when that setting is on (`open_composer` default on; the other two default off). Closing a window does not reopen it.
 4. Overlay clients subscribe to `/ws`. On connect: send `config` (canvas + all slots) then `snapshot` (currently visible).
 5. Fire: reject if `enabled=0` (`404` `unknown_slot` — URL dead while the eye is off). Merge vars, render text, bump `seq`, mark visible, log, broadcast `show` (include `volume`). Duration timer if set. Retrigger restarts media, text, `seq`, timer. Persist/delete `visible` per table rules. **Update**: same merge as fire except `duration_ms` is ignored; slot must already be in `live` (`409` `not_visible` otherwise); keep `seq` and the timer; rewrite sticky `visible` text/media; log `update`; broadcast `update`. Stop / stop_all / duration / matching `ended` clear memory, `visible` row, and broadcast.
-6. Overlay sends `{"type":"ended","slot":"logo","seq":3}` when play-once video/audio finishes. Server stops only if that slot is visible and `seq` matches the last fire.
+6. Overlay sends `{"type":"ended","slot":"logo","seq":3}` when play-once video/audio finishes. Server stops only if that slot is visible and `seq` matches the last fire. The check and the delete are one step. A duration timer is the same rule: it stops only the take that started it. A retrigger that already bumped `seq` stays up.
 
 Assets: files under `media/`, served at `GET /media/...`.
 

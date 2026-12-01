@@ -206,8 +206,9 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 		_, _ = s.db.Exec(`DELETE FROM visible WHERE slot_id=?`, id)
 		if eff != nil {
 			ms := *eff
+			armed := seq
 			s.timers[id] = time.AfterFunc(time.Duration(ms)*time.Millisecond, func() {
-				s.hide(id, "duration")
+				s.hideSeq(id, "duration", armed)
 			})
 		}
 	}
@@ -326,9 +327,21 @@ func waitEnded(sl Slot, members []showMember, eff *int) bool {
 	return hasOnce && !hasLoop
 }
 
+// hide is Stop: whatever take is up comes down.
 func (s *Server) hide(id string, reason string) {
+	s.hideIf(id, reason, 0, false)
+}
+
+// hideSeq is a duration timer or play-once ended. A retrigger that already
+// bumped seq stays up; Stop does not wait for an AfterFunc that has started.
+func (s *Server) hideSeq(id, reason string, seq int) {
+	s.hideIf(id, reason, seq, true)
+}
+
+func (s *Server) hideIf(id, reason string, seq int, match bool) {
 	s.mu.Lock()
-	if _, ok := s.live[id]; !ok {
+	lv, ok := s.live[id]
+	if !ok || (match && lv.Seq != seq) {
 		s.mu.Unlock()
 		return
 	}
@@ -364,7 +377,7 @@ func (s *Server) ended(slot string, seq int) {
 	if !wait {
 		return
 	}
-	s.hide(slot, "ended")
+	s.hideSeq(slot, "ended", seq)
 }
 
 func mediaURL(sl Slot) string {
