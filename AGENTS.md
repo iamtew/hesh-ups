@@ -24,3 +24,5 @@ Go module `github.com/iamtew/hesh-ups`. One binary: `./cmd/hesh-ups`. Pinned dep
 A live check is only the tray already on `http://127.0.0.1:18745`. Health up → use it; never start a second. Health down → skip live check (`go test` is enough); do not `just run` to fill the desk. If the Meat Bag asked you to start it, stop that same process when you are done. Do not restart because a Clanker shell died. Do not leave it running. Do not copy AppData. Do not set `HESH_UPS_DB` or `HESH_UPS_HTTP`. Do not bind another port.
 
 No `internal/` until a second binary exists. Overlay/composer/triggers stay embedded (`//go:embed all:web`). Text themes may also be read from the data dir `themes\` folder. Pages stay `docs/` on `master`.
+
+Where work runs: [docs/SPEC.md](docs/SPEC.md). Product rules stay in Go. Pages paint and take input.

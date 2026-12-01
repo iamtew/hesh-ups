@@ -63,6 +63,18 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 
 A tray click is **Open window** (WebView). **Open in browser** is in the Composer and Triggers file menu and uses the system browser on the same URLs. Every WebView is created with `--autoplay-policy=no-user-gesture-required` (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`), the same policy OBS Browser Source uses.
 
+## Where work runs
+
+The Go server is the product. Composer, Triggers, and Overlay are the desk: they paint and take input. They do not own a second copy of a rule.
+
+A rule that must match for Streamer.bot, the overlay, and both windows lives in Go. The page reads the result (`/api/state`, fire, save). That includes slot checks, template fill, YouTube classification, durations, and the trigger URLs the operator copies.
+
+A page keeps what only a browser can do: drag and snap, measured text fit and ticker, theme pixels, video and audio playback and ended, telling OBS Browser Source from a tray preview, clipboard.
+
+Typing that previews a server rule may mirror it until save. The composer slug while a label is typed matches `slotSlug`; the server still rejects a bad id on save. The text modal’s sample fill (`Ada`, the key name, or `GET /api/youtube`) is a preview of an unsaved draft.
+
+Do not add a round trip that only moves pixels.
+
 ## Defaults
 
 | Thing | Value |

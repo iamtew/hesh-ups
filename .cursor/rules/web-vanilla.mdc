@@ -9,3 +9,5 @@ alwaysApply: false
 No npm, no bundler, no interact.js. Pointer events in `app.js`.
 
 Composer uses house designer chrome (`body.admin` tokens, file menu, settings modal). Teal selection. Settings vs tools stay split: OBS/autostart in the modal, slot fields in the inspector. Inspector shows only the knobs for the slot’s kind. `PUT /api/slots/{id}` on pointerup, not per mousemove. Overlay is transparent; motion CSS (~200ms fade/slide/scale). Text banners use `/shared/` themes + look.js + vendored Pixi (no npm). A text theme folder in the data dir is served on that same path.
+
+Pages paint and take input. They do not own product rules the server already enforces (`docs/SPEC.md` Where work runs).
