@@ -1802,7 +1802,7 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if strings.Contains(comp, `id="f-reset"`) {
 		t.Fatal("duration row must not have Reset")
 	}
-	if !strings.Contains(comp, "insp-reset") || !strings.Contains(comp, `data-reset`) {
+	if !strings.Contains(comp, "insp-reset") || !strings.Contains(comp, `data-reset`) || !strings.Contains(comp, `icon("refresh")`) {
 		t.Fatal("Look Color Motion summaries have Reset")
 	}
 	if !strings.Contains(html, "/shared/vendor/iro/iro.min.js") {

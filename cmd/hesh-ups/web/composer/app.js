@@ -1272,7 +1272,7 @@
     var open = inspOpen[id];
     if (open == null) open = openDefault;
     var reset = (id === "look" || id === "color" || id === "motion")
-      ? '<button type="button" class="insp-reset" data-reset="' + id + '" aria-label="Reset ' + title + '">Reset</button>'
+      ? '<button type="button" class="insp-reset" data-reset="' + id + '" title="Reset" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
   }
