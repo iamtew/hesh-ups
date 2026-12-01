@@ -32,10 +32,11 @@ type Server struct {
 	hub      *Hub
 	obs      *obsClient
 
-	mu     sync.Mutex
-	live   map[string]liveSlot
-	seq    map[string]int
-	timers map[string]*time.Timer
+	mu       sync.Mutex
+	httpAddr string // listen host:port; link host, not the request Host
+	live     map[string]liveSlot
+	seq      map[string]int
+	timers   map[string]*time.Timer
 
 	yt *ytClient
 
@@ -91,8 +92,22 @@ func (s *Server) Serve(addr string) (net.Listener, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.mu.Lock()
+	s.httpAddr = ln.Addr().String()
+	s.mu.Unlock()
 	go http.Serve(ln, s.Handler())
 	return ln, nil
+}
+
+// linkOrigin is the listen address. Copied URLs must not follow a request Host.
+func (s *Server) linkOrigin() string {
+	s.mu.Lock()
+	addr := s.httpAddr
+	s.mu.Unlock()
+	if addr == "" || strings.ContainsAny(addr, "/\\ \t\r\n") {
+		return ""
+	}
+	return "http://" + addr
 }
 
 func (s *Server) Handler() http.Handler {
@@ -228,13 +243,17 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.mu.Unlock()
-	origin := "http://" + r.Host
+	origin := s.linkOrigin()
 	token := strings.TrimSpace(s.setting("token"))
-	for i := range slots {
-		if slots[i].ParentID != "" {
-			continue
+	stopAll := ""
+	if origin != "" {
+		stopAll = origin + "/api/popup/stop_all" + joinQuery(tokenParam(token))
+		for i := range slots {
+			if slots[i].ParentID != "" {
+				continue
+			}
+			slots[i].Links = popupLinks(origin, slots[i].ID, slots[i].YouTube, token)
 		}
-		slots[i].Links = popupLinks(origin, slots[i].ID, slots[i].YouTube, token)
 	}
 	scenes, ow, oh := s.obs.info()
 	if scenes == nil {
@@ -245,7 +264,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		"obs":      map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
 		"slots":    slots,
 		"events":   s.recentEvents(50),
-		"stop_all": origin + "/api/popup/stop_all" + joinQuery(tokenParam(token)),
+		"stop_all": stopAll,
 	})
 }
 
@@ -294,7 +313,7 @@ func joinQuery(parts ...string) string {
 }
 
 func popupLinks(origin, id, youtube, token string) *slotLinks {
-	base := origin + "/api/popup/" + id
+	base := origin + "/api/popup/" + url.PathEscape(id)
 	tok := tokenParam(token)
 	yt := youtubeParam(youtube)
 	fireQ := joinQuery(tok, "user=Ada", yt)

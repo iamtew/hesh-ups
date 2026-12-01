@@ -1,4 +1,24 @@
 (function () {
+  // Fire stays on this page. Copy keeps the absolute listen address from /api/state.
+  function popupURL(raw) {
+    if (typeof raw !== "string" || raw === "" || /[\u0000-\u0020\\]/.test(raw)) return null;
+    var u;
+    try { u = new URL(raw, location.origin); } catch (e) { return null; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (u.username || u.password || u.hash) return null;
+    if (u.pathname !== "/api/popup/stop_all" && !/^\/api\/popup\/[a-z0-9-]+(\/(update|stop))?$/.test(u.pathname)) return null;
+    return u;
+  }
+  window.heshPopupPost = function (raw) {
+    var u = popupURL(raw);
+    if (!u) return Promise.reject(new Error("links"));
+    return fetch(u.pathname + u.search, { method: "POST" });
+  };
+  window.heshPopupAbs = function (raw) {
+    var u = popupURL(raw);
+    return u ? u.href : "";
+  };
+
   var fileMenu = document.getElementById("file-menu");
   var btnFile = document.getElementById("btn-file");
   var settingsOverlay = document.getElementById("settings-overlay");

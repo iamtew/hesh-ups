@@ -1120,8 +1120,17 @@ func TestTriggersPage(t *testing.T) {
 	}
 	defer jsRes.Body.Close()
 	js, _ := io.ReadAll(jsRes.Body)
-	if !strings.Contains(string(js), "copy_update") || !strings.Contains(string(js), "Copy update URL") || !strings.Contains(string(js), ".update") {
+	if !strings.Contains(string(js), "copy_update") || !strings.Contains(string(js), "Copy update URL") || !strings.Contains(string(js), "heshPopupPost") {
 		t.Fatal("triggers must copy and POST update")
+	}
+	menuRes, err := http.Get(ts + "/shared/menu.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer menuRes.Body.Close()
+	menu, _ := io.ReadAll(menuRes.Body)
+	if !strings.Contains(string(menu), "heshPopupPost") || !strings.Contains(string(menu), "heshPopupAbs") {
+		t.Fatal("popup posts must stay on this origin")
 	}
 	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
@@ -2021,6 +2030,36 @@ func TestStateLinks(t *testing.T) {
 	}
 	if st.StopAll != pop+"stop_all"+tok {
 		t.Fatal(st.StopAll)
+	}
+	req, err := http.NewRequest("GET", origin+"/api/state", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "evil.example"
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if strings.Contains(string(body), "evil.example") || !strings.Contains(string(body), pop+"follow"+tok) {
+		t.Fatalf("host spoof %s", body)
+	}
+	odd := "a&b c!'()*~"
+	res, b = doJSON(t, "PUT", origin+"/api/settings", map[string]string{"token": odd})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, origin, "/api/state", &st)
+	var followOdd *slotLinks
+	for i := range st.Slots {
+		if st.Slots[i].ID == "follow" {
+			followOdd = st.Slots[i].Links
+		}
+	}
+	want := "token=" + encQuery(odd)
+	if followOdd == nil || !strings.Contains(followOdd.CopyFire, want) || strings.Contains(followOdd.CopyFire, " ") || strings.Contains(followOdd.Fire, "&b") {
+		t.Fatalf("token encode %+v", followOdd)
 	}
 }
 

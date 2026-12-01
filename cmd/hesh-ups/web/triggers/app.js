@@ -165,7 +165,7 @@
     if (act === "fire") {
       var fire = linksOf(id);
       if (!fire || !fire.fire) { setStatus("Fire failed"); return; }
-      fetch(fire.fire, { method: "POST" }).then(function (r) {
+      window.heshPopupPost(fire.fire).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Fired " + id);
         return load();
@@ -175,7 +175,7 @@
     if (act === "update") {
       var upd = linksOf(id);
       if (!upd || !upd.update) { setStatus("Update failed"); return; }
-      fetch(upd.update, { method: "POST" }).then(function (r) {
+      window.heshPopupPost(upd.update).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Updated " + id);
         return load();
@@ -185,7 +185,7 @@
     if (act === "stop") {
       var stop = linksOf(id);
       if (!stop || !stop.stop) { setStatus("Stop failed"); return; }
-      fetch(stop.stop, { method: "POST" }).then(function (r) {
+      window.heshPopupPost(stop.stop).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Stopped " + id);
         return load();
@@ -196,8 +196,9 @@
       var copied = linksOf(id);
       var key = act === "copy-fire" ? "copy_fire" : act === "copy-update" ? "copy_update" : "copy_stop";
       var label = act === "copy-fire" ? "Copied fire URL" : act === "copy-update" ? "Copied update URL" : "Copied stop URL";
-      if (!copied || !copied[key]) { setStatus("Copy failed"); return; }
-      copyText(copied[key]).then(function () { setStatus(label); }).catch(function () { setStatus("Copy failed"); });
+      var abs = copied && window.heshPopupAbs(copied[key]);
+      if (!abs) { setStatus("Copy failed"); return; }
+      copyText(abs).then(function () { setStatus(label); }).catch(function () { setStatus("Copy failed"); });
     }
   });
 
@@ -209,7 +210,7 @@
     Promise.all(ids.map(function (id) {
       var links = linksOf(id);
       if (!links || !links.fire) return Promise.reject(new Error("links"));
-      return fetch(links.fire, { method: "POST" });
+      return window.heshPopupPost(links.fire);
     })).then(function () {
       setStatus(ids.length ? "Fired all" : "Nothing to fire");
       return load();
@@ -218,7 +219,7 @@
 
   document.getElementById("btn-stop-all").addEventListener("click", function () {
     if (!stopAll) { setStatus("Stop all failed"); return; }
-    fetch(stopAll, { method: "POST" }).then(function (r) {
+    window.heshPopupPost(stopAll).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       setStatus("Stopped all");
       return load();

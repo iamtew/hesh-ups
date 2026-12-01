@@ -359,7 +359,7 @@ GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot “o
 }
 ```
 
-`slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. Host is the request host. Fire and update include `user=Ada`. Copy omits it. `token` is first when a token is set. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes` and `obs.canvas` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
+`slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. The link host is the address this process is listening on, not the request Host header. Buttons POST that path on the page’s own origin. Copy uses the absolute link. Fire and update include `user=Ada`. Copy omits it. `token` is first when a token is set, and it is query-encoded. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes` and `obs.canvas` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
 
 ### Popups
 

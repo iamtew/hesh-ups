@@ -1507,7 +1507,7 @@
       persist(s, fired).then(function () {
         var links = linksOf(slotById(fired.id) || fired);
         if (!links || !links.fire) throw new Error("links");
-        return fetch(links.fire, { method: "POST" });
+        return window.heshPopupPost(links.fire);
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         var fid = fireId(fired);
@@ -1528,7 +1528,7 @@
       persist(s, upd).then(function () {
         var links = linksOf(slotById(upd.id) || upd);
         if (!links || !links.update) throw new Error("links");
-        return fetch(links.update, { method: "POST" });
+        return window.heshPopupPost(links.update);
       }).then(function (r) {
         if (!r.ok) return errMsg(r).then(setStatus);
         setStatus("Updated " + fireId(upd));
@@ -1540,7 +1540,7 @@
     if (id === "f-stop") {
       var stopLinks = linksOf(s);
       if (!stopLinks || !stopLinks.stop) { setStatus("Stop failed"); return; }
-      fetch(stopLinks.stop, { method: "POST" }).then(function (r) {
+      window.heshPopupPost(stopLinks.stop).then(function (r) {
         if (r.ok) {
           var hid = slotById(fireId(s));
           if (hid) {
@@ -1553,13 +1553,15 @@
     }
     if (id === "f-copy") {
       var fireLinks = linksOf(s);
-      if (!fireLinks || !fireLinks.copy_fire) { setStatus("Copy failed"); return; }
-      copyText(fireLinks.copy_fire).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
+      var fireAbs = fireLinks && window.heshPopupAbs(fireLinks.copy_fire);
+      if (!fireAbs) { setStatus("Copy failed"); return; }
+      copyText(fireAbs).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
     }
     if (id === "f-copy-update") {
       var updLinks = linksOf(s);
-      if (!updLinks || !updLinks.copy_update) { setStatus("Copy failed"); return; }
-      copyText(updLinks.copy_update).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
+      var updAbs = updLinks && window.heshPopupAbs(updLinks.copy_update);
+      if (!updAbs) { setStatus("Copy failed"); return; }
+      copyText(updAbs).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
     }
     if (id === "f-add-member") {
       var kind = (document.getElementById("f-add-kind") || {}).value || "text";
@@ -1760,7 +1762,7 @@
   });
   document.getElementById("stop-all").addEventListener("click", function () {
     if (!state.stop_all) { setStatus("Stop all failed"); return; }
-    fetch(state.stop_all, { method: "POST" }).then(function (r) {
+    window.heshPopupPost(state.stop_all).then(function (r) {
       if (r.ok) {
         state.slots.forEach(function (sl) { sl.visible = false; });
         state.slots.filter(function (sl) { return !sl.parent_id; }).forEach(paintSlotTree);
