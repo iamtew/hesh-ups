@@ -97,12 +97,85 @@
     return { x: p.x + s.x, y: p.y + s.y, w: s.w, h: s.h };
   }
 
-  function boundsFor(s) {
-    if (s.parent_id) {
-      var p = slotById(s.parent_id);
-      if (p) return { w: p.w, h: p.h };
+  function clampCanvas(x, y, w, h) {
+    var limW = state.canvas.w, limH = state.canvas.h;
+    w = Math.max(32, Math.min(w, limW));
+    h = Math.max(32, Math.min(h, limH));
+    x = Math.max(0, Math.min(limW - w, x));
+    y = Math.max(0, Math.min(limH - h, y));
+    return { x: x, y: y, w: w, h: h };
+  }
+
+  // Group box is the union of its members. Empty group keeps its box.
+  // Shifts member x,y so the union's top-left is 0,0. Returns slots that changed.
+  function refitGroup(id) {
+    var g = slotById(id);
+    if (!g || g.media_kind !== "group") return [];
+    var kids = membersOf(id);
+    if (!kids.length) return [];
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    kids.forEach(function (c) {
+      var ax = g.x + c.x, ay = g.y + c.y;
+      if (ax < minX) minX = ax;
+      if (ay < minY) minY = ay;
+      if (ax + c.w > maxX) maxX = ax + c.w;
+      if (ay + c.h > maxY) maxY = ay + c.h;
+    });
+    minX = Math.round(minX);
+    minY = Math.round(minY);
+    var nw = Math.max(1, Math.round(maxX - minX));
+    var nh = Math.max(1, Math.round(maxY - minY));
+    var changed = [];
+    kids.forEach(function (c) {
+      var rx = Math.round(g.x + c.x - minX);
+      var ry = Math.round(g.y + c.y - minY);
+      if (c.x !== rx || c.y !== ry) {
+        c.x = rx;
+        c.y = ry;
+        changed.push(c);
+      }
+    });
+    if (g.x !== minX || g.y !== minY || g.w !== nw || g.h !== nh) {
+      g.x = minX;
+      g.y = minY;
+      g.w = nw;
+      g.h = nh;
+      changed.push(g);
     }
-    return { w: state.canvas.w, h: state.canvas.h };
+    return changed;
+  }
+
+  function placeGroup(id) {
+    var g = slotById(id);
+    if (!g) return;
+    var el = boxes.querySelector('.box[data-id="' + id + '"]');
+    if (!el) return;
+    placeBox(el, g);
+    fitFill(el, g);
+    membersOf(id).forEach(function (c) {
+      var cel = el.querySelector(':scope > .box[data-id="' + c.id + '"]');
+      if (!cel) return;
+      placeBox(cel, c);
+      fitFill(cel, c);
+    });
+  }
+
+  // Skip one load-triggered heal while the fitted boxes are still being PUT.
+  var healSkip = false;
+  function healGroups() {
+    if (drag || healSkip) return [];
+    var batch = [];
+    (state.slots || []).forEach(function (s) {
+      if (s.media_kind !== "group") return;
+      refitGroup(s.id).forEach(function (sl) {
+        if (batch.indexOf(sl) < 0) batch.push(sl);
+      });
+    });
+    return batch;
+  }
+  function saveHealed(batch) {
+    healSkip = true;
+    putChain(batch).then(function () { healSkip = false; }, function () { healSkip = false; });
   }
 
   function themeFx() {
@@ -261,7 +334,9 @@
         var sl = slotById(sel);
         if (sl) sl.text_template = draft;
       }
+      var healed = healGroups();
       render();
+      if (healed.length) saveHealed(healed);
     }).catch(function () {
       downBanner.hidden = false;
     });
@@ -520,7 +595,35 @@
         });
       }).then(function () {
         sel = body.id;
-        return load();
+        if (!body.parent_id) return load();
+        var live = slotById(body.id);
+        if (live) {
+          live.x = body.x;
+          live.y = body.y;
+          live.w = body.w;
+          live.h = body.h;
+        }
+        refitGroup(body.parent_id);
+        var rest = [];
+        var g = slotById(body.parent_id);
+        if (g) rest.push(g);
+        membersOf(body.parent_id).forEach(function (c) {
+          if (c.id !== body.id) rest.push(c);
+        });
+        if (live && (live.x !== body.x || live.y !== body.y || live.w !== body.w || live.h !== body.h)) {
+          var again = {};
+          Object.keys(body).forEach(function (k) { again[k] = body[k]; });
+          again.x = live.x;
+          again.y = live.y;
+          again.w = live.w;
+          again.h = live.h;
+          rest.unshift(again);
+        }
+        var chain = Promise.resolve();
+        rest.forEach(function (sl) {
+          chain = chain.then(function () { return putSlot(sl); });
+        });
+        return chain.then(load);
       });
     });
   }
@@ -549,7 +652,7 @@
     grid.innerHTML = lines.join("");
   }
 
-  function axisGuides(horizontal) {
+  function axisGuides(horizontal, skipId) {
     var w = state.canvas.w, h = state.canvas.h;
     var g = horizontal ? [0, w, w / 2] : [0, h, h / 2];
     if (document.getElementById("grid-thirds").checked) {
@@ -562,7 +665,7 @@
       else g.push(m, h - m);
     }
     state.slots.forEach(function (s) {
-      if (s.id === sel) return;
+      if (s.id === sel || (skipId && s.id === skipId)) return;
       var r = absRect(s);
       if (horizontal) g.push(r.x, r.x + r.w, r.x + r.w / 2);
       else g.push(r.y, r.y + r.h, r.y + r.h / 2);
@@ -896,20 +999,30 @@
   function applyInspectorPreview() {
     var s = slotById(sel);
     if (!s || !document.getElementById("f-x")) return;
-    var w = Math.max(32, +document.getElementById("f-w").value || 0);
-    var h = Math.max(32, +document.getElementById("f-h").value || 0);
+    var w = s.media_kind === "group" ? s.w : Math.max(32, +document.getElementById("f-w").value || 0);
+    var h = s.media_kind === "group" ? s.h : Math.max(32, +document.getElementById("f-h").value || 0);
     var x = +document.getElementById("f-x").value || 0;
     var y = +document.getElementById("f-y").value || 0;
-    var lim = boundsFor(s);
-    w = Math.max(32, Math.min(w, lim.w));
-    h = Math.max(32, Math.min(h, lim.h));
-    x = Math.max(0, Math.min(lim.w - w, x));
-    y = Math.max(0, Math.min(lim.h - h, y));
-    s.x = Math.round(x);
-    s.y = Math.round(y);
-    s.w = Math.round(w);
-    s.h = Math.round(h);
+    var originX = 0, originY = 0;
+    if (s.parent_id) {
+      var p = slotById(s.parent_id);
+      if (p) { originX = p.x; originY = p.y; }
+    }
+    var box = clampCanvas(originX + x, originY + y, w, h);
+    s.x = Math.round(box.x - originX);
+    s.y = Math.round(box.y - originY);
+    s.w = Math.round(box.w);
+    s.h = Math.round(box.h);
+    if (s.parent_id) refitGroup(s.parent_id);
     s.z = Math.round(+document.getElementById("f-z").value || 0);
+    function setNum(id, n) {
+      var el = document.getElementById(id);
+      if (el && String(el.value) !== String(n)) el.value = n;
+    }
+    setNum("f-x", s.x);
+    setNum("f-y", s.y);
+    setNum("f-w", s.w);
+    setNum("f-h", s.h);
     // Label stays the saved one until persist. A drag save must not stick a
     // typed label onto the old fire id.
     var typed = document.getElementById("f-label").value;
@@ -923,7 +1036,10 @@
     if (fth) s.theme = fth.value;
     if (inspector.querySelector(".swatch")) s.look = lookFromForm(s);
     var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
-    if (el) {
+    if (s.parent_id) {
+      placeGroup(s.parent_id);
+      if (el) fillBox(el, s);
+    } else if (el) {
       placeBox(el, s);
       fillBox(el, s);
       if (s.media_kind === "group") {
@@ -1026,6 +1142,25 @@
     stamp(dest, moved.id);
     if ((parentId || "") !== oldParent) {
       stamp(siblingsOf(oldParent).filter(function (c) { return c.id !== s.id; }), "");
+      s.x = moved.x;
+      s.y = moved.y;
+      s.parent_id = moved.parent_id || "";
+      [parentId, oldParent].forEach(function (pid) {
+        if (!pid) return;
+        refitGroup(pid).forEach(function (sl) {
+          var hit = null;
+          puts.forEach(function (p) { if (p.id === sl.id) hit = p; });
+          if (hit) {
+            hit.x = sl.x;
+            hit.y = sl.y;
+            hit.w = sl.w;
+            hit.h = sl.h;
+            hit.parent_id = sl.parent_id || "";
+          } else {
+            puts.push(copySlot(sl));
+          }
+        });
+      });
     }
     if (puts.length) putChain(puts);
     else render();
@@ -1173,7 +1308,7 @@
       if (s.media_kind === "group") {
         membersOf(s.id).forEach(function (c) { addBox(c, el); });
       }
-      if (s.id === sel) {
+      if (s.id === sel && s.media_kind !== "group") {
         ["n", "s", "e", "w", "nw", "ne", "sw", "se"].forEach(function (h) {
           var hd = document.createElement("div");
           hd.className = "handle " + h;
@@ -1519,13 +1654,15 @@
       '<div class="geom">' +
       '<label>Left <input id="f-x" type="number" value="' + s.x + '"></label>' +
       '<label>Top <input id="f-y" type="number" value="' + s.y + '"></label>' +
-      '<label>Width <input id="f-w" type="number" value="' + s.w + '"></label>' +
-      '<label>Height <input id="f-h" type="number" value="' + s.h + '"></label>' +
+      '<label>Width <input id="f-w" type="number" value="' + s.w + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
+      '<label>Height <input id="f-h" type="number" value="' + s.h + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
       '<label class="span">On top <input id="f-z" type="number" value="' + s.z + '"></label>' +
       "</div>" +
       '<p class="muted">' + (child
-        ? "Pixels inside the group. A higher On top number draws in front."
-        : "Canvas pixels. A higher On top number draws in front.") + "</p>", false);
+        ? "Pixels inside the group. The group box is the union of its members. A higher On top number draws in front."
+        : (kind === "group"
+          ? "Canvas pixels. Width and height are the union of the members."
+          : "Canvas pixels. A higher On top number draws in front.")) + "</p>", false);
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
     var kindEl = document.getElementById("f-kind");
@@ -2150,9 +2287,10 @@
     sel = box.dataset.id;
     var s = slotById(sel);
     var p = pointerToCanvas(ev);
+    var r = absRect(s);
     drag = {
-      handle: t.dataset.handle || "move",
-      x: s.x, y: s.y, w: s.w, h: s.h,
+      handle: s.media_kind === "group" ? "move" : (t.dataset.handle || "move"),
+      x: r.x, y: r.y, w: r.w, h: r.h,
       px: p.x, py: p.y,
     };
     box.setPointerCapture(ev.pointerId);
@@ -2175,14 +2313,8 @@
       if (hdl.indexOf("s") >= 0) { h += dy; }
     }
     w = Math.max(32, w); h = Math.max(32, h);
-    var gx = axisGuides(true), gy = axisGuides(false);
-    if (s.parent_id) {
-      var par = slotById(s.parent_id);
-      if (par) {
-        gx = [0, par.w, par.w / 2];
-        gy = [0, par.h, par.h / 2];
-      }
-    }
+    var gx = axisGuides(true, s.parent_id || "");
+    var gy = axisGuides(false, s.parent_id || "");
     if (hdl === "move") {
       x += snapDelta([{p: x, rate: 1}, {p: x + w / 2, rate: 1}, {p: x + w, rate: 1}], gx);
       y += snapDelta([{p: y, rate: 1}, {p: y + h / 2, rate: 1}, {p: y + h, rate: 1}], gy);
@@ -2203,12 +2335,18 @@
         h = Math.max(32, bottom + snapDelta([{p: bottom, rate: 1}, {p: (y + bottom) / 2, rate: 0.5}], gy) - y);
       }
     }
-    var lim = boundsFor(s);
-    w = Math.max(32, Math.min(w, lim.w));
-    h = Math.max(32, Math.min(h, lim.h));
-    x = Math.max(0, Math.min(lim.w - w, x));
-    y = Math.max(0, Math.min(lim.h - h, y));
-    s.x = Math.round(x); s.y = Math.round(y); s.w = Math.round(w); s.h = Math.round(h);
+    var box = clampCanvas(x, y, w, h);
+    x = box.x; y = box.y; w = box.w; h = box.h;
+    if (s.parent_id) {
+      var par = slotById(s.parent_id);
+      s.w = Math.round(w);
+      s.h = Math.round(h);
+      s.x = Math.round(x - (par ? par.x : 0));
+      s.y = Math.round(y - (par ? par.y : 0));
+      refitGroup(s.parent_id);
+    } else {
+      s.x = Math.round(x); s.y = Math.round(y); s.w = Math.round(w); s.h = Math.round(h);
+    }
     var fx = document.getElementById("f-x");
     if (fx) {
       document.getElementById("f-x").value = s.x;
@@ -2216,18 +2354,21 @@
       document.getElementById("f-w").value = s.w;
       document.getElementById("f-h").value = s.h;
     }
-    var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
-    if (el) {
-      placeBox(el, s);
-      fitFill(el, s);
-      if (s.media_kind === "group") {
-        membersOf(s.id).forEach(function (c) {
-          var cel = el.querySelector(':scope > .box[data-id="' + c.id + '"]');
-          if (cel) {
-            placeBox(cel, c);
-            fitFill(cel, c);
-          }
-        });
+    if (s.parent_id) placeGroup(s.parent_id);
+    else {
+      var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
+      if (el) {
+        placeBox(el, s);
+        fitFill(el, s);
+        if (s.media_kind === "group") {
+          membersOf(s.id).forEach(function (c) {
+            var cel = el.querySelector(':scope > .box[data-id="' + c.id + '"]');
+            if (cel) {
+              placeBox(cel, c);
+              fitFill(cel, c);
+            }
+          });
+        }
       }
     }
   });
@@ -2235,7 +2376,19 @@
     if (!drag) return;
     var s = slotById(sel);
     drag = null;
-    if (s) saveSlot(s);
+    if (!s) return;
+    if (s.parent_id) {
+      refitGroup(s.parent_id);
+      var batch = [s];
+      var g = slotById(s.parent_id);
+      if (g && batch.indexOf(g) < 0) batch.push(g);
+      membersOf(s.parent_id).forEach(function (c) {
+        if (batch.indexOf(c) < 0) batch.push(c);
+      });
+      putChain(batch);
+      return;
+    }
+    saveSlot(s);
   });
 
   if (window.ResizeObserver) {
