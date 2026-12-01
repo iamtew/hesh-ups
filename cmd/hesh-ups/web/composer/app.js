@@ -570,16 +570,6 @@
     grid.innerHTML = lines.join("");
   }
 
-  function snapVal(v, others) {
-    if (!document.getElementById("snap").checked) return v;
-    var best = v;
-    var d = 12;
-    others.forEach(function (o) {
-      if (Math.abs(v - o) < d) { d = Math.abs(v - o); best = o; }
-    });
-    return best;
-  }
-
   function axisGuides(horizontal) {
     var w = state.canvas.w, h = state.canvas.h;
     var g = horizontal ? [0, w, w / 2] : [0, h, h / 2];
@@ -601,21 +591,17 @@
     return g;
   }
 
-  function snapEdge(pos, size, guides) {
-    if (!document.getElementById("snap").checked) return pos;
-    var best = pos;
-    var d = 12;
-    function consider(edge) {
+  // points: {p, rate}. rate is how far that point moves per 1px of the returned shift.
+  // Closest point within 12px wins. A fixed anchor means the center's rate is 1/2.
+  function snapDelta(points, guides) {
+    if (!document.getElementById("snap").checked) return 0;
+    var best = 0, d = 12;
+    points.forEach(function (pt) {
       guides.forEach(function (g) {
-        var delta = Math.abs(edge - g);
-        if (delta < d) {
-          d = delta;
-          best = pos + (g - edge);
-        }
+        var dist = Math.abs(pt.p - g);
+        if (dist < d) { d = dist; best = (g - pt.p) / pt.rate; }
       });
-    }
-    consider(pos);
-    consider(pos + size);
+    });
     return best;
   }
 
@@ -1861,13 +1847,24 @@
       }
     }
     if (hdl === "move") {
-      x = snapEdge(x, w, gx);
-      y = snapEdge(y, h, gy);
+      x += snapDelta([{p: x, rate: 1}, {p: x + w / 2, rate: 1}, {p: x + w, rate: 1}], gx);
+      y += snapDelta([{p: y, rate: 1}, {p: y + h / 2, rate: 1}, {p: y + h, rate: 1}], gy);
     } else {
-      if (hdl.indexOf("w") >= 0) x = snapVal(x, gx);
-      if (hdl.indexOf("e") >= 0) w = Math.max(32, snapVal(x + w, gx) - x);
-      if (hdl.indexOf("n") >= 0) y = snapVal(y, gy);
-      if (hdl.indexOf("s") >= 0) h = Math.max(32, snapVal(y + h, gy) - y);
+      var right = x + w, bottom = y + h;
+      if (hdl.indexOf("w") >= 0) {
+        x += snapDelta([{p: x, rate: 1}, {p: (x + right) / 2, rate: 0.5}], gx);
+        w = right - x;
+      }
+      if (hdl.indexOf("e") >= 0) {
+        w = Math.max(32, right + snapDelta([{p: right, rate: 1}, {p: (x + right) / 2, rate: 0.5}], gx) - x);
+      }
+      if (hdl.indexOf("n") >= 0) {
+        y += snapDelta([{p: y, rate: 1}, {p: (y + bottom) / 2, rate: 0.5}], gy);
+        h = bottom - y;
+      }
+      if (hdl.indexOf("s") >= 0) {
+        h = Math.max(32, bottom + snapDelta([{p: bottom, rate: 1}, {p: (y + bottom) / 2, rate: 0.5}], gy) - y);
+      }
     }
     var lim = boundsFor(s);
     w = Math.max(32, Math.min(w, lim.w));
