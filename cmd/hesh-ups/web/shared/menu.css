@@ -22,7 +22,9 @@
 #file-menu .file-surface button:hover { border-color: transparent; }
 #file-menu .file-surface button[data-act="window"] { flex: 1; }
 #file-menu .file-surface button[data-act="browser"],
-#file-menu .file-surface button[data-act="browser"]:hover {
+#file-menu .file-surface button[data-act="browser"]:hover,
+#file-menu .file-surface button[data-act="copy"],
+#file-menu .file-surface button[data-act="copy"]:hover {
   border-left: 1px solid var(--muted);
 }
 #file-menu .file-sep, #file-version { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
