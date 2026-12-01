@@ -1799,6 +1799,15 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "insp-sec") || !strings.Contains(comp, `"Slot"`) || !strings.Contains(comp, `"Transform"`) || !strings.Contains(comp, `"Look"`) || !strings.Contains(comp, `"Motion"`) {
 		t.Fatal("Properties must be Slot Transform Look Motion sections")
 	}
+	if !strings.Contains(html, "/shared/vendor/iro/iro.min.js") {
+		t.Fatal("composer must vendor iro.js for Look fill/stroke")
+	}
+	if !strings.Contains(comp, ">Regular<") || !strings.Contains(comp, ">Semibold<") || !strings.Contains(comp, ">Bold<") {
+		t.Fatal("Look weight must be Regular Semibold Bold")
+	}
+	if !strings.Contains(comp, "pt</span>") || !strings.Contains(comp, "font-pop") || !strings.Contains(comp, "color-pop") {
+		t.Fatal("Look size is pt; font and color pops")
+	}
 	lookJS := mustRead(t, "web/shared/look.js")
 	if strings.Contains(lookJS, "look.mark") || strings.Contains(js, "look.mark") {
 		t.Fatal("overlay must not paint plot mark")

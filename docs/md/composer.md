@@ -30,7 +30,7 @@ Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words (click **Text** for the big editor), optional **YouTube URL or ID**, Theme, then **Look**: Font, Size (max px), Weight, Fill, Stroke, Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
+| **text** | The words (click **Text** for the big editor), optional **YouTube URL or ID**, Theme, then **Look**: Font (each name in that face), Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel plus HEX), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
 | **image** / **gif** | A file (pick or drop) under **Media** |
 | **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media** |
 | **group** | A box. Other slots live inside it under **Members** |

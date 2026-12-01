@@ -132,4 +132,5 @@
   }
 
   w.applyLook = applyLook;
+  w.lookFamilies = FAMILIES;
 })(window);

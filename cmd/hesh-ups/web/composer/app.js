@@ -66,6 +66,10 @@
     { id: "jetbrains", name: "JetBrains Mono" },
     { id: "outfit", name: "Outfit" },
   ];
+  var HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  var iroPicker = null;
+  var iroTarget = null;
+  var iroSilent = false;
   var FIRE_PH = [
     { name: "user", label: "user" },
     { name: "amount", label: "amount" },
@@ -1089,6 +1093,161 @@
     try { sessionStorage.setItem(INSP_OPEN_KEY, JSON.stringify(inspOpen)); } catch (e) {}
   }
 
+  function fontFamily(id) {
+    var map = window.lookFamilies || {};
+    return (map[id] || map.inter || "sans-serif").replace(/"/g, "'");
+  }
+
+  function fontMeta(id) {
+    for (var i = 0; i < FONTS.length; i++) {
+      if (FONTS[i].id === id) return FONTS[i];
+    }
+    return FONTS[0];
+  }
+
+  function lookHexOK(s) {
+    return HEX_RE.test(String(s || ""));
+  }
+
+  function colorRow(id, label, hex) {
+    hex = hex || "#ffffff";
+    return '<label class="span">' + label +
+      '<span class="color-fields">' +
+      '<button type="button" class="color-swatch" id="' + id + '-swatch" data-color-for="' + id + '" style="background:' + esc(hex) + '" aria-label="' + label + ' color"></button>' +
+      '<input id="' + id + '" type="text" spellcheck="false" autocomplete="off" value="' + esc(hex) + '">' +
+      "</span></label>";
+  }
+
+  function fontPickerHtml(cur) {
+    var id = cur || "inter";
+    var meta = fontMeta(id);
+    return '<label>Font <input type="hidden" id="f-font" value="' + esc(id) + '">' +
+      '<button type="button" id="f-font-btn" class="font-pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="font-pop" style="font-family:' + fontFamily(id) + '">' +
+      esc(meta.name) + "</button></label>";
+  }
+
+  function placePop(el, anchor) {
+    var r = anchor.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8)) + "px";
+    var top = r.bottom + 6;
+    if (top + el.offsetHeight > window.innerHeight - 8) top = Math.max(8, r.top - el.offsetHeight - 6);
+    el.style.top = top + "px";
+    if (el.id === "font-pop") el.style.width = r.width + "px";
+  }
+
+  function closeFontPop() {
+    var pop = document.getElementById("font-pop");
+    var btn = document.getElementById("f-font-btn");
+    if (pop) pop.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  function closeColorPop() {
+    var pop = document.getElementById("color-pop");
+    if (pop) pop.hidden = true;
+    iroTarget = null;
+  }
+
+  function fillFontPop() {
+    var pop = document.getElementById("font-pop");
+    if (!pop || pop.dataset.ready) return;
+    FONTS.forEach(function (fn) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "option");
+      b.setAttribute("data-font", fn.id);
+      b.style.fontFamily = fontFamily(fn.id);
+      b.textContent = fn.name;
+      pop.appendChild(b);
+    });
+    pop.dataset.ready = "1";
+  }
+
+  function openFontPop(btn) {
+    fillFontPop();
+    var pop = document.getElementById("font-pop");
+    var cur = val("f-font", "inter");
+    pop.querySelectorAll("[data-font]").forEach(function (b) {
+      b.setAttribute("aria-selected", b.getAttribute("data-font") === cur ? "true" : "false");
+    });
+    pop.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    placePop(pop, btn);
+  }
+
+  function ensureIro() {
+    if (iroPicker || !window.iro) return;
+    iroPicker = new window.iro.ColorPicker("#color-iro", {
+      width: 180,
+      color: "#ffffff",
+      layout: [
+        { component: window.iro.ui.Box },
+        { component: window.iro.ui.Slider, options: { sliderType: "hue" } },
+      ],
+    });
+    iroPicker.on("color:change", function (c) {
+      if (iroSilent || !iroTarget) return;
+      setLookColor(iroTarget, c.hexString, true);
+      applyInspectorPreview();
+    });
+    iroPicker.on("input:end", function () {
+      if (!iroTarget) return;
+      persistLookNow();
+    });
+  }
+
+  function setLookColor(id, hex, fromPicker) {
+    var inp = document.getElementById(id);
+    var sw = document.getElementById(id + "-swatch");
+    if (inp) inp.value = hex;
+    if (sw) sw.style.background = hex;
+    if (!fromPicker && iroPicker && iroTarget === id) {
+      iroSilent = true;
+      iroPicker.color.hexString = hex;
+      iroSilent = false;
+    }
+  }
+
+  function openColorPop(id, swatch) {
+    var pop = document.getElementById("color-pop");
+    if (!pop) return;
+    pop.hidden = false;
+    ensureIro();
+    if (!iroPicker) {
+      pop.hidden = true;
+      return;
+    }
+    iroTarget = id;
+    var inp = document.getElementById(id);
+    var hex = (inp && lookHexOK(inp.value)) ? inp.value : "#ffffff";
+    iroSilent = true;
+    iroPicker.color.set(hex);
+    iroSilent = false;
+    placePop(pop, swatch);
+  }
+
+  function persistLookNow() {
+    var s = slotById(sel);
+    if (!s) return;
+    var body = readForm(s);
+    if (!body) return;
+    persist(s, body).catch(function () {});
+  }
+
+  function pickFont(id) {
+    var hid = document.getElementById("f-font");
+    var btn = document.getElementById("f-font-btn");
+    var meta = fontMeta(id);
+    if (hid) hid.value = id;
+    if (btn) {
+      btn.textContent = meta.name;
+      btn.style.fontFamily = fontFamily(id);
+    }
+    closeFontPop();
+    applyInspectorPreview();
+    persistLookNow();
+  }
+
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
     if (open == null) open = openDefault;
@@ -1096,6 +1255,8 @@
   }
 
   function paintInspector() {
+    closeFontPop();
+    closeColorPop();
     var s = slotById(sel);
     if (!s) {
       document.getElementById("inspector-pane").classList.remove("in-group", "member");
@@ -1134,21 +1295,17 @@
       THEMES.forEach(function (th) {
         themeOpts += '<option value="' + th.id + '"' + ((s.theme || "plain") === th.id ? " selected" : "") + ">" + th.name + "</option>";
       });
-      var fontOpts = "";
-      FONTS.forEach(function (fn) {
-        fontOpts += '<option value="' + fn.id + '"' + ((lk.font || "inter") === fn.id ? " selected" : "") + ">" + fn.name + "</option>";
-      });
       html += inspSec("text", "Text",
         '<label>Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
         '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>' +
         "<label>Theme <select id=\"f-theme\">" + themeOpts + "</select></label>", true);
       html += inspSec("look", "Look",
-        "<label>Font <select id=\"f-font\">" + fontOpts + "</select></label>" +
+        fontPickerHtml(lk.font || "inter") +
         '<div class="geom">' +
-        '<label>Size <input id="f-font-size" type="number" min="8" max="400" value="' + (lk.font_size || 24) + '"></label>' +
-        '<label>Weight <select id="f-font-weight"><option value="400">400</option><option value="600">600</option><option value="700">700</option></select></label>' +
-        '<label>Fill <input id="f-fill" type="text" value="' + esc(lk.fill || "#ffffff") + '"></label>' +
-        '<label>Stroke <input id="f-stroke" type="text" value="' + esc(lk.stroke || "#111111") + '"></label>' +
+        '<label>Size <span class="unit-row"><input id="f-font-size" type="number" min="8" max="400" value="' + (lk.font_size || 24) + '"><span class="unit">pt</span></span></label>' +
+        '<label>Weight <select id="f-font-weight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select></label>' +
+        colorRow("f-fill", "Fill", lk.fill || "#ffffff") +
+        colorRow("f-stroke", "Stroke", lk.stroke || "#111111") +
         '<label>Stroke w <input id="f-stroke-w" type="number" min="0" max="20" value="' + (lk.stroke_w != null ? lk.stroke_w : 3) + '"></label>' +
         '<label>Align <select id="f-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>' +
         '<label>V align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
@@ -1234,10 +1391,10 @@
     var prev = s.look || {};
     return {
       font: val("f-font", prev.font || "inter"),
-      font_size: +val("f-font-size", prev.font_size || 24),
+      font_size: Math.min(400, Math.max(8, +val("f-font-size", prev.font_size || 24) || 24)),
       font_weight: +val("f-font-weight", prev.font_weight || 600),
-      fill: val("f-fill", prev.fill || "#ffffff"),
-      stroke: val("f-stroke", prev.stroke || "#111111"),
+      fill: lookHexOK(val("f-fill", "")) ? val("f-fill") : (prev.fill || "#ffffff"),
+      stroke: lookHexOK(val("f-stroke", "")) ? val("f-stroke") : (prev.stroke || "#111111"),
       stroke_w: +val("f-stroke-w", prev.stroke_w != null ? prev.stroke_w : 3),
       align: val("f-align", prev.align || "center"),
       v_align: val("f-v-align", prev.v_align || "middle"),
@@ -1404,6 +1561,18 @@
     if (!s) return;
     var btn = buttonFrom(e);
     var id = btn ? btn.id : e.target.id;
+    if (btn && btn.classList.contains("color-swatch")) {
+      closeFontPop();
+      openColorPop(btn.getAttribute("data-color-for"), btn);
+      return;
+    }
+    if (id === "f-font-btn") {
+      closeColorPop();
+      var list = document.getElementById("font-pop");
+      if (list && !list.hidden) closeFontPop();
+      else openFontPop(btn);
+      return;
+    }
     if (btn && btn.classList.contains("swatch")) {
       var body = readForm(s);
       if (!body) return;
@@ -1498,6 +1667,16 @@
       return;
     }
   });
+  document.getElementById("font-pop").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-font]");
+    if (b) pickFont(b.getAttribute("data-font"));
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t.closest) return;
+    if (!t.closest("#font-pop") && t.id !== "f-font-btn") closeFontPop();
+    if (!t.closest("#color-pop") && !t.closest(".color-swatch")) closeColorPop();
+  });
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== "s") return;
     if (!settingsOverlay.hidden) return;
@@ -1522,8 +1701,14 @@
   }, true);
   inspector.addEventListener("input", function (e) {
     var id = e.target.id;
+    if (id === "f-fill" || id === "f-stroke") {
+      if (!lookHexOK(e.target.value)) return;
+      setLookColor(id, e.target.value, false);
+      applyInspectorPreview();
+      return;
+    }
     if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-z" || id === "f-label" || id === "f-text" || id === "f-theme" ||
-        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-fill" || id === "f-stroke" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube") {
+        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube") {
       applyInspectorPreview();
     }
   });
@@ -1541,6 +1726,7 @@
       return;
     }
     if (e.target.id === "f-id") return;
+    if ((e.target.id === "f-fill" || e.target.id === "f-stroke") && !lookHexOK(e.target.value)) return;
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1 };
     if (!persistIds[e.target.id]) return;
@@ -1764,6 +1950,13 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
+    var fontPop = document.getElementById("font-pop");
+    var colorPop = document.getElementById("color-pop");
+    if ((fontPop && !fontPop.hidden) || (colorPop && !colorPop.hidden)) {
+      closeFontPop();
+      closeColorPop();
+      return;
+    }
     if (!textOverlay.hidden) {
       cancelTextEditor();
       return;

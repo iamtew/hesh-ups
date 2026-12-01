@@ -167,6 +167,29 @@ body.admin input[type="checkbox"] { width: auto; }
   gap: 0 8px;
 }
 #inspector .geom .span { grid-column: 1 / -1; }
+#inspector .unit-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+#inspector .unit-row input { flex: 1; min-width: 0; width: auto; }
+#inspector .unit { flex: none; color: var(--muted); font-size: 12px; }
+#inspector .color-fields { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+#inspector .color-swatch {
+  width: 32px; height: 32px; margin: 0; padding: 0; flex: none;
+  border: 1px solid var(--line); border-radius: var(--r);
+}
+#inspector .color-fields input { flex: 1; min-width: 0; width: auto; font-family: Consolas, "JetBrains Mono", monospace; }
+#inspector .font-pick-btn { width: 100%; margin: 4px 0 0; justify-content: flex-start; text-align: left; }
+#font-pop, #color-pop {
+  position: fixed; z-index: 40;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: 0 8px 24px #000a;
+}
+#font-pop { display: flex; flex-direction: column; padding: 4px; max-height: 16em; overflow: auto; }
+#font-pop[hidden], #color-pop[hidden] { display: none !important; }
+#font-pop button {
+  width: 100%; margin: 0; padding: 8px 10px; justify-content: flex-start;
+  background: transparent; border: none; font-size: 16px;
+}
+#font-pop button:hover, #font-pop button[aria-selected="true"] { background: var(--lift); }
+#color-pop { padding: 10px; }
 #layer-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; }
 #layer-list li { padding: 0; }
 #layer-list .row {
