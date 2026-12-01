@@ -30,6 +30,16 @@
 #file-menu .file-sep, #file-version { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 #file-menu .file-sep button:last-child { margin-bottom: 0; }
 #file-version { color: var(--muted); font-size: 11px; }
+#bar .collection-pick {
+  display: flex; align-items: center; gap: 6px; flex: none;
+  font-size: 13px; white-space: nowrap;
+}
+#bar .collection-pick select {
+  width: auto; max-width: 14em; padding: 3px 6px;
+  background: var(--lift); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r);
+  font: inherit; font-size: 13px;
+}
 .blur-overlay {
   position: fixed; inset: 0; z-index: 45;
   background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px);

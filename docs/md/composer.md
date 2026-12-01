@@ -6,6 +6,8 @@ The brand menu has one row each for **Composer**, **Triggers**, and **Overlay pr
 
 The top bar **Triggers** and **Overlay preview** still open those windows. The copy icons next to them copy the same page URLs.
 
+**Collection** on the top bar is the popup set that is on. One at a time. Picking another name runs **Stop all**, then Composer, Triggers, and the overlay show that set and its canvas. The brand menu has **New collection**, **Duplicate collection**, **Rename collection**, and **Delete collection**. New and Duplicate do not switch. Delete asks first, refuses the one that is on, and refuses the last one. Media files stay. The same trigger name can exist in two collections; the link hits whichever is on. **720p**, **1080p**, and **Match OBS** save the canvas on the collection that is on. The OBS Browser Source size still changes only from **Create / update Browser Source**.
+
 Three areas: the list of slots, the canvas, and the panel on the right. File menu → **Settings**, or click **OBS offline** / **OBS connected**, for OBS and Run at login.
 
 ## Layout vs stream

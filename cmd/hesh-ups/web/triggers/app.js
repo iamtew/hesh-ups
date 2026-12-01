@@ -132,10 +132,11 @@
       return r.json();
     }).then(function (s) {
       stopAll = s.stop_all || "";
+      if (window.heshPaintCollection) window.heshPaintCollection(s);
       var rows = topSlots(s.slots);
       byId = {};
       rows.forEach(function (row) { byId[row.id] = row; });
-      var key = layoutKey(rows);
+      var key = ((s.collection && s.collection.id) || "") + "\n" + layoutKey(rows);
       if (key !== lastKey) {
         lastKey = key;
         render(rows);

@@ -2,7 +2,9 @@
 
 Open it from the tray while you are live: click **Triggers**. The brand menu is the same as Composer: the name opens that window, and the icons are **Open in browser** and copy URL. **Settings** is in that menu. Paste **Copy triggers URL** into OBS **Docks → Custom Browser Docks** if you want the list as a dock.
 
-This is the list of every top-level slot. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here, or paste the copied link into Streamer.bot or Stream Deck.
+This is the list of every top-level slot in the collection that is on. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here, or paste the copied link into Streamer.bot or Stream Deck.
+
+**Collection** on the bar is that set. Picking another name runs **Stop all**, then this list is the other set. The same trigger name can exist in two collections; Fire hits the one that is on. The brand menu matches Composer: **New collection**, **Duplicate collection**, **Rename collection**, **Delete collection**. New and Duplicate do not switch.
 
 | Control | What it does |
 | --- | --- |

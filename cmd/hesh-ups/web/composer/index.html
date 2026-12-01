@@ -158,6 +158,20 @@
                 </button>
               </div>
               <div class="file-sep">
+                <button type="button" id="file-col-new">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-plus"></use></svg> New collection
+                </button>
+                <button type="button" id="file-col-dup">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg> Duplicate collection
+                </button>
+                <button type="button" id="file-col-rename">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-letter-t"></use></svg> Rename collection
+                </button>
+                <button type="button" id="file-col-delete">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-trash"></use></svg> Delete collection
+                </button>
+              </div>
+              <div class="file-sep">
                 <button type="button" id="file-settings">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-settings"></use></svg> Settings
                 </button>
@@ -176,6 +190,9 @@
               <div id="file-version"></div>
             </div>
           </div>
+          <label class="collection-pick">Collection
+            <select id="collection"></select>
+          </label>
           <button type="button" id="btn720">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-tv"></use></svg> 720p
           </button>

@@ -114,6 +114,77 @@
     fetch("/api/quit", { method: "POST" }).catch(function () {});
   });
 
+  var activeCollection = { id: "main", label: "Main" };
+
+  window.heshPaintCollection = function (s) {
+    var sel = document.getElementById("collection");
+    if (!sel || !s) return;
+    if (s.collection && s.collection.id) activeCollection = s.collection;
+    var cols = s.collections || [];
+    var same = sel.options.length === cols.length;
+    for (var i = 0; same && i < cols.length; i++) {
+      if (sel.options[i].value !== cols[i].id || sel.options[i].textContent !== cols[i].label) same = false;
+    }
+    if (!same) {
+      sel.innerHTML = "";
+      cols.forEach(function (c) {
+        var o = document.createElement("option");
+        o.value = c.id;
+        o.textContent = c.label;
+        sel.appendChild(o);
+      });
+    }
+    if (activeCollection.id) sel.value = activeCollection.id;
+  };
+
+  function collectionCall(path, method, body) {
+    hideMenu();
+    var opt = { method: method };
+    if (body) {
+      opt.headers = { "Content-Type": "application/json" };
+      opt.body = JSON.stringify(body);
+    }
+    return fetch(path, opt).then(function (r) {
+      if (!r.ok) {
+        return r.json().then(function (e) {
+          throw new Error((e && e.message) || "Collection failed");
+        });
+      }
+      if (window.heshReload) return window.heshReload();
+    }).catch(function (err) {
+      note(err.message || "Collection failed");
+      if (window.heshReload) window.heshReload();
+    });
+  }
+
+  var colSel = document.getElementById("collection");
+  if (colSel) {
+    colSel.addEventListener("change", function () {
+      collectionCall("/api/collections/" + encodeURIComponent(colSel.value) + "/activate", "POST");
+    });
+  }
+  document.getElementById("file-col-new").addEventListener("click", function () {
+    hideMenu();
+    var label = window.prompt("Collection name");
+    if (label == null || !String(label).trim()) return;
+    collectionCall("/api/collections", "POST", { label: String(label).trim() });
+  });
+  document.getElementById("file-col-dup").addEventListener("click", function () {
+    collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id) + "/duplicate", "POST");
+  });
+  document.getElementById("file-col-rename").addEventListener("click", function () {
+    hideMenu();
+    var label = window.prompt("Collection name", activeCollection.label || "");
+    if (label == null || !String(label).trim()) return;
+    collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "PUT", { label: String(label).trim() });
+  });
+  document.getElementById("file-col-delete").addEventListener("click", function () {
+    hideMenu();
+    var name = activeCollection.label || "this collection";
+    if (!window.confirm("Delete collection " + name + "? Its popups are removed. Media files stay.")) return;
+    collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "DELETE");
+  });
+
   fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
     document.getElementById("file-version").textContent = h.version || "";
   }).catch(function () {});

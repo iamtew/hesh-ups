@@ -1090,6 +1090,7 @@
   }
 
   function render() {
+    if (window.heshPaintCollection) window.heshPaintCollection(state);
     setObsPill(state.obs && state.obs.connected);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
     document.getElementById("btn1080").className = state.canvas.w === 1920 ? "sel" : "";
@@ -2251,6 +2252,12 @@
         downBanner.hidden = true;
         return r.json();
       }).then(function (s) {
+        var next = s.collection && s.collection.id;
+        var cur = state.collection && state.collection.id;
+        if (next && cur && next !== cur) {
+          load();
+          return;
+        }
         state.obs = s.obs;
         state.stop_all = s.stop_all;
         (s.slots || []).forEach(function (sl) {
