@@ -49,30 +49,19 @@ func onReady(s *Server) {
 	s.closeViews = closeViews
 	s.onHelp = func() { openBrowser(docsURL) }
 	s.openView = func(surface string) { openSurface(s, surface) }
+	s.openBrowser = openBrowser
 	s.onQuit = func() {
 		closeViews()
 		systray.Quit()
 	}
 	systray.SetIcon(trayIcon)
 	systray.SetTooltip("hesh-ups " + version)
-	mComposer := systray.AddMenuItem("Composer", "Open composer")
+	mComposer := systray.AddMenuItem("Composer", "Open window")
 	setMenuIcon(mComposer, "layout-board")
-	mComposerWin := mComposer.AddSubMenuItem("Open window", "Open composer WebView")
-	setMenuIcon(mComposerWin, "app-window")
-	mComposerWeb := mComposer.AddSubMenuItem("Open in browser", "Open composer in browser")
-	setMenuIcon(mComposerWeb, "world")
-	mTriggers := systray.AddMenuItem("Triggers", "Open triggers")
+	mTriggers := systray.AddMenuItem("Triggers", "Open window")
 	setMenuIcon(mTriggers, "app-window")
-	mTriggersWin := mTriggers.AddSubMenuItem("Open window", "Open triggers WebView")
-	setMenuIcon(mTriggersWin, "app-window")
-	mTriggersWeb := mTriggers.AddSubMenuItem("Open in browser", "Open triggers in browser")
-	setMenuIcon(mTriggersWeb, "world")
-	mOverlay := systray.AddMenuItem("Overlay preview", "Open overlay")
+	mOverlay := systray.AddMenuItem("Overlay preview", "Open window")
 	setMenuIcon(mOverlay, "stack-2")
-	mOverlayWin := mOverlay.AddSubMenuItem("Open window", "Open overlay WebView")
-	setMenuIcon(mOverlayWin, "app-window")
-	mOverlayWeb := mOverlay.AddSubMenuItem("Open in browser", "Open overlay in browser")
-	setMenuIcon(mOverlayWeb, "world")
 	mOBS := systray.AddMenuItem("OBS: disconnected", "")
 	setMenuIcon(mOBS, "video-off")
 	mOBS.Disable()
@@ -108,18 +97,12 @@ func onReady(s *Server) {
 	go func() {
 		for {
 			select {
-			case <-mComposerWin.ClickedCh:
+			case <-mComposer.ClickedCh:
 				openSurface(s, "composer")
-			case <-mComposerWeb.ClickedCh:
-				openBrowser(httpBase(s) + "/composer/")
-			case <-mTriggersWin.ClickedCh:
+			case <-mTriggers.ClickedCh:
 				openSurface(s, "triggers")
-			case <-mTriggersWeb.ClickedCh:
-				openBrowser(httpBase(s) + "/triggers/")
-			case <-mOverlayWin.ClickedCh:
+			case <-mOverlay.ClickedCh:
 				openSurface(s, "overlay")
-			case <-mOverlayWeb.ClickedCh:
-				openBrowser(httpBase(s) + "/overlay/")
 			case <-mAuto.ClickedCh:
 				on := !mAuto.Checked()
 				if on {

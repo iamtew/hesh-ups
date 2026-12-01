@@ -1,5 +1,7 @@
 (function () {
   var token = "";
+  window.heshStatus = setStatus;
+  window.heshSetToken = function (t) { token = t || ""; };
   var statusTimer = 0;
   var lastKey = "";
   var byId = {};
@@ -264,7 +266,8 @@
   });
 
   fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
-    token = kv.token || "";
+    if (window.heshFillSettings) window.heshFillSettings(kv);
+    else token = kv.token || "";
     return load();
   }).then(function () {
     setInterval(load, 2000);

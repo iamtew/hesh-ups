@@ -1,0 +1,274 @@
+(function () {
+  var fileMenu = document.getElementById("file-menu");
+  var btnFile = document.getElementById("btn-file");
+  var settingsOverlay = document.getElementById("settings-overlay");
+  if (!fileMenu || !btnFile) return;
+
+  function note(msg) {
+    if (window.heshStatus) window.heshStatus(msg);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        return copyFallback(text);
+      });
+    }
+    return copyFallback(text);
+  }
+
+  function copyFallback(text) {
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        if (!document.execCommand("copy")) throw new Error("copy");
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+      document.body.removeChild(ta);
+    });
+  }
+
+  function hideMenu() {
+    fileMenu.hidden = true;
+    btnFile.setAttribute("aria-expanded", "false");
+  }
+
+  function postView(path, surface) {
+    fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ surface: surface }),
+    }).catch(function () {});
+  }
+
+  var copied = { composer: "Copied composer URL", triggers: "Copied triggers URL", overlay: "Copied overlay URL" };
+
+  fileMenu.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var surface = btn.getAttribute("data-surface");
+    var act = btn.getAttribute("data-act");
+    if (surface && act === "window") {
+      hideMenu();
+      postView("/api/view/open", surface);
+      return;
+    }
+    if (surface && act === "browser") {
+      hideMenu();
+      postView("/api/view/browser", surface);
+      return;
+    }
+    if (surface && act === "copy") {
+      copyText(location.origin + "/" + surface + "/").then(function () {
+        note(copied[surface] || "Copied");
+      }).catch(function () { note("Copy failed"); });
+    }
+  });
+
+  btnFile.addEventListener("click", function (e) {
+    e.stopPropagation();
+    fileMenu.hidden = !fileMenu.hidden;
+    btnFile.setAttribute("aria-expanded", fileMenu.hidden ? "false" : "true");
+  });
+  document.addEventListener("click", hideMenu);
+
+  document.getElementById("file-settings").addEventListener("click", function () { openSettings("obs"); });
+  document.getElementById("file-help").addEventListener("click", function () {
+    hideMenu();
+    fetch("/api/help", { method: "POST" }).catch(function () {});
+  });
+  document.getElementById("file-close").addEventListener("click", function () {
+    hideMenu();
+    fetch("/api/view/close", { method: "POST" }).finally(function () { window.close(); });
+  });
+  document.getElementById("file-quit").addEventListener("click", function () {
+    fetch("/api/quit", { method: "POST" }).catch(function () {});
+  });
+
+  fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
+    document.getElementById("file-version").textContent = h.version || "";
+  }).catch(function () {});
+
+  if (!settingsOverlay) return;
+
+  function showSettingsPage(name) {
+    document.querySelectorAll(".settings-nav button").forEach(function (b) {
+      b.classList.toggle("sel", b.dataset.set === name);
+    });
+    document.getElementById("set-obs").hidden = name !== "obs";
+    document.getElementById("set-app").hidden = name !== "app";
+  }
+
+  function fillObsMeta(obs) {
+    var size = document.getElementById("obs-size");
+    var match = document.getElementById("obs-match");
+    var box = document.getElementById("obs-scenes");
+    var cw = obs && obs.canvas ? obs.canvas.w : 0;
+    var ch = obs && obs.canvas ? obs.canvas.h : 0;
+    var on = obs && obs.connected && cw > 0 && ch > 0;
+    var st = document.getElementById("obs-status");
+    if (st) st.textContent = obs && obs.connected ? "Connected" : "Disconnected";
+    size.textContent = on ? ("OBS canvas " + cw + "×" + ch) : "OBS canvas unknown";
+    match.disabled = !on;
+    match.dataset.w = on ? String(cw) : "";
+    match.dataset.h = on ? String(ch) : "";
+    var saved = [];
+    try {
+      saved = JSON.parse(document.getElementById("obs-attach").value || "[]");
+    } catch (e) {
+      saved = [];
+    }
+    var all = !document.getElementById("obs-attach").value;
+    box.innerHTML = "";
+    (obs && obs.scenes ? obs.scenes : []).forEach(function (name) {
+      var lab = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = name;
+      cb.checked = all || saved.indexOf(name) >= 0;
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(" " + name));
+      box.appendChild(lab);
+    });
+  }
+
+  function fillSettings(kv) {
+    document.getElementById("obs-host").value = kv.obs_host || "";
+    document.getElementById("obs-port").value = kv.obs_port || "";
+    document.getElementById("obs-pass").value = kv.obs_password || "";
+    document.getElementById("obs-src").value = kv.obs_browser_source || "";
+    document.getElementById("obs-attach").value = kv.obs_attach_scenes || "";
+    document.getElementById("obs-stack").value = kv.obs_stack === "back" ? "back" : "front";
+    document.getElementById("autostart").checked = kv.autostart === "1";
+    document.getElementById("open-composer").checked = kv.open_composer !== "0";
+    document.getElementById("open-triggers").checked = kv.open_triggers === "1";
+    document.getElementById("open-overlay").checked = kv.open_overlay === "1";
+    document.getElementById("app-token").value = kv.token || "";
+    document.getElementById("obs-msg").textContent = "";
+    if (window.heshSetToken) window.heshSetToken(kv.token || "");
+    if (window.heshApplyGrid) window.heshApplyGrid(kv.composer_grid, kv.composer_snap);
+  }
+
+  function attachScenesJSON() {
+    var inputs = document.querySelectorAll("#obs-scenes input[type=checkbox]");
+    if (!inputs.length) {
+      return document.getElementById("obs-attach").value || "";
+    }
+    var names = [];
+    inputs.forEach(function (el) {
+      if (el.checked) names.push(el.value);
+    });
+    return JSON.stringify(names);
+  }
+
+  function settingsPayload() {
+    return {
+      obs_host: document.getElementById("obs-host").value,
+      obs_port: document.getElementById("obs-port").value,
+      obs_password: document.getElementById("obs-pass").value,
+      obs_browser_source: document.getElementById("obs-src").value,
+      obs_attach_scenes: attachScenesJSON(),
+      obs_stack: document.getElementById("obs-stack").value === "back" ? "back" : "front",
+      autostart: document.getElementById("autostart").checked ? "1" : "0",
+      open_composer: document.getElementById("open-composer").checked ? "1" : "0",
+      open_triggers: document.getElementById("open-triggers").checked ? "1" : "0",
+      open_overlay: document.getElementById("open-overlay").checked ? "1" : "0",
+      token: document.getElementById("app-token").value,
+    };
+  }
+
+  function saveSettings() {
+    return fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settingsPayload()),
+    });
+  }
+
+  function openSettings(page) {
+    hideMenu();
+    showSettingsPage(page || "obs");
+    settingsOverlay.hidden = false;
+    fetch("/api/settings").then(function (r) {
+      if (!r.ok) throw new Error("settings");
+      return r.json();
+    }).then(function (kv) {
+      fillSettings(kv);
+      return fetch("/api/obs/scenes");
+    }).then(function (r) {
+      if (!r || !r.ok) return { connected: false, scenes: [], canvas: { w: 0, h: 0 } };
+      return r.json();
+    }).then(function (obs) {
+      fillObsMeta(obs);
+    }).catch(function () {
+      note("Could not load settings");
+    });
+  }
+
+  function closeSettings() {
+    if (settingsOverlay.hidden) return;
+    saveSettings().then(function () {
+      if (window.heshSetToken) window.heshSetToken(document.getElementById("app-token").value);
+      settingsOverlay.hidden = true;
+      if (window.heshReload) window.heshReload();
+    });
+  }
+
+  window.heshFillSettings = fillSettings;
+  window.heshOpenSettings = openSettings;
+
+  document.querySelectorAll(".settings-nav button").forEach(function (b) {
+    b.addEventListener("click", function () { showSettingsPage(b.dataset.set); });
+  });
+  document.getElementById("settings-close").addEventListener("click", closeSettings);
+  settingsOverlay.addEventListener("click", function (e) {
+    if (e.target === settingsOverlay) closeSettings();
+  });
+  document.getElementById("obs-match").addEventListener("click", function () {
+    var btn = document.getElementById("obs-match");
+    if (!btn.dataset.w || !btn.dataset.h) return;
+    fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ canvas_w: btn.dataset.w, canvas_h: btn.dataset.h }),
+    }).then(function () {
+      if (window.heshReload) window.heshReload();
+    });
+  });
+  document.getElementById("obs-browser").addEventListener("click", function () {
+    var msg = document.getElementById("obs-msg");
+    if (attachScenesJSON() === "[]") {
+      msg.textContent = "Tick at least one scene.";
+      return;
+    }
+    saveSettings().then(function () {
+      return fetch("/api/obs/browser-source", { method: "POST" });
+    }).then(function (r) {
+      if (r.ok) {
+        msg.textContent = "Browser Source created or updated.";
+        return;
+      }
+      return r.json().then(function (e) {
+        msg.textContent = (e && e.message) || "failed";
+      });
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var text = document.getElementById("text-overlay");
+    if (text && !text.hidden) return;
+    var fontPop = document.getElementById("font-pop");
+    var colorPop = document.getElementById("color-pop");
+    if ((fontPop && !fontPop.hidden) || (colorPop && !colorPop.hidden)) return;
+    closeSettings();
+  });
+})();

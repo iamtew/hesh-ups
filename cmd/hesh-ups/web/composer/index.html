@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/shared/themes/sesh-glass-old/theme.css" />
     <link rel="stylesheet" href="/shared/themes/3026-d3c0/theme.css" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="/shared/menu.css" />
   </head>
   <body class="admin">
     <div id="down-banner" hidden>
@@ -123,18 +124,65 @@
               <span class="bar-brand"><span class="hesh">hesh</span>-<span class="ups">ups</span></span>
             </button>
             <div id="file-menu" hidden>
-              <button type="button" id="file-settings">
-                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-settings"></use></svg> Settings
-              </button>
-              <button type="button" id="file-help">
-                <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-book"></use></svg> Help
-              </button>
+              <div class="file-surface">
+                <div class="file-label">Composer</div>
+                <button type="button" data-surface="composer" data-act="window">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-app-window"></use></svg>
+                  Open window
+                </button>
+                <button type="button" data-surface="composer" data-act="browser">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-world"></use></svg>
+                  Open in browser
+                </button>
+                <button type="button" data-surface="composer" data-act="copy">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
+                  Copy composer URL
+                </button>
+              </div>
+              <div class="file-surface">
+                <div class="file-label">Triggers</div>
+                <button type="button" data-surface="triggers" data-act="window">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-app-window"></use></svg>
+                  Open window
+                </button>
+                <button type="button" data-surface="triggers" data-act="browser">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-world"></use></svg>
+                  Open in browser
+                </button>
+                <button type="button" data-surface="triggers" data-act="copy">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
+                  Copy triggers URL
+                </button>
+              </div>
+              <div class="file-surface">
+                <div class="file-label">Overlay preview</div>
+                <button type="button" data-surface="overlay" data-act="window">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-app-window"></use></svg>
+                  Open window
+                </button>
+                <button type="button" data-surface="overlay" data-act="browser">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-world"></use></svg>
+                  Open in browser
+                </button>
+                <button type="button" data-surface="overlay" data-act="copy">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
+                  Copy overlay URL
+                </button>
+              </div>
+              <div class="file-sep">
+                <button type="button" id="file-settings">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-settings"></use></svg> Settings
+                </button>
+                <button type="button" id="file-help">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-book"></use></svg> Help
+                </button>
+              </div>
               <div class="file-sep">
                 <button type="button" id="file-close">
-                  <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-x"></use></svg> Close
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-x"></use></svg> Close
                 </button>
                 <button type="button" id="file-quit">
-                  <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-power"></use></svg> Quit
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-power"></use></svg> Quit
                 </button>
               </div>
               <div id="file-version"></div>
@@ -253,6 +301,7 @@
     <script src="/shared/themes/sesh-glass-old/theme.js"></script>
     <script src="/shared/themes/3026-d3c0/theme.js"></script>
     <script src="/shared/look.js"></script>
+    <script src="/shared/menu.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

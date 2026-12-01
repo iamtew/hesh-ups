@@ -10,10 +10,7 @@
   var inspector = document.getElementById("inspector");
   var hint = document.getElementById("empty-hint");
   var downBanner = document.getElementById("down-banner");
-  var settingsOverlay = document.getElementById("settings-overlay");
   var textOverlay = document.getElementById("text-overlay");
-  var fileMenu = document.getElementById("file-menu");
-  var btnFile = document.getElementById("btn-file");
   var token = "";
   var statusTimer = null;
   var DEFAULT_DURATION_MS = 5000;
@@ -220,37 +217,6 @@
     document.getElementById("obs-pill-text").textContent = connected ? "OBS connected" : "OBS offline";
     var st = document.getElementById("obs-status");
     if (st) st.textContent = connected ? "Connected" : "Disconnected";
-  }
-
-  function fillObsMeta(obs) {
-    var size = document.getElementById("obs-size");
-    var match = document.getElementById("obs-match");
-    var box = document.getElementById("obs-scenes");
-    var cw = obs && obs.canvas ? obs.canvas.w : 0;
-    var ch = obs && obs.canvas ? obs.canvas.h : 0;
-    var on = obs && obs.connected && cw > 0 && ch > 0;
-    size.textContent = on ? ("OBS canvas " + cw + "×" + ch) : "OBS canvas unknown";
-    match.disabled = !on;
-    match.dataset.w = on ? String(cw) : "";
-    match.dataset.h = on ? String(ch) : "";
-    var saved = [];
-    try {
-      saved = JSON.parse(document.getElementById("obs-attach").value || "[]");
-    } catch (e) {
-      saved = [];
-    }
-    var all = !document.getElementById("obs-attach").value;
-    box.innerHTML = "";
-    (obs && obs.scenes ? obs.scenes : []).forEach(function (name) {
-      var lab = document.createElement("label");
-      var cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.value = name;
-      cb.checked = all || saved.indexOf(name) >= 0;
-      lab.appendChild(cb);
-      lab.appendChild(document.createTextNode(" " + name));
-      box.appendChild(lab);
-    });
   }
 
   function applyGridFlags(flags, snap) {
@@ -811,7 +777,8 @@
     if (!textOverlay.hidden) return;
     var ft = document.getElementById("f-text");
     if (!ft) return;
-    fileMenu.hidden = true;
+    var fileMenu = document.getElementById("file-menu");
+    if (fileMenu) fileMenu.hidden = true;
     textDraft = ft.value;
     document.getElementById("text-source").value = ft.value;
     textOverlay.hidden = false;
@@ -1477,96 +1444,6 @@
     return body;
   }
 
-  function showSettingsPage(name) {
-    document.querySelectorAll(".settings-nav button").forEach(function (b) {
-      b.classList.toggle("sel", b.dataset.set === name);
-    });
-    document.getElementById("set-obs").hidden = name !== "obs";
-    document.getElementById("set-app").hidden = name !== "app";
-  }
-
-  function fillSettings(kv) {
-    document.getElementById("obs-host").value = kv.obs_host || "";
-    document.getElementById("obs-port").value = kv.obs_port || "";
-    document.getElementById("obs-pass").value = kv.obs_password || "";
-    document.getElementById("obs-src").value = kv.obs_browser_source || "";
-    document.getElementById("obs-attach").value = kv.obs_attach_scenes || "";
-    document.getElementById("obs-stack").value = kv.obs_stack === "back" ? "back" : "front";
-    document.getElementById("autostart").checked = kv.autostart === "1";
-    document.getElementById("open-composer").checked = kv.open_composer !== "0";
-    document.getElementById("open-triggers").checked = kv.open_triggers === "1";
-    document.getElementById("open-overlay").checked = kv.open_overlay === "1";
-    document.getElementById("app-token").value = kv.token || "";
-    document.getElementById("obs-msg").textContent = "";
-    token = kv.token || "";
-    if (!gridReady) applyGridFlags(kv.composer_grid, kv.composer_snap);
-  }
-
-  function attachScenesJSON() {
-    var inputs = document.querySelectorAll("#obs-scenes input[type=checkbox]");
-    if (!inputs.length) {
-      return document.getElementById("obs-attach").value || "";
-    }
-    var names = [];
-    inputs.forEach(function (el) {
-      if (el.checked) names.push(el.value);
-    });
-    return JSON.stringify(names);
-  }
-
-  function settingsPayload() {
-    return {
-      obs_host: document.getElementById("obs-host").value,
-      obs_port: document.getElementById("obs-port").value,
-      obs_password: document.getElementById("obs-pass").value,
-      obs_browser_source: document.getElementById("obs-src").value,
-      obs_attach_scenes: attachScenesJSON(),
-      obs_stack: document.getElementById("obs-stack").value === "back" ? "back" : "front",
-      autostart: document.getElementById("autostart").checked ? "1" : "0",
-      open_composer: document.getElementById("open-composer").checked ? "1" : "0",
-      open_triggers: document.getElementById("open-triggers").checked ? "1" : "0",
-      open_overlay: document.getElementById("open-overlay").checked ? "1" : "0",
-      token: document.getElementById("app-token").value,
-    };
-  }
-
-  function saveSettings() {
-    return fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settingsPayload()),
-    });
-  }
-
-  function openSettings(page) {
-    fileMenu.hidden = true;
-    showSettingsPage(page || "obs");
-    settingsOverlay.hidden = false;
-    fetch("/api/settings").then(function (r) {
-      if (!r.ok) throw new Error("settings");
-      return r.json();
-    }).then(function (kv) {
-      fillSettings(kv);
-      return fetch("/api/obs/scenes");
-    }).then(function (r) {
-      if (!r || !r.ok) return { connected: false, scenes: [], canvas: { w: 0, h: 0 } };
-      return r.json();
-    }).then(function (obs) {
-      fillObsMeta(obs);
-    }).catch(function () {
-      setStatus("Could not load settings");
-    });
-  }
-
-  function closeSettings() {
-    if (settingsOverlay.hidden) return;
-    saveSettings().then(function () {
-      token = document.getElementById("app-token").value;
-      settingsOverlay.hidden = true;
-      load();
-    });
-  }
-
   function buttonFrom(e) {
     var path = e.composedPath ? e.composedPath() : [];
     for (var i = 0; i < path.length; i++) {
@@ -1694,7 +1571,8 @@
   });
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== "s") return;
-    if (!settingsOverlay.hidden) return;
+    var settingsOverlay = document.getElementById("settings-overlay");
+    if (settingsOverlay && !settingsOverlay.hidden) return;
     var s = slotById(sel);
     if (!s) return;
     e.preventDefault();
@@ -1884,59 +1762,8 @@
     });
   });
 
-  document.getElementById("obs-match").addEventListener("click", function () {
-    var w = document.getElementById("obs-match").dataset.w;
-    var h = document.getElementById("obs-match").dataset.h;
-    if (!w || !h) return;
-    fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ canvas_w: w, canvas_h: h }),
-    }).then(load);
-  });
-  document.getElementById("obs-pill").addEventListener("click", function () { openSettings("obs"); });
-  document.getElementById("obs-browser").addEventListener("click", function () {
-    var msg = document.getElementById("obs-msg");
-    if (attachScenesJSON() === "[]") {
-      msg.textContent = "Tick at least one scene.";
-      return;
-    }
-    saveSettings().then(function () {
-      return fetch("/api/obs/browser-source", { method: "POST" });
-    }).then(function (r) {
-      if (r.ok) {
-        msg.textContent = "Browser Source created or updated.";
-        return;
-      }
-      return r.json().then(function (e) {
-        msg.textContent = (e && e.message) || "failed";
-      });
-    });
-  });
-
-  btnFile.addEventListener("click", function (e) {
-    e.stopPropagation();
-    fileMenu.hidden = !fileMenu.hidden;
-    btnFile.setAttribute("aria-expanded", fileMenu.hidden ? "false" : "true");
-  });
-  document.getElementById("file-settings").addEventListener("click", function () { openSettings("obs"); });
-  document.getElementById("file-help").addEventListener("click", function () {
-    fileMenu.hidden = true;
-    fetch("/api/help", { method: "POST" }).catch(function () {});
-  });
-  document.getElementById("file-close").addEventListener("click", function () {
-    fileMenu.hidden = true;
-    fetch("/api/view/close", { method: "POST" }).finally(function () { window.close(); });
-  });
-  document.getElementById("file-quit").addEventListener("click", function () {
-    fetch("/api/quit", { method: "POST" }).catch(function () {});
-  });
-  document.querySelectorAll(".settings-nav button").forEach(function (b) {
-    b.addEventListener("click", function () { showSettingsPage(b.dataset.set); });
-  });
-  document.getElementById("settings-close").addEventListener("click", closeSettings);
-  settingsOverlay.addEventListener("click", function (e) {
-    if (e.target === settingsOverlay) closeSettings();
+  document.getElementById("obs-pill").addEventListener("click", function () {
+    if (window.heshOpenSettings) window.heshOpenSettings("obs");
   });
   fillChipList(document.getElementById("text-chips-fire"), FIRE_PH);
   fillChipList(document.getElementById("text-chips-yt"), YT_PH);
@@ -1988,13 +1815,7 @@
       cancelTextEditor();
       return;
     }
-    closeSettings();
   });
-  document.addEventListener("click", function () {
-    fileMenu.hidden = true;
-    btnFile.setAttribute("aria-expanded", "false");
-  });
-  fileMenu.addEventListener("click", function (e) { e.stopPropagation(); });
 
   boxes.addEventListener("pointerdown", function (ev) {
     var t = ev.target;
@@ -2085,11 +1906,15 @@
   }
   window.addEventListener("resize", fitFills);
 
-  fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
-    document.getElementById("file-version").textContent = h.version || "";
-  }).catch(function () {});
+  window.heshStatus = setStatus;
+  window.heshSetToken = function (t) { token = t || ""; };
+  window.heshApplyGrid = function (flags, snap) {
+    if (gridReady) return;
+    applyGridFlags(flags, snap);
+  };
+  window.heshReload = function () { return load(); };
   fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
-    fillSettings(kv);
+    if (window.heshFillSettings) window.heshFillSettings(kv);
     return load();
   }).then(function () {
     setInterval(function () {

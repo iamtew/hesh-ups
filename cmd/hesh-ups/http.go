@@ -39,10 +39,11 @@ type Server struct {
 	yt *ytClient
 
 	// Tests stub these; tray sets real ones. Nil = 204 and do nothing.
-	onQuit     func()
-	onHelp     func()
-	openView   func(surface string)
-	closeViews func()
+	onQuit      func()
+	onHelp      func()
+	openView    func(surface string)
+	openBrowser func(url string)
+	closeViews  func()
 }
 
 func NewServer(dbPath, version string) (*Server, error) {
@@ -104,6 +105,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/quit", s.handleQuit)
 	mux.HandleFunc("POST /api/view/close", s.handleViewClose)
 	mux.HandleFunc("POST /api/view/open", s.handleViewOpen)
+	mux.HandleFunc("POST /api/view/browser", s.handleViewBrowser)
 	mux.HandleFunc("POST /api/help", s.handleHelp)
 	mux.HandleFunc("GET /api/popup/stop_all", s.authed(s.handleStopAll))
 	mux.HandleFunc("POST /api/popup/stop_all", s.authed(s.handleStopAll))
@@ -516,6 +518,15 @@ func (s *Server) handleViewClose(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
+func surfacePath(surface string) string {
+	switch surface {
+	case "composer", "triggers", "overlay":
+		return "/" + surface + "/"
+	default:
+		return ""
+	}
+}
+
 func (s *Server) handleViewOpen(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Surface string `json:"surface"`
@@ -524,14 +535,31 @@ func (s *Server) handleViewOpen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid_slot", "invalid json")
 		return
 	}
-	switch body.Surface {
-	case "composer", "triggers", "overlay":
-	default:
+	if surfacePath(body.Surface) == "" {
 		writeErr(w, 400, "invalid_slot", "unknown surface")
 		return
 	}
 	if s.openView != nil {
 		s.openView(body.Surface)
+	}
+	w.WriteHeader(204)
+}
+
+func (s *Server) handleViewBrowser(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Surface string `json:"surface"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, 400, "invalid_slot", "invalid json")
+		return
+	}
+	p := surfacePath(body.Surface)
+	if p == "" {
+		writeErr(w, 400, "invalid_slot", "unknown surface")
+		return
+	}
+	if s.openBrowser != nil {
+		s.openBrowser("http://" + s.setting("bind") + ":" + s.setting("port") + p)
 	}
 	w.WriteHeader(204)
 }

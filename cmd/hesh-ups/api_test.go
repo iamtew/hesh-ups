@@ -440,9 +440,9 @@ func TestEmptyAttachError(t *testing.T) {
 	if len(parseAttachScenes("[]", []string{"Cam"})) != 0 {
 		t.Fatal("[]")
 	}
-	comp := mustRead(t, "web/composer/app.js")
-	if !strings.Contains(comp, `attachScenesJSON() === "[]"`) || !strings.Contains(comp, "Tick at least one scene.") {
-		t.Fatal("composer must refuse Create with no scenes ticked")
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, `attachScenesJSON() === "[]"`) || !strings.Contains(menu, "Tick at least one scene.") {
+		t.Fatal("settings must refuse Create with no scenes ticked")
 	}
 	httpSrc := mustRead(t, "http.go")
 	if !strings.Contains(httpSrc, `"empty_attach"`) {
@@ -974,7 +974,7 @@ func TestAppOpenAtStart(t *testing.T) {
 		t.Fatal(kv)
 	}
 	html := mustRead(t, "web/composer/index.html")
-	comp := mustRead(t, "web/composer/app.js")
+	menu := mustRead(t, "web/shared/menu.js")
 	tray := mustRead(t, "tray.go")
 	login := strings.Index(html, "Run at login")
 	openHint := strings.Index(html, "Open at start")
@@ -988,7 +988,7 @@ func TestAppOpenAtStart(t *testing.T) {
 	if strings.Count(html, `id="open-triggers"`) != 1 || strings.Count(html, `id="open-overlay"`) != 1 {
 		t.Fatal("open-triggers/open-overlay must be Settings ids only")
 	}
-	if !strings.Contains(comp, "open_composer") || !strings.Contains(comp, "open_triggers") || !strings.Contains(comp, "open_overlay") {
+	if !strings.Contains(menu, "open_composer") || !strings.Contains(menu, "open_triggers") || !strings.Contains(menu, "open_overlay") {
 		t.Fatal("settings payload must send open_*")
 	}
 	if !strings.Contains(tray, `setting("open_composer")`) || !strings.Contains(tray, `setting("open_triggers")`) || !strings.Contains(tray, `setting("open_overlay")`) {
@@ -1046,6 +1046,23 @@ func TestViewOpen(t *testing.T) {
 		t.Fatal(res.StatusCode, string(b))
 	}
 	if len(got) != 2 || got[0] != "triggers" || got[1] != "overlay" {
+		t.Fatal(got)
+	}
+}
+
+func TestViewBrowser(t *testing.T) {
+	s, ts := testSrv(t)
+	var got []string
+	s.openBrowser = func(url string) { got = append(got, url) }
+	res, _ := doJSON(t, "POST", ts+"/api/view/browser", map[string]any{"surface": "composer"})
+	if res.StatusCode != 204 {
+		t.Fatal(res.StatusCode)
+	}
+	res, b := doJSON(t, "POST", ts+"/api/view/browser", map[string]any{"surface": "nope"})
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if len(got) != 1 || !strings.HasSuffix(got[0], "/composer/") {
 		t.Fatal(got)
 	}
 }
@@ -1722,6 +1739,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(tray, `surface == "composer"`) || !strings.Contains(tray, "ShowWindow") || !strings.Contains(tray, "swMaximize") {
 		t.Fatal("composer Open window must ShowWindow maximize")
 	}
+	if strings.Contains(tray, "AddSubMenuItem") {
+		t.Fatal("tray surfaces are buttons, not submenus")
+	}
+	for _, item := range []string{
+		`AddMenuItem("Composer", "Open window")`,
+		`AddMenuItem("Triggers", "Open window")`,
+		`AddMenuItem("Overlay preview", "Open window")`,
+	} {
+		if !strings.Contains(tray, item) {
+			t.Fatal(item)
+		}
+	}
 	if strings.Contains(obs, "SetCurrentProgramScene") {
 		t.Fatal("OBS must not switch scenes")
 	}
@@ -1762,6 +1791,16 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(comp, `origin() + "/triggers/"`) {
 		t.Fatal("Copy triggers URL copies /triggers/")
+	}
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, "/api/view/browser") || !strings.Contains(menu, `location.origin + "/" + surface + "/"`) {
+		t.Fatal("file menu must open in browser and copy the surface URL")
+	}
+	for _, page := range []string{"web/composer/index.html", "web/triggers/index.html"} {
+		pageHTML := mustRead(t, page)
+		if !strings.Contains(pageHTML, "/shared/menu.js") || !strings.Contains(pageHTML, "Open in browser") || !strings.Contains(pageHTML, "Copy composer URL") {
+			t.Fatal(page + " must share the file menu")
+		}
 	}
 	if !strings.Contains(html, "Copy update URL") || !strings.Contains(comp, `"f-update"`) {
 		t.Fatal("Layers strip must Update and copy the update URL")
