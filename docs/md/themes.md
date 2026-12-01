@@ -10,12 +10,12 @@ The app keeps a `themes` folder next to its data. Tray **Open data folder**, the
 
 1. Copy the Base folder from GitHub: <https://github.com/iamtew/hesh-ups/tree/master/cmd/hesh-ups/web/shared/themes/base>
 2. Put that folder in `themes` and rename it to a slug, such as `my-lower-third` (lowercase letters, numbers, and dashes).
-3. In the three files, change `base` and `Base` to that slug and the name you want in the list.
-   - `theme.json` is the name in the **Theme** list.
-   - `theme.css` is the look. Every `data-theme="base"` becomes your slug.
-   - `theme.js` is optional motion. Set `THEME_ID` to the same slug. Leave `start` and `stop` empty if you only want the plate.
+3. Search the folder for `base` and change it to that slug. `theme.json` `"name"` is the label in the **Theme** list (spaces are fine).
+   - `theme.css` is the plate. Comments at the top name each piece.
+   - `theme.js` is optional motion. The app calls `start` when the popup is shown and `stop` when it is hidden. Leave them empty if you only want the plate. Delete the file if you do not want motion.
+   - `example.html` is a preview. Open it in a browser. The app does not load it.
 4. Reload Composer and pick the new name under **Theme**. Refresh Overlay preview and the OBS Browser Source so they load the new files.
 
 A folder named `base` replaces the shipped Base. Pick a new slug to add a theme instead.
 
-The folder needs `theme.css`. Without `theme.json` the list shows the folder name. Without `theme.js` the plate still shows.
+The folder needs `theme.css`. Without `theme.json` the list shows the folder name. Without `theme.js` the plate still shows. `example.html` is only for checking the plate while you edit.

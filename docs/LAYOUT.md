@@ -202,7 +202,7 @@ cmd/hesh-ups/
       fonts.css             # @font-face for overlay/composer text slots
       fonts/<id>/           # OFL woff2 + LICENSE (inter, oswald, montserrat, rubik, playfair, jetbrains, outfit)
       look.js               # text fit / type knobs on overlay + composer
-      themes/<id>/theme.css + theme.js + theme.json
+      themes/<id>/theme.css + theme.js + theme.json + example.html
       vendor/pixi/          # PixiJS MIT pin + LICENSE
       vendor/iro/           # iro.js MPL-2.0 pin + LICENSE (composer Look fill/stroke)
 ```

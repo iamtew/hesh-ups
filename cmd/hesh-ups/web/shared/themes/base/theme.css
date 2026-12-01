@@ -1,10 +1,18 @@
-/* Base — broadcast lower-third. Skeleton for a text theme.
-   Copy this folder into the data themes directory, then change three ids:
-   1. the folder name (a slug: letters, numbers, dashes)
-   2. data-theme="base" below
-   3. THEME_ID in theme.js
-   The name in the Theme list is theme.json. Look still owns font, size, fill, and stroke. */
+/* Base — example text theme. Copy this folder to make your own.
+   Search for "base" and change it in four places:
+   1. The folder name. Lowercase letters, numbers, and dashes.
+   2. data-theme="base" in this file and in example.html.
+   3. THEME_ID in theme.js.
+   4. "name" in theme.json. That is the label in the Theme list. Spaces are fine.
+   Open example.html in a browser to see the plate. The app does not have to be running.
 
+   What the app draws for a text slot:
+     .popup[data-theme="…"]
+       .banner-content.theme-panel
+         .banner-text
+   Look (font, size, fill, stroke) is set on .banner-text. This file paints the plate. */
+
+/* Colors for this plate. --banner-* is what the app shell reads. */
 .popup[data-theme="base"] {
   --base-plate: rgba(8, 10, 14, 0.92);
   --base-rail: #e7e4dc;
@@ -18,6 +26,7 @@
   --banner-radius: 2px;
 }
 
+/* The plate. .theme-panel is the same node as .banner-content. */
 .popup[data-theme="base"] .theme-panel {
   position: relative;
   isolation: isolate;
@@ -32,6 +41,7 @@
   -webkit-backdrop-filter: none;
 }
 
+/* Left rail. */
 .popup[data-theme="base"] .theme-panel::before {
   content: "";
   position: absolute;

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- Static preview of this theme. Open this file in a browser.
+     The app builds the same three nodes. It does not load this page.
+     When you rename the theme, change data-theme and effects.base below
+     to the same id as the folder, theme.css, and theme.js. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Base theme</title>
+    <link rel="stylesheet" href="theme.css" />
+    <style>
+      /* Stand-in stage and shell. The app supplies these. Not part of the theme. */
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background:
+          linear-gradient(160deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.55)),
+          #3d4a3a;
+      }
+      .popup {
+        width: min(640px, 92vw);
+        height: 140px;
+      }
+      .banner-content {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        padding: 1.25rem 1.75rem;
+      }
+      .banner-text {
+        width: 100%;
+        margin: 0;
+        color: #fff;
+        font: 600 28px/1.2 "Segoe UI", sans-serif;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="popup" data-theme="base">
+      <div class="banner-content theme-panel">
+        <p class="banner-text">Thanks Ada!</p>
+      </div>
+    </div>
+    <script src="theme.js"></script>
+    <script>
+      var panel = document.querySelector(".theme-panel");
+      var fx = window.SeshThemes && window.SeshThemes.effects.base;
+      if (fx && fx.start) fx.start(panel);
+    </script>
+  </body>
+</html>
