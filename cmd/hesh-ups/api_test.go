@@ -1437,8 +1437,11 @@ func TestSchemaV1Migrate(t *testing.T) {
 	if !ok || sl.MediaKind != "text" || sl.Theme != "plain" {
 		t.Fatalf("%v %v", ok, sl)
 	}
-	if s.setting("schema_version") != "4" {
+	if s.setting("schema_version") != "5" {
 		t.Fatal(s.setting("schema_version"))
+	}
+	if s.setting("active_collection") != "main" {
+		t.Fatal(s.setting("active_collection"))
 	}
 	if sl.Look.Fit != "shrink" || sl.Look.Motion != "fade" {
 		t.Fatalf("look %#v", sl.Look)
@@ -2147,6 +2150,104 @@ func TestStateLinks(t *testing.T) {
 	want := "token=" + encQuery(odd)
 	if followOdd == nil || !strings.Contains(followOdd.CopyFire, want) || strings.Contains(followOdd.CopyFire, " ") || strings.Contains(followOdd.Fire, "&b") {
 		t.Fatalf("token encode %+v", followOdd)
+	}
+}
+
+func TestCollections(t *testing.T) {
+	_, ts := testSrv(t)
+	put := func(text string) {
+		t.Helper()
+		res, b := doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+			"id": "follow", "label": "Follow", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+			"media_kind": "text", "text_template": text, "playback": "once", "volume": 100, "enabled": true,
+		})
+		if res.StatusCode != 200 {
+			t.Fatal(res.StatusCode, string(b))
+		}
+	}
+	put("Main {user}")
+	res, b := doJSON(t, "POST", ts+"/api/collections", map[string]any{"label": "Night"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	if st["collection"].(map[string]any)["id"] != "main" {
+		t.Fatal(st["collection"])
+	}
+	res, b = doJSON(t, "POST", ts+"/api/collections/main/duplicate", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var dup Collection
+	if json.Unmarshal(b, &dup) != nil || dup.ID != "main-copy" || dup.Label != "Main copy" {
+		t.Fatal(string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/collections/main-copy/activate", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	put("Other {user}")
+	res, b = doJSON(t, "PUT", ts+"/api/settings", map[string]string{"canvas_w": "1080", "canvas_h": "1920"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
+	if res.StatusCode != 200 || !strings.Contains(string(b), "Other Ada") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if !slotVisible(st, "follow") {
+		t.Fatal("expected live follow")
+	}
+	res, b = doJSON(t, "POST", ts+"/api/collections/main/activate", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	canvas := st["canvas"].(map[string]any)
+	if st["collection"].(map[string]any)["id"] != "main" || canvas["w"].(float64) != 1920 || canvas["h"].(float64) != 1080 {
+		t.Fatal(st["collection"], canvas)
+	}
+	if slotVisible(st, "follow") {
+		t.Fatal("switch must stop")
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
+	if res.StatusCode != 200 || !strings.Contains(string(b), "Main Ada") || strings.Contains(string(b), "Other") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/collections/main-copy/activate", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	canvas = st["canvas"].(map[string]any)
+	if slotVisible(st, "follow") || canvas["w"].(float64) != 1080 || canvas["h"].(float64) != 1920 {
+		t.Fatal(canvas, slotVisible(st, "follow"))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
+	if res.StatusCode != 200 || !strings.Contains(string(b), "Other Ada") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/collections/main-copy", nil)
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/collections/main", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/collections/night", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/collections/main-copy", nil)
+	if res.StatusCode != 400 || !strings.Contains(string(b), "last collection") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/collections/nope/activate", nil)
+	if res.StatusCode != 404 {
+		t.Fatal(res.StatusCode, string(b))
 	}
 }
 

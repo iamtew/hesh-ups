@@ -121,6 +121,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/slots/{id}", s.handlePutSlot)
 	mux.HandleFunc("POST /api/slots/{id}/duplicate", s.handleDuplicateSlot)
 	mux.HandleFunc("DELETE /api/slots/{id}", s.handleDeleteSlot)
+	mux.HandleFunc("POST /api/collections", s.handleCollections)
+	mux.HandleFunc("PUT /api/collections/{id}", s.handlePutCollection)
+	mux.HandleFunc("POST /api/collections/{id}/duplicate", s.handleDuplicateCollection)
+	mux.HandleFunc("POST /api/collections/{id}/activate", s.handleActivateCollection)
+	mux.HandleFunc("DELETE /api/collections/{id}", s.handleDeleteCollection)
 	mux.HandleFunc("GET /api/youtube", s.handleYouTube)
 	mux.HandleFunc("GET /api/media", s.handleListMedia)
 	mux.HandleFunc("POST /api/media", s.handleUpload)
@@ -235,8 +240,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "error", err.Error())
 		return
 	}
-	cw, _ := strconv.Atoi(s.setting("canvas_w"))
-	ch, _ := strconv.Atoi(s.setting("canvas_h"))
+	cw, ch := s.canvasSize()
 	s.mu.Lock()
 	for i := range slots {
 		if lv, ok := s.live[slots[i].ID]; ok {
@@ -261,12 +265,28 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	if scenes == nil {
 		scenes = []string{}
 	}
+	cols, err := s.listCollections()
+	if err != nil {
+		writeErr(w, 500, "error", err.Error())
+		return
+	}
+	activeID := s.activeCollection()
+	activeLabel := activeID
+	refs := make([]map[string]string, 0, len(cols))
+	for _, c := range cols {
+		refs = append(refs, map[string]string{"id": c.ID, "label": c.Label})
+		if c.ID == activeID {
+			activeLabel = c.Label
+		}
+	}
 	writeJSON(w, 200, map[string]any{
-		"canvas":   map[string]int{"w": cw, "h": ch},
-		"obs":      map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
-		"slots":    slots,
-		"events":   s.recentEvents(50),
-		"stop_all": stopAll,
+		"canvas":      map[string]int{"w": cw, "h": ch},
+		"collection":  map[string]string{"id": activeID, "label": activeLabel},
+		"collections": refs,
+		"obs":         map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
+		"slots":       slots,
+		"events":      s.recentEvents(50),
+		"stop_all":    stopAll,
 	})
 }
 
@@ -466,7 +486,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if had && old.MediaKind == "group" && sl.MediaKind != "group" {
-		_, _ = s.db.Exec(`DELETE FROM slots WHERE parent_id=?`, id)
+		_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND parent_id=?`, s.activeCollection(), id)
 	}
 	s.broadcastConfig()
 	sl.Links = nil
@@ -479,8 +499,9 @@ func (s *Server) handleDeleteSlot(w http.ResponseWriter, r *http.Request) {
 		s.hide(sl.ParentID, "delete")
 	}
 	s.hide(id, "delete")
-	_, _ = s.db.Exec(`DELETE FROM slots WHERE parent_id=?`, id)
-	_, _ = s.db.Exec(`DELETE FROM slots WHERE id=?`, id)
+	cid := s.activeCollection()
+	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND parent_id=?`, cid, id)
+	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, cid, id)
 	s.broadcastConfig()
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
@@ -767,15 +788,19 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	restart := false
 	obsKick := false
+	canvas := false
 	for k, v := range kv {
 		if _, ok := defaultSettings[k]; !ok {
 			continue
 		}
-		if k == "schema_version" {
+		if k == "schema_version" || k == "active_collection" {
 			continue
 		}
 		if k == "bind" || k == "port" {
 			restart = true
+		}
+		if k == "canvas_w" || k == "canvas_h" {
+			canvas = true
 		}
 		if k == "obs_host" || k == "obs_port" || k == "obs_password" {
 			obsKick = true
@@ -784,6 +809,11 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		if k == "autostart" {
 			setAutostart(v == "1")
 		}
+	}
+	if canvas {
+		w, _ := strconv.Atoi(s.setting("canvas_w"))
+		h, _ := strconv.Atoi(s.setting("canvas_h"))
+		s.setCanvas(w, h)
 	}
 	if obsKick {
 		s.obs.kick()
@@ -805,8 +835,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) configMsg() map[string]any {
 	slots, _ := s.loadSlots()
-	cw, _ := strconv.Atoi(s.setting("canvas_w"))
-	ch, _ := strconv.Atoi(s.setting("canvas_h"))
+	cw, ch := s.canvasSize()
 	type row struct {
 		ID           string `json:"id"`
 		Label        string `json:"label"`

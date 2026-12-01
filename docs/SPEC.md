@@ -126,7 +126,9 @@ Every error JSON is:
 | `error` | HTTP |
 | --- | --- |
 | `unknown_slot` | 404 |
+| `unknown_collection` | 404 |
 | `invalid_slot` / `reserved_id` / `empty_slot` / `bad_media` / `too_large` | 400 |
+| `invalid_collection` | 400 |
 | `unauthorized` | 401 |
 | `input_wrong_kind` | 409 |
 | `not_visible` | 409 |
@@ -144,7 +146,7 @@ Visible slot state is process memory **and** a small `visible` table so **sticky
 
 ### Schema version
 
-`settings` key `schema_version` = `4`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs). Schema 4 adds `youtube` (URL or id for text slots).
+`settings` key `schema_version` = `5`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs). Schema 4 adds `youtube` (URL or id for text slots). Schema 5 adds `collections` and rebuilds `slots` so the primary key is `(collection_id, id)`. Existing rows become the collection **Main** (`id` `main`), which is active.
 
 ### `settings` (kv)
 
@@ -160,10 +162,11 @@ Keys:
 | key | meaning |
 | --- | --- |
 | `schema_version` | integer as text |
+| `active_collection` | id of the collection that is on. One at a time. `PUT /api/settings` does not change it; activate does |
 | `bind` | default `127.0.0.1` |
 | `port` | default `18745` |
 | `token` | shared secret; empty = off |
-| `canvas_w` / `canvas_h` | overlay pixels |
+| `canvas_w` / `canvas_h` | overlay pixels of the active collection. A write updates that collection. Switch copies the chosen collection back into these keys |
 | `obs_host` / `obs_port` / `obs_password` | obs-websocket v5 |
 | `obs_browser_source` | source name to create/update |
 | `obs_attach_scenes` | JSON array of scene names; empty string = all scenes |
@@ -177,11 +180,27 @@ Keys:
 
 `obs_password` and `token` are stored in this file in the clear. Localhost operator box; do not copy the DB around.
 
+### `collections`
+
+One saved popup layout. The active collection is the only set Composer, Triggers, fire, and the overlay see. Media files, themes, the token, and the OBS connection stay global. There is still one overlay URL.
+
+```sql
+CREATE TABLE collections (
+  id        TEXT PRIMARY KEY, -- [a-z0-9-]+, slug of the label
+  label     TEXT NOT NULL,
+  canvas_w  INTEGER NOT NULL,
+  canvas_h  INTEGER NOT NULL
+);
+```
+
+New and duplicate do not activate. Activate runs Stop all, then the overlay gets this collection’s slots and canvas. Delete is refused for the active collection and for the last one. Delete removes that collection’s slots and leaves media files. The same slot id may exist in two collections. `/api/popup/{id}` hits the active one.
+
 ### `slots`
 
 ```sql
 CREATE TABLE slots (
-  id            TEXT PRIMARY KEY, -- URL slug, [a-z0-9-]+
+  collection_id TEXT NOT NULL,    -- active collection is the only one reads and writes see
+  id            TEXT NOT NULL,    -- URL slug, [a-z0-9-]+, unique inside the collection
   label         TEXT NOT NULL,
   x             INTEGER NOT NULL,
   y             INTEGER NOT NULL,
@@ -199,7 +218,8 @@ CREATE TABLE slots (
   parent_id     TEXT NOT NULL DEFAULT '', -- child of a group; empty = top-level
   theme         TEXT NOT NULL DEFAULT 'plain', -- text kind: plain or a discovered theme id
   look          TEXT NOT NULL DEFAULT '', -- JSON Look; empty = defaults
-  youtube       TEXT NOT NULL DEFAULT '' -- text kind: YouTube URL or ID; empty = off
+  youtube       TEXT NOT NULL DEFAULT '', -- text kind: YouTube URL or ID; empty = off
+  PRIMARY KEY (collection_id, id)
 );
 ```
 
@@ -299,7 +319,7 @@ Assets: files under `media/`, served at `GET /media/...`.
 
 All JSON responses are objects. Unknown slot → `404` `{"error":"unknown_slot","message":"unknown slot"}`.
 
-If `token` is non-empty, fire/update/stop/stop_all require `Authorization: Bearer <token>` **or** query `?token=`. That is the URL you paste into other software. Health, state, slot CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not (bind is localhost; WebView is not an auth client). Empty token = all open on localhost.
+If `token` is non-empty, fire/update/stop/stop_all require `Authorization: Bearer <token>` **or** query `?token=`. That is the URL you paste into other software. Health, state, slot CRUD, collection CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not (bind is localhost; WebView is not an auth client). Empty token = all open on localhost.
 
 GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot “open URL” works.
 
@@ -318,6 +338,8 @@ GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot “o
 ```json
 {
   "canvas": {"w": 1920, "h": 1080},
+  "collection": {"id": "main", "label": "Main"},
+  "collections": [{"id": "main", "label": "Main"}],
   "obs": {"connected": false, "scenes": [], "canvas": {"w": 0, "h": 0}},
   "slots": [
     {
@@ -359,7 +381,7 @@ GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot “o
 }
 ```
 
-`slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. The link host is the address this process is listening on, not the request Host header. Buttons POST that path on the page’s own origin. Copy uses the absolute link. Fire and update include `user=Ada`. Copy adds samples only for `{name}`s in the text, not a blanket `user=Ada`. `token` is first when a token is set, and it is query-encoded. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes` and `obs.canvas` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
+`slots` and `canvas` are the active collection only. `collection` is that collection. `collections` is every saved one (`id`, `label`). `slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. The link host is the address this process is listening on, not the request Host header. Buttons POST that path on the page’s own origin. Copy uses the absolute link. Fire and update include `user=Ada`. Copy adds samples only for `{name}`s in the text, not a blanket `user=Ada`. `token` is first when a token is set, and it is query-encoded. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes` and `obs.canvas` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
 
 ### Popups
 
@@ -405,7 +427,17 @@ Update that graphic: `GET /api/popup/follow/update?user=Bea`.
 
 `POST /api/slots/{id}/duplicate` — copy a **top-level** slot (offset 24px). The copy's id is the slug of `{label} copy`, then `{label} copy 2`, and so on if that id is taken. Groups copy children with new ids. Member id → `404` `unknown_slot`. Response is the new slot.
 
-`DELETE /api/slots/{id}` — remove slot; if visible, stop first. Deleting a group also deletes its children.
+`DELETE /api/slots/{id}` — remove slot; if visible, stop first. Deleting a group also deletes its children. Both deletes stay inside the active collection.
+
+`POST /api/collections` — body `{"label":"Night"}`. Empty collection, not activated. Id is the slug of the label; a taken id becomes `Night 2`. Bad or empty label → `400` `invalid_collection`.
+
+`PUT /api/collections/{id}` — body `{"label"}`. Renames. Id stays. Unknown → `404` `unknown_collection`.
+
+`POST /api/collections/{id}/duplicate` — copy every slot (same slot ids, shared media paths) and the canvas into `{label} copy`, then `{label} copy 2`. Not activated.
+
+`POST /api/collections/{id}/activate` — Stop all, set active, copy that canvas into `canvas_w` / `canvas_h`, broadcast overlay config. Already active does not stop. Unknown → `404` `unknown_collection`.
+
+`DELETE /api/collections/{id}` — delete that collection and its slots. Media files stay. `400` `invalid_collection` if it is active (`active collection`) or the only one (`last collection`).
 
 `GET /api/media` — `{"files":[{"path":"logo.png","kind":"image"}]}` from the `media/` directory (no table).
 

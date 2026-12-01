@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -357,8 +356,7 @@ func (o *obsClient) ensureBrowserSource() error {
 		} `json:"inputs"`
 	}
 	_ = json.Unmarshal(in, &il)
-	cw, _ := strconv.Atoi(o.s.setting("canvas_w"))
-	ch, _ := strconv.Atoi(o.s.setting("canvas_h"))
+	cw, ch := o.s.canvasSize()
 	port := o.s.setting("port")
 	settings := map[string]any{
 		"url":                   "http://127.0.0.1:" + port + "/overlay/",

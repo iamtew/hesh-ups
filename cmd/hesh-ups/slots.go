@@ -464,14 +464,7 @@ func (s *Server) duplicateSlot(id string) (Slot, int, string, string) {
 		cp.ID = s.uniqueSlotID(sl.ID)
 	}
 	nid := cp.ID
-	cw, _ := strconv.Atoi(s.setting("canvas_w"))
-	ch, _ := strconv.Atoi(s.setting("canvas_h"))
-	if cw <= 0 {
-		cw = 1920
-	}
-	if ch <= 0 {
-		ch = 1080
-	}
+	cw, ch := s.canvasSize()
 	cp.X += 24
 	cp.Y += 24
 	if cp.X+cp.W > cw {

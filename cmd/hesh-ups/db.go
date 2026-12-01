@@ -14,7 +14,8 @@ import (
 )
 
 var defaultSettings = map[string]string{
-	"schema_version":     "4",
+	"schema_version":     "5",
+	"active_collection":  "main",
 	"bind":               "127.0.0.1",
 	"port":               "18745",
 	"token":              "",
@@ -60,7 +61,7 @@ func migrate(db *sql.DB) error {
 		return createSchema(db)
 	}
 	n, _ := strconv.Atoi(ver)
-	if n > 4 {
+	if n > 5 {
 		return fmt.Errorf("schema_version %d is newer than this binary", n)
 	}
 	if n < 2 {
@@ -91,14 +92,44 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if n < 5 {
+		if err := migrateCollections(db); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
-func createSchema(db *sql.DB) error {
-	stmts := []string{
-		`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS slots (
+// Slots move under one collection so the same trigger id can exist in two sets.
+// Existing rows become Main. Canvas stays the settings values that collection owns.
+func migrateCollections(db *sql.DB) error {
+	cw, ch := 1920, 1080
+	var ws, hs string
+	if db.QueryRow(`SELECT value FROM settings WHERE key='canvas_w'`).Scan(&ws) == nil {
+		if n, err := strconv.Atoi(ws); err == nil && n > 0 {
+			cw = n
+		}
+	}
+	if db.QueryRow(`SELECT value FROM settings WHERE key='canvas_h'`).Scan(&hs) == nil {
+		if n, err := strconv.Atoi(hs); err == nil && n > 0 {
+			ch = n
+		}
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	steps := []string{
+		`CREATE TABLE IF NOT EXISTS collections (
 			id TEXT PRIMARY KEY,
+			label TEXT NOT NULL,
+			canvas_w INTEGER NOT NULL,
+			canvas_h INTEGER NOT NULL
+		)`,
+		`CREATE TABLE slots_v5 (
+			collection_id TEXT NOT NULL,
+			id TEXT NOT NULL,
 			label TEXT NOT NULL,
 			x INTEGER NOT NULL,
 			y INTEGER NOT NULL,
@@ -116,7 +147,62 @@ func createSchema(db *sql.DB) error {
 			parent_id TEXT NOT NULL DEFAULT '',
 			theme TEXT NOT NULL DEFAULT 'plain',
 			look TEXT NOT NULL DEFAULT '',
-			youtube TEXT NOT NULL DEFAULT ''
+			youtube TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (collection_id, id)
+		)`,
+		`INSERT INTO slots_v5(collection_id,id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube)
+			SELECT 'main',id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube FROM slots`,
+		`DROP TABLE slots`,
+		`ALTER TABLE slots_v5 RENAME TO slots`,
+	}
+	for _, q := range steps {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES('main','Main',?,?)`, cw, ch); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO settings(key,value) VALUES('active_collection','main') ON CONFLICT(key) DO UPDATE SET value='main'`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE settings SET value='5' WHERE key='schema_version'`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func createSchema(db *sql.DB) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS collections (
+			id TEXT PRIMARY KEY,
+			label TEXT NOT NULL,
+			canvas_w INTEGER NOT NULL,
+			canvas_h INTEGER NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS slots (
+			collection_id TEXT NOT NULL,
+			id TEXT NOT NULL,
+			label TEXT NOT NULL,
+			x INTEGER NOT NULL,
+			y INTEGER NOT NULL,
+			w INTEGER NOT NULL,
+			h INTEGER NOT NULL,
+			z INTEGER NOT NULL DEFAULT 0,
+			media_kind TEXT NOT NULL,
+			media_path TEXT NOT NULL DEFAULT '',
+			text_template TEXT NOT NULL DEFAULT '',
+			playback TEXT NOT NULL DEFAULT 'once',
+			duration_ms INTEGER,
+			volume INTEGER NOT NULL DEFAULT 100,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			css_class TEXT,
+			parent_id TEXT NOT NULL DEFAULT '',
+			theme TEXT NOT NULL DEFAULT 'plain',
+			look TEXT NOT NULL DEFAULT '',
+			youtube TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (collection_id, id)
 		)`,
 		`CREATE TABLE IF NOT EXISTS event_log (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -144,6 +230,9 @@ func createSchema(db *sql.DB) error {
 			return err
 		}
 	}
+	if _, err := db.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES('main','Main',1920,1080)`); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -160,10 +249,40 @@ func (s *Server) setSetting(key, value string) error {
 	return err
 }
 
+func (s *Server) activeCollection() string {
+	id := s.setting("active_collection")
+	if id == "" {
+		return "main"
+	}
+	return id
+}
+
+// Canvas lives on the active collection. Settings keys stay a copy so 720p and Match OBS keep one write path.
+func (s *Server) canvasSize() (int, int) {
+	var w, h int
+	err := s.db.QueryRow(`SELECT canvas_w, canvas_h FROM collections WHERE id=?`, s.activeCollection()).Scan(&w, &h)
+	if err != nil || w <= 0 || h <= 0 {
+		return 1920, 1080
+	}
+	return w, h
+}
+
+func (s *Server) setCanvas(w, h int) {
+	if w <= 0 {
+		w = 1920
+	}
+	if h <= 0 {
+		h = 1080
+	}
+	_, _ = s.db.Exec(`UPDATE collections SET canvas_w=?, canvas_h=? WHERE id=?`, w, h, s.activeCollection())
+	_ = s.setSetting("canvas_w", strconv.Itoa(w))
+	_ = s.setSetting("canvas_h", strconv.Itoa(h))
+}
+
 const slotCols = `id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube`
 
 func (s *Server) loadSlots() ([]Slot, error) {
-	rows, err := s.db.Query(`SELECT ` + slotCols + ` FROM slots`)
+	rows, err := s.db.Query(`SELECT `+slotCols+` FROM slots WHERE collection_id=?`, s.activeCollection())
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +329,7 @@ func scanSlot(rows interface {
 }
 
 func (s *Server) getSlot(id string) (Slot, bool) {
-	row := s.db.QueryRow(`SELECT `+slotCols+` FROM slots WHERE id=?`, id)
+	row := s.db.QueryRow(`SELECT `+slotCols+` FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), id)
 	sl, err := scanSlot(row)
 	if err != nil {
 		return Slot{}, false
@@ -227,18 +346,18 @@ func (s *Server) upsertSlot(sl Slot) error {
 	if sl.Enabled {
 		en = 1
 	}
-	_, err := s.db.Exec(`INSERT INTO slots(id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-		ON CONFLICT(id) DO UPDATE SET label=excluded.label,x=excluded.x,y=excluded.y,w=excluded.w,h=excluded.h,z=excluded.z,
+	_, err := s.db.Exec(`INSERT INTO slots(collection_id,id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(collection_id, id) DO UPDATE SET label=excluded.label,x=excluded.x,y=excluded.y,w=excluded.w,h=excluded.h,z=excluded.z,
 		media_kind=excluded.media_kind,media_path=excluded.media_path,text_template=excluded.text_template,playback=excluded.playback,
 		duration_ms=excluded.duration_ms,volume=excluded.volume,enabled=excluded.enabled,css_class=excluded.css_class,
 		parent_id=excluded.parent_id,theme=excluded.theme,look=excluded.look,youtube=excluded.youtube`,
-		sl.ID, sl.Label, sl.X, sl.Y, sl.W, sl.H, sl.Z, sl.MediaKind, sl.MediaPath, sl.TextTemplate, sl.Playback, dur, sl.Volume, en, sl.CSSClass, sl.ParentID, sl.Theme, encodeLook(sl.Look), sl.YouTube)
+		s.activeCollection(), sl.ID, sl.Label, sl.X, sl.Y, sl.W, sl.H, sl.Z, sl.MediaKind, sl.MediaPath, sl.TextTemplate, sl.Playback, dur, sl.Volume, en, sl.CSSClass, sl.ParentID, sl.Theme, encodeLook(sl.Look), sl.YouTube)
 	return err
 }
 
 func (s *Server) childSlots(parentID string) []Slot {
-	rows, err := s.db.Query(`SELECT `+slotCols+` FROM slots WHERE parent_id=? ORDER BY z ASC`, parentID)
+	rows, err := s.db.Query(`SELECT `+slotCols+` FROM slots WHERE collection_id=? AND parent_id=? ORDER BY z ASC`, s.activeCollection(), parentID)
 	if err != nil {
 		return nil
 	}

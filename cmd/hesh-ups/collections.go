@@ -1,0 +1,232 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+// Collection is one saved popup layout. Only the active one is edited, fired, and drawn.
+type Collection struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	CanvasW int    `json:"canvas_w"`
+	CanvasH int    `json:"canvas_h"`
+}
+
+func (s *Server) listCollections() ([]Collection, error) {
+	rows, err := s.db.Query(`SELECT id, label, canvas_w, canvas_h FROM collections ORDER BY label COLLATE NOCASE, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Collection
+	for rows.Next() {
+		var c Collection
+		if err := rows.Scan(&c.ID, &c.Label, &c.CanvasW, &c.CanvasH); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	if out == nil {
+		out = []Collection{}
+	}
+	return out, rows.Err()
+}
+
+func (s *Server) getCollection(id string) (Collection, bool) {
+	var c Collection
+	err := s.db.QueryRow(`SELECT id, label, canvas_w, canvas_h FROM collections WHERE id=?`, id).Scan(&c.ID, &c.Label, &c.CanvasW, &c.CanvasH)
+	if err != nil {
+		return Collection{}, false
+	}
+	return c, true
+}
+
+func (s *Server) collectionTaken(id string) bool {
+	var n int
+	return s.db.QueryRow(`SELECT 1 FROM collections WHERE id=?`, id).Scan(&n) == nil
+}
+
+// freshCollectionID slugs the label. A taken id becomes "Label 2", then "Label 3".
+func (s *Server) freshCollectionID(label string) (id, out string) {
+	label = strings.TrimSpace(label)
+	id = slotSlug(label)
+	if id == "" {
+		return "", ""
+	}
+	out = label
+	for n := 2; s.collectionTaken(id); n++ {
+		out = fmt.Sprintf("%s %d", label, n)
+		id = slotSlug(out)
+		if id == "" || n > 1000 {
+			return "", ""
+		}
+	}
+	return id, out
+}
+
+func (s *Server) createCollection(label string) (Collection, int, string, string) {
+	id, out := s.freshCollectionID(label)
+	if id == "" {
+		return Collection{}, 400, "invalid_collection", "invalid collection"
+	}
+	w, h := s.canvasSize()
+	if _, err := s.db.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES(?,?,?,?)`, id, out, w, h); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	return Collection{ID: id, Label: out, CanvasW: w, CanvasH: h}, 200, "", ""
+}
+
+func (s *Server) renameCollection(id, label string) (Collection, int, string, string) {
+	c, ok := s.getCollection(id)
+	if !ok {
+		return Collection{}, 404, "unknown_collection", "unknown collection"
+	}
+	label = strings.TrimSpace(label)
+	if label == "" {
+		return Collection{}, 400, "invalid_collection", "invalid collection"
+	}
+	if _, err := s.db.Exec(`UPDATE collections SET label=? WHERE id=?`, label, id); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	c.Label = label
+	return c, 200, "", ""
+}
+
+func (s *Server) duplicateCollection(id string) (Collection, int, string, string) {
+	src, ok := s.getCollection(id)
+	if !ok {
+		return Collection{}, 404, "unknown_collection", "unknown collection"
+	}
+	nid, label := s.freshCollectionID(src.Label + " copy")
+	if nid == "" {
+		return Collection{}, 400, "invalid_collection", "invalid collection"
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES(?,?,?,?)`, nid, label, src.CanvasW, src.CanvasH); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	if _, err := tx.Exec(`INSERT INTO slots(collection_id,`+slotCols+`) SELECT ?,`+slotCols+` FROM slots WHERE collection_id=?`, nid, id); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	if err := tx.Commit(); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	return Collection{ID: nid, Label: label, CanvasW: src.CanvasW, CanvasH: src.CanvasH}, 200, "", ""
+}
+
+// activateCollection stops whatever is on air, then the overlay and trigger URLs follow this set.
+// Already active is a no-op so a repeat pick does not clear the stream.
+func (s *Server) activateCollection(id string) (int, string, string) {
+	c, ok := s.getCollection(id)
+	if !ok {
+		return 404, "unknown_collection", "unknown collection"
+	}
+	if s.activeCollection() == id {
+		return 200, "", ""
+	}
+	s.stopAll()
+	if err := s.setSetting("active_collection", id); err != nil {
+		return 500, "error", err.Error()
+	}
+	s.setCanvas(c.CanvasW, c.CanvasH)
+	s.broadcastConfig()
+	return 200, "", ""
+}
+
+func (s *Server) deleteCollection(id string) (int, string, string) {
+	if _, ok := s.getCollection(id); !ok {
+		return 404, "unknown_collection", "unknown collection"
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM collections`).Scan(&n); err != nil {
+		return 500, "error", err.Error()
+	}
+	if n <= 1 {
+		return 400, "invalid_collection", "last collection"
+	}
+	if s.activeCollection() == id {
+		return 400, "invalid_collection", "active collection"
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 500, "error", err.Error()
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM slots WHERE collection_id=?`, id); err != nil {
+		return 500, "error", err.Error()
+	}
+	if _, err := tx.Exec(`DELETE FROM collections WHERE id=?`, id); err != nil {
+		return 500, "error", err.Error()
+	}
+	if err := tx.Commit(); err != nil {
+		return 500, "error", err.Error()
+	}
+	return 200, "", ""
+}
+
+func (s *Server) handleCollections(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Label string `json:"label"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, 400, "invalid_collection", "invalid json")
+		return
+	}
+	c, code, key, msg := s.createCollection(body.Label)
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Label string `json:"label"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, 400, "invalid_collection", "invalid json")
+		return
+	}
+	c, code, key, msg := s.renameCollection(r.PathValue("id"), body.Label)
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) handleDuplicateCollection(w http.ResponseWriter, r *http.Request) {
+	c, code, key, msg := s.duplicateCollection(r.PathValue("id"))
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) handleActivateCollection(w http.ResponseWriter, r *http.Request) {
+	code, key, msg := s.activateCollection(r.PathValue("id"))
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	c, _ := s.getCollection(r.PathValue("id"))
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) handleDeleteCollection(w http.ResponseWriter, r *http.Request) {
+	code, key, msg := s.deleteCollection(r.PathValue("id"))
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
