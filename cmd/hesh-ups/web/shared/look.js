@@ -9,6 +9,23 @@
     outfit: "Outfit, sans-serif",
   };
 
+  function innerBox(el) {
+    var cs = getComputedStyle(el);
+    return {
+      w: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+      h: el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
+    };
+  }
+
+  function fillHeight(t, box, size, strokeW) {
+    var inner = box.h - strokeW * 2;
+    var fs = Math.min(size, Math.floor(inner / 1.05));
+    if (fs < 8) fs = 8;
+    t.style.fontSize = fs + "px";
+    t.style.lineHeight = "1.05";
+    return fs;
+  }
+
   function applyLook(host, look) {
     var t = host.querySelector(".banner-text");
     if (!t) return;
@@ -25,6 +42,7 @@
     t.style.fontFamily = FAMILIES[font] || FAMILIES.inter;
     t.style.fontWeight = String(weight);
     t.style.fontSize = size + "px";
+    t.style.lineHeight = "";
     t.style.color = fill;
     t.style.webkitTextStroke = sw ? sw + "px " + stroke : "0";
     t.style.paintOrder = "stroke fill";
@@ -37,6 +55,8 @@
       wrap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
       wrap.style.alignItems = valign === "top" ? "flex-start" : valign === "bottom" ? "flex-end" : "center";
     }
+    var boxEl = wrap || host;
+    var box = innerBox(boxEl);
     if (fit === "ellipsis") {
       unwrapTicker(t);
       t.style.whiteSpace = "nowrap";
@@ -48,16 +68,16 @@
     t.style.maxHeight = "none";
     if (fit === "ticker") {
       t.style.whiteSpace = "nowrap";
+      fillHeight(t, box, size, sw);
       wrapTicker(t);
+      paceTicker(t, box);
       return;
     }
     unwrapTicker(t);
     t.style.whiteSpace = "normal";
     if (fit !== "shrink") return;
-    var box = wrap || host;
-    var fs = size;
-    t.style.fontSize = fs + "px";
-    while (fs > 8 && (t.scrollHeight > box.clientHeight + 1 || t.scrollWidth > box.clientWidth + 1)) {
+    var fs = fillHeight(t, box, size, sw);
+    while (fs > 8 && (t.scrollHeight > boxEl.clientHeight + 1 || t.scrollWidth > boxEl.clientWidth + 1)) {
       fs--;
       t.style.fontSize = fs + "px";
     }
@@ -78,6 +98,22 @@
     track.className = "ticker-track";
     track.innerHTML = '<span class="ticker-copy">' + html + '</span><span class="ticker-copy" aria-hidden="true">' + html + "</span>";
     t.appendChild(track);
+  }
+
+  function paceTicker(t, box) {
+    var track = t.querySelector(":scope > .ticker-track");
+    if (!track) return;
+    var copy = track.querySelector(".ticker-copy");
+    if (!copy) return;
+    var gap = parseFloat(getComputedStyle(copy).paddingRight) || 0;
+    var textW = copy.offsetWidth - gap;
+    if (textW <= box.w + 1) {
+      track.classList.add("ticker-static");
+      return;
+    }
+    track.classList.remove("ticker-static");
+    var ms = Math.max(1000, Math.round(copy.offsetWidth / 80 * 1000));
+    track.style.setProperty("--ticker-ms", ms + "ms");
   }
 
   w.applyLook = applyLook;

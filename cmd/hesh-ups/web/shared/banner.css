@@ -42,7 +42,11 @@
 .popup .ticker-track {
   display: inline-flex;
   width: max-content;
-  animation: hesh-ticker 18s linear infinite;
+  animation: hesh-ticker var(--ticker-ms, 18s) linear infinite;
+}
+
+.popup .ticker-track.ticker-static {
+  animation: none;
 }
 
 .popup .ticker-copy {
