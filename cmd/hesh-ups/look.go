@@ -19,20 +19,21 @@ var lookFonts = []string{
 }
 
 type Look struct {
-	Font       string `json:"font"`
-	FontSize   int    `json:"font_size"`
-	FontWeight int    `json:"font_weight"`
-	Fill       string `json:"fill"`
-	Stroke     string `json:"stroke"`
-	StrokeW    int    `json:"stroke_w"`
-	Align      string `json:"align"`
-	VAlign     string `json:"v_align"`
-	Fit        string `json:"fit"`
-	Motion     string `json:"motion"`
+	Font       string   `json:"font"`
+	FontSize   int      `json:"font_size"`
+	FontWeight int      `json:"font_weight"`
+	Fill       string   `json:"fill"`
+	Stroke     string   `json:"stroke"`
+	StrokeW    int      `json:"stroke_w"`
+	Align      string   `json:"align"`
+	VAlign     string   `json:"v_align"`
+	Fit        string   `json:"fit"`
+	Motion     string   `json:"motion"`
 	Mark       string   `json:"mark,omitempty"`
 	Primary    string   `json:"primary,omitempty"` // theme plate; empty = theme CSS
 	Accent     string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
-	Aim        int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is real
+	Aim        int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is right
+	aimSet     bool     // aim was in the JSON; omitted means 12 o'clock
 	Spread     int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
 	Density    int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
 	Speed      int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
@@ -64,20 +65,20 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	var r struct {
-		Font       string `json:"font"`
-		FontSize   int    `json:"font_size"`
-		FontWeight int    `json:"font_weight"`
-		Fill       string `json:"fill"`
-		Stroke     string `json:"stroke"`
-		StrokeW    *int   `json:"stroke_w"`
-		Align      string `json:"align"`
-		VAlign     string `json:"v_align"`
-		Fit        string `json:"fit"`
-		Motion     string `json:"motion"`
+		Font       string   `json:"font"`
+		FontSize   int      `json:"font_size"`
+		FontWeight int      `json:"font_weight"`
+		Fill       string   `json:"fill"`
+		Stroke     string   `json:"stroke"`
+		StrokeW    *int     `json:"stroke_w"`
+		Align      string   `json:"align"`
+		VAlign     string   `json:"v_align"`
+		Fit        string   `json:"fit"`
+		Motion     string   `json:"motion"`
 		Mark       string   `json:"mark"`
 		Primary    string   `json:"primary"`
 		Accent     string   `json:"accent"`
-		Aim        int      `json:"aim"`
+		Aim        *int     `json:"aim"`
 		Spread     int      `json:"spread"`
 		Density    int      `json:"density"`
 		Speed      int      `json:"speed"`
@@ -91,12 +92,16 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 	if r.StrokeW != nil {
 		sw = *r.StrokeW
 	}
+	aim := 0
+	if r.Aim != nil {
+		aim = *r.Aim
+	}
 	*l = Look{
 		Font: r.Font, FontSize: r.FontSize, FontWeight: r.FontWeight,
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
 		Align: r.Align, VAlign: r.VAlign, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
 		Primary: r.Primary, Accent: r.Accent,
-		Aim: r.Aim, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
+		Aim: aim, aimSet: r.Aim != nil, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
 	}.norm()
 	return nil
 }
@@ -161,6 +166,7 @@ func (l Look) norm() Look {
 		d.Accent = strings.ToLower(l.Accent)
 	}
 	d.Aim = l.Aim
+	d.aimSet = l.aimSet
 	d.Spread = l.Spread
 	d.Density = l.Density
 	d.Speed = l.Speed
@@ -172,9 +178,13 @@ func (l Look) norm() Look {
 }
 
 // confettiLook fills cannon defaults. 0 on spread, density, speed, and size means unset.
-// Aim 0 is right and is kept. Call before validConfetti.
+// Omitted aim is 270 (12 o'clock). Aim 0 is right and is kept when the key was sent.
 func confettiLook(l Look) Look {
 	l = l.norm()
+	if !l.aimSet {
+		l.Aim = 270
+		l.aimSet = true
+	}
 	if l.Spread == 0 {
 		l.Spread = 50
 	}
@@ -201,8 +211,47 @@ func confettiLook(l Look) Look {
 
 func (l Look) stripConfetti() Look {
 	l.Aim, l.Spread, l.Density, l.Speed, l.Size = 0, 0, 0, 0, 0
+	l.aimSet = false
 	l.Colors = nil
 	return l
+}
+
+// Aim 0 is a real direction, so omitempty would turn "point right" into "unset".
+// Include aim only once this look is a cannon and the key was set.
+func (l Look) MarshalJSON() ([]byte, error) {
+	type lookJSON struct {
+		Font       string   `json:"font"`
+		FontSize   int      `json:"font_size"`
+		FontWeight int      `json:"font_weight"`
+		Fill       string   `json:"fill"`
+		Stroke     string   `json:"stroke"`
+		StrokeW    int      `json:"stroke_w"`
+		Align      string   `json:"align"`
+		VAlign     string   `json:"v_align"`
+		Fit        string   `json:"fit"`
+		Motion     string   `json:"motion"`
+		Mark       string   `json:"mark,omitempty"`
+		Primary    string   `json:"primary,omitempty"`
+		Accent     string   `json:"accent,omitempty"`
+		Aim        *int     `json:"aim,omitempty"`
+		Spread     int      `json:"spread,omitempty"`
+		Density    int      `json:"density,omitempty"`
+		Speed      int      `json:"speed,omitempty"`
+		Size       int      `json:"size,omitempty"`
+		Colors     []string `json:"colors,omitempty"`
+	}
+	o := lookJSON{
+		Font: l.Font, FontSize: l.FontSize, FontWeight: l.FontWeight,
+		Fill: l.Fill, Stroke: l.Stroke, StrokeW: l.StrokeW,
+		Align: l.Align, VAlign: l.VAlign, Fit: l.Fit, Motion: l.Motion,
+		Mark: l.Mark, Primary: l.Primary, Accent: l.Accent,
+		Spread: l.Spread, Density: l.Density, Speed: l.Speed, Size: l.Size, Colors: l.Colors,
+	}
+	if l.aimSet {
+		a := l.Aim
+		o.Aim = &a
+	}
+	return json.Marshal(o)
 }
 
 func validConfetti(l Look) (errKey, msg string) {

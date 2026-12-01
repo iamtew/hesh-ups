@@ -1705,9 +1705,17 @@ func TestConfettiSlot(t *testing.T) {
 	}
 	var saved Slot
 	if json.Unmarshal(b, &saved) != nil || saved.MediaKind != "confetti" || saved.Look.Spread != 180 ||
-		saved.Look.Aim != 0 || saved.Look.Density != 80 || saved.Look.Speed != 900 || saved.Look.Size != 10 ||
+		saved.Look.Aim != 270 || saved.Look.Density != 80 || saved.Look.Speed != 900 || saved.Look.Size != 10 ||
 		len(saved.Look.Colors) != 2 || saved.Look.Colors[0] != "#ee6b6b" {
 		t.Fatalf("%s", b)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
+		"id": "pop", "label": "Pop", "x": 400, "y": 800, "w": 320, "h": 180, "z": 1,
+		"media_kind": "confetti", "playback": "once", "enabled": true,
+		"look": map[string]any{"aim": 0, "spread": 180, "colors": []string{"#ee6b6b", "#5aa8e8"}},
+	})
+	if res.StatusCode != 200 || json.Unmarshal(b, &saved) != nil || saved.Look.Aim != 0 {
+		t.Fatal("aim 0 is right", res.StatusCode, string(b))
 	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
 		"id": "pop", "label": "Pop", "x": 400, "y": 800, "w": 320, "h": 180, "z": 1,

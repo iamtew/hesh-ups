@@ -336,7 +336,7 @@
       h: canvasH || 1080,
       x: meta.x || 0,
       y: meta.y || 0,
-      aim: look.aim || 0,
+      aim: look.aim == null ? 270 : look.aim,
       spread: look.spread || 50,
       speed: look.speed || 900,
       size: look.size || 10,

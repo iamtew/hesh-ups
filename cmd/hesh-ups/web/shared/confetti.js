@@ -11,7 +11,7 @@
     var w = opts.w || 1;
     var h = opts.h || 1;
     var colors = (opts.colors && opts.colors.length) ? opts.colors : COLORS;
-    var aim = opts.aim || 0;
+    var aim = opts.aim == null ? 270 : opts.aim;
     var spread = opts.spread > 0 ? opts.spread : 50;
     var speed = opts.speed > 0 ? opts.speed : 900;
     var size = opts.size > 0 ? opts.size : 10;

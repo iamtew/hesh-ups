@@ -114,12 +114,12 @@
     return d;
   }
 
-  // 0° is right, clockwise. Spread 0 and the other zeros mean unset.
+  // 0° is right, clockwise. Omitted aim is 270 (12 o'clock). Other zeros mean unset.
   function confettiLook(lk) {
     lk = lk || {};
     var colors = lk.colors && lk.colors.length ? lk.colors.slice(0, 8) : MARKS.slice();
     return {
-      aim: normDeg(lk.aim || 0),
+      aim: (lk.aim == null || lk.aim === "") ? 270 : normDeg(lk.aim),
       spread: lk.spread > 0 ? Math.min(180, lk.spread) : 50,
       density: lk.density > 0 ? Math.min(400, lk.density) : 80,
       speed: lk.speed > 0 ? Math.min(3000, Math.max(100, lk.speed)) : 900,
@@ -160,6 +160,7 @@
       '<svg viewBox="0 0 100 100">' +
       '<g class="cone-rot" transform="rotate(' + lk.aim + ' 50 50)">' +
       '<path class="cone-wedge" data-handle="aim" d="' + wedgePath(lk.spread) + '"/>' +
+      '<line class="cone-axis" data-handle="aim" x1="36" y1="50" x2="96" y2="50"/>' +
       '<circle class="cone-knob" data-handle="edge-a" cx="' + a.x.toFixed(2) + '" cy="' + a.y.toFixed(2) + '" r="5"/>' +
       '<circle class="cone-knob" data-handle="edge-b" cx="' + b.x.toFixed(2) + '" cy="' + b.y.toFixed(2) + '" r="5"/>' +
       "</g>" +
@@ -1821,7 +1822,7 @@
         '<label>Size <span class="unit-row"><input id="f-size" type="number" min="4" max="32" value="' + ck.size + '"><span class="unit">px</span></span></label>' +
         '<label class="span">Playback <select id="f-play"><option value="once">once</option><option value="loop">loop</option></select></label>' +
         "</div>" +
-        '<p class="muted">0° points right, clockwise. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
+        '<p class="muted">0° points right, clockwise. A new cannon starts at 270°, 12 o\'clock. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
     }
     if (!child) {
       var motionInner = kind === "confetti"

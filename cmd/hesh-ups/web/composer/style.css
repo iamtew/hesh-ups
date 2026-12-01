@@ -418,6 +418,7 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 .box.cannon .cannon svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .box.cannon .cone-wedge { fill: currentColor; fill-opacity: 0.28; stroke: currentColor; stroke-width: 1.5; cursor: crosshair; }
+.box.cannon .cone-axis { stroke: currentColor; stroke-width: 2; stroke-linecap: round; cursor: crosshair; }
 .box.cannon .cone-dot { fill: currentColor; stroke: #111; stroke-width: 1; cursor: move; }
 .box.cannon .cone-knob { fill: #111; stroke: currentColor; stroke-width: 1.5; cursor: grab; }
 .box.cannon:not(.sel) .cone-knob { display: none; }
