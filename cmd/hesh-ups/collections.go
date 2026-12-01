@@ -176,13 +176,20 @@ func (s *Server) activateCollection(id string) (int, string, string) {
 	if !ok {
 		return 404, "unknown_collection", "unknown collection"
 	}
+	s.mu.Lock()
 	if s.activeCollection() == id {
+		s.mu.Unlock()
 		return 200, "", ""
 	}
-	s.stopAll()
-	if err := s.setSetting("active_collection", id); err != nil {
+	// Hold the lock across the flip so an in-flight fire cannot publish
+	// into the collection we just left.
+	s.resetLive()
+	err := s.setSetting("active_collection", id)
+	s.mu.Unlock()
+	if err != nil {
 		return 500, "error", err.Error()
 	}
+	s.finishStopAll()
 	s.setCanvas(c.CanvasW, c.CanvasH)
 	s.broadcastConfig()
 	return 200, "", ""

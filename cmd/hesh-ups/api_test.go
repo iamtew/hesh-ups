@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -646,6 +647,81 @@ func TestStaleTimerDoesNotHideNewTake(t *testing.T) {
 	getJSON(t, ts, "/api/state", &st)
 	if slotVisible(st, "logo") {
 		t.Fatal("stop left it up")
+	}
+}
+
+// ytHold blocks the first YouTube hop until release, so a test can switch
+// collections while fire is still filling.
+type ytHold struct {
+	once    sync.Once
+	started chan struct{}
+	release chan struct{}
+}
+
+func (h *ytHold) RoundTrip(r *http.Request) (*http.Response, error) {
+	h.once.Do(func() { close(h.started) })
+	select {
+	case <-h.release:
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	}
+	return nil, io.EOF
+}
+
+func TestFireDropsWhenCollectionChanges(t *testing.T) {
+	s, ts := testSrv(t)
+	hold := &ytHold{started: make(chan struct{}), release: make(chan struct{})}
+	s.yt.HTTP = &http.Client{Transport: hold}
+	s.yt.Invidious = []string{"http://127.0.0.1:9"}
+	s.yt.Relays = nil
+	res, b := doJSON(t, "PUT", ts+"/api/slots/credits", map[string]any{
+		"id": "credits", "label": "Credits", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "{title}",
+		"playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	type outcome struct {
+		code int
+		body []byte
+		err  error
+	}
+	got := make(chan outcome, 1)
+	go func() {
+		res, err := http.Post(ts+"/api/popup/credits?playlist=PLabcdefghijklm", "application/json", nil)
+		if err != nil {
+			got <- outcome{err: err}
+			return
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		got <- outcome{code: res.StatusCode, body: body}
+	}()
+	<-hold.started
+	res, b = doJSON(t, "POST", ts+"/api/collections", map[string]any{"label": "Night"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var created Collection
+	if json.Unmarshal(b, &created) != nil || created.ID == "" {
+		t.Fatal(string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/collections/"+created.ID+"/activate", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	close(hold.release)
+	out := <-got
+	if out.err != nil {
+		t.Fatal(out.err)
+	}
+	if out.code != 409 || !strings.Contains(string(out.body), "collection_changed") {
+		t.Fatal(out.code, string(out.body))
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM visible`).Scan(&n); err != nil || n != 0 {
+		t.Fatal(n, err)
 	}
 }
 

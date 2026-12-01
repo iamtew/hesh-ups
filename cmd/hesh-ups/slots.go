@@ -147,6 +147,7 @@ func (s *Server) groupShowMembers(ctx context.Context, id string, vars map[strin
 }
 
 func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text string, code int, errKey, errMsg string) {
+	col := s.activeCollection()
 	sl, ok := s.getSlot(id)
 	if !ok || !sl.Enabled || sl.ParentID != "" {
 		return "", 404, "unknown_slot", "unknown slot"
@@ -171,6 +172,10 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	}
 	text = renderTemplate(sl.TextTemplate, vars)
 	s.mu.Lock()
+	if !s.stillThisCollection(col, id) {
+		s.mu.Unlock()
+		return "", 409, "collection_changed", "collection changed"
+	}
 	s.seq[id]++
 	seq := s.seq[id]
 	eff := sl.DurationMS
@@ -223,6 +228,7 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 }
 
 func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text string, code int, errKey, errMsg string) {
+	col := s.activeCollection()
 	sl, ok := s.getSlot(id)
 	if !ok || !sl.Enabled || sl.ParentID != "" {
 		return "", 404, "unknown_slot", "unknown slot"
@@ -253,6 +259,10 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	}
 	text = renderTemplate(sl.TextTemplate, vars)
 	s.mu.Lock()
+	if !s.stillThisCollection(col, id) {
+		s.mu.Unlock()
+		return "", 409, "collection_changed", "collection changed"
+	}
 	lv, on = s.live[id]
 	if !on {
 		s.mu.Unlock()
@@ -361,17 +371,35 @@ func (s *Server) hideIf(id, reason string, seq int, match bool) {
 	s.hub.broadcast(map[string]any{"type": "stop", "slot": id})
 }
 
-func (s *Server) stopAll() {
-	s.mu.Lock()
+// stillThisCollection is the publish check. Caller holds s.mu so activate
+// cannot flip the collection between this and the visible write.
+func (s *Server) stillThisCollection(col, id string) bool {
+	if s.activeCollection() != col {
+		return false
+	}
+	sl, ok := s.getSlot(id)
+	return ok && sl.Enabled && sl.ParentID == ""
+}
+
+func (s *Server) resetLive() {
 	s.live = map[string]liveSlot{}
 	for id, t := range s.timers {
 		t.Stop()
 		delete(s.timers, id)
 	}
-	s.mu.Unlock()
+}
+
+func (s *Server) finishStopAll() {
 	_, _ = s.db.Exec(`DELETE FROM visible`)
 	s.logEvent("stop_all", "", "", "ok")
 	s.hub.broadcast(map[string]any{"type": "clear"})
+}
+
+func (s *Server) stopAll() {
+	s.mu.Lock()
+	s.resetLive()
+	s.mu.Unlock()
+	s.finishStopAll()
 }
 
 func (s *Server) ended(slot string, seq int) {
