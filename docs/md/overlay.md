@@ -14,4 +14,4 @@ Each slot can fade, slide, or scale in. **Update** (while it is already up) chan
 
 Play once: a video or sound hides when the file ends, unless a duration is holding the last frame. Loop: it repeats until Stop or the time runs out. A picture or text with no duration stays until Stop. A group with no duration hides when its last one-shot clip ends, unless a member is set to loop.
 
-Text can look plain or like glass, with a font from the slot list, size, color, outline, align, v_align, and fit (`shrink`, `wrap`, `ellipsis`, or `ticker` to scroll). A group shows its members inside the group box. `{title}` / `{ticker}` on a text slot come from Fire `playlist` / `yt` or the slot’s YouTube URL or ID.
+Text can look plain or like glass, with a font from the slot list, size (max px), color, outline, align, v_align, and fit (`shrink` fills the box, `wrap`, `ellipsis`, or `ticker` to fill height and scroll). A group shows its members inside the group box. `{title}` / `{ticker}` on a text slot come from Fire `playlist` / `yt` or the slot’s YouTube URL or ID.

@@ -30,7 +30,7 @@ Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words (click the compact `text_template` field for the big editor), optional **YouTube URL or ID**, a look (plain or glass), font, size, weight, color, outline, align, v_align, and fit (long names shrink into the box; **ticker** scrolls) |
+| **text** | The words (click the compact `text_template` field for the big editor), optional **YouTube URL or ID**, a look (plain or glass), font, size (max px), weight, color, outline, align, v_align, and fit (long names shrink into the box; **ticker** fills the height and scrolls) |
 | **image** / **gif** | A file (pick or drop) |
 | **video** / **audio** | A file (pick or drop), once or loop, and volume |
 | **group** | A box. Other slots live inside it |

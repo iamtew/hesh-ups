@@ -197,13 +197,13 @@ CREATE TABLE slots (
 | key | values | default |
 | --- | --- | --- |
 | `font` | `inter` / `oswald` / `montserrat` / `rubik` / `playfair` / `jetbrains` / `outfit` | `inter` |
-| `font_size` | 8–400 px | `24` |
+| `font_size` | 8–400 px | `24` (max; ticker and shrink fill the box height up to this) |
 | `font_weight` | `400` / `600` / `700` | `600` |
 | `fill` / `stroke` | `#rgb` or `#rrggbb` | `#ffffff` / `#111111` |
 | `stroke_w` | 0–20 | `3` (`0` = no stroke) |
 | `align` | `left` / `center` / `right` | `center` |
 | `v_align` | `top` / `middle` / `bottom` | `middle` |
-| `fit` | `shrink` / `wrap` / `ellipsis` / `ticker` | `shrink` (shrink the type until the string fits the box; `ticker` scrolls a duplicate track — transform on that track, never `#canvas`) |
+| `fit` | `shrink` / `wrap` / `ellipsis` / `ticker` | `shrink` (fill height up to `font_size`, then shrink until the string fits; `ticker` fills height and scrolls a duplicate track at ~80px/s — transform on that track, never `#canvas`; no scroll when the line already fits) |
 | `motion` | `fade` / `slide` / `scale` | `fade` (top-level slot; group box, not children) |
 | `mark` | one of eight hexes (composer plot chrome) | omitted; composer hashes `id` until set |
 

@@ -1142,6 +1142,7 @@
         '<label>v_align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
         '<label class="span">fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option></select></label>' +
         "</div>";
+      html += '<p class="muted">size is the max; ticker fills the box height and scrolls long lines</p>';
     }
     if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
       html += '<label class="file-drop">file <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>';
