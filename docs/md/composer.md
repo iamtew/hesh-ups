@@ -43,7 +43,7 @@ Slots you can fire also pick **Motion**: fade, slide, or scale, plus **Duration*
 
 **Group** wraps the selected top-level slot. The group box matches that slot, and the slot sits at the top-left inside it. Drag other rows onto the group to put them inside. The box does not resize. Drag a member out to the top list to take it out. **Ungroup** puts every member back on the canvas and removes the group. While it is grouped, **Fire** uses the group link. The wrapped slot's old link 404s until **Ungroup**.
 
-**Fire**, **Update**, **Stop**, and copy URLs use the group. Members are not their own links. How long it stays is set on the group.
+**Fire**, **Update**, **Stop**, and copy URLs use the group. Members are not their own links. A group cannot contain a group, and a name on the group link fills every member that uses that placeholder. How long it stays is set on the group.
 
 In Composer, a group box is dashed teal with a GROUP tag. Members are dashed olive with IN and the group name. Click the banner in the panel to select the parent. OBS does not draw those tags.
 
