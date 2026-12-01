@@ -83,6 +83,7 @@
     if (s.media_kind === "image" || s.media_kind === "gif") return "photo";
     if (s.media_kind === "video") return "movie";
     if (s.media_kind === "audio") return "volume";
+    if (s.media_kind === "confetti") return "confetti";
     return "letter-t";
   }
 
@@ -104,6 +105,129 @@
     x = Math.max(0, Math.min(limW - w, x));
     y = Math.max(0, Math.min(limH - h, y));
     return { x: x, y: y, w: w, h: h };
+  }
+
+  function normDeg(d) {
+    d = Number(d) || 0;
+    d = d % 360;
+    if (d < 0) d += 360;
+    return d;
+  }
+
+  // 0° is right, clockwise. Spread 0 and the other zeros mean unset.
+  function confettiLook(lk) {
+    lk = lk || {};
+    var colors = lk.colors && lk.colors.length ? lk.colors.slice(0, 8) : MARKS.slice();
+    return {
+      aim: normDeg(lk.aim || 0),
+      spread: lk.spread > 0 ? Math.min(180, lk.spread) : 50,
+      density: lk.density > 0 ? Math.min(400, lk.density) : 80,
+      speed: lk.speed > 0 ? Math.min(3000, Math.max(100, lk.speed)) : 900,
+      size: lk.size > 0 ? Math.min(32, Math.max(4, lk.size)) : 10,
+      colors: colors,
+    };
+  }
+
+  function clampPoint(x, y) {
+    return {
+      x: Math.max(0, Math.min(state.canvas.w, x)),
+      y: Math.max(0, Math.min(state.canvas.h, y)),
+    };
+  }
+
+  function wedgePath(spread) {
+    var r = 46, cx = 50, cy = 50;
+    var a0 = -spread / 2 * Math.PI / 180;
+    var a1 = spread / 2 * Math.PI / 180;
+    var x0 = cx + Math.cos(a0) * r, y0 = cy + Math.sin(a0) * r;
+    var x1 = cx + Math.cos(a1) * r, y1 = cy + Math.sin(a1) * r;
+    return "M " + cx + " " + cy + " L " + x0.toFixed(2) + " " + y0.toFixed(2) +
+      " A " + r + " " + r + " 0 0 1 " + x1.toFixed(2) + " " + y1.toFixed(2) + " Z";
+  }
+
+  function edgeXY(spread, sign) {
+    var rad = sign * spread / 2 * Math.PI / 180;
+    return { x: 50 + Math.cos(rad) * 46, y: 50 + Math.sin(rad) * 46 };
+  }
+
+  function cannonNode(s) {
+    var lk = confettiLook(s.look);
+    var a = edgeXY(lk.spread, -1);
+    var b = edgeXY(lk.spread, 1);
+    var wrap = document.createElement("div");
+    wrap.className = "cannon";
+    wrap.innerHTML =
+      '<svg viewBox="0 0 100 100">' +
+      '<g class="cone-rot" transform="rotate(' + lk.aim + ' 50 50)">' +
+      '<path class="cone-wedge" data-handle="aim" d="' + wedgePath(lk.spread) + '"/>' +
+      '<circle class="cone-knob" data-handle="edge-a" cx="' + a.x.toFixed(2) + '" cy="' + a.y.toFixed(2) + '" r="5"/>' +
+      '<circle class="cone-knob" data-handle="edge-b" cx="' + b.x.toFixed(2) + '" cy="' + b.y.toFixed(2) + '" r="5"/>' +
+      "</g>" +
+      '<circle class="cone-dot" data-handle="move" cx="50" cy="50" r="5"/>' +
+      "</svg>";
+    return wrap;
+  }
+
+  var confettiRun = {};
+
+  function fxLayer() {
+    var layer = document.getElementById("fx-layer");
+    if (layer) return layer;
+    layer = document.createElement("div");
+    layer.id = "fx-layer";
+    boxes.parentNode.insertBefore(layer, boxes);
+    return layer;
+  }
+
+  function stopConfettiPreview(id) {
+    var run = confettiRun[id];
+    if (!run) return;
+    run.stop();
+    delete confettiRun[id];
+  }
+
+  function wedgeFromFixed(fixed, pointer) {
+    var cw = normDeg(pointer - fixed);
+    var spread, aim;
+    if (cw <= 180) {
+      spread = cw;
+      aim = normDeg(fixed + cw / 2);
+    } else {
+      spread = 360 - cw;
+      aim = normDeg(pointer + spread / 2);
+    }
+    spread = Math.round(spread);
+    if (spread < 1) spread = 1;
+    if (spread > 180) spread = 180;
+    return { aim: Math.round(normDeg(aim)), spread: spread };
+  }
+
+  function startConfettiPreview(s) {
+    if (!s || s.media_kind !== "confetti" || !window.heshConfetti) return;
+    stopConfettiPreview(s.id);
+    var lk = confettiLook(s.look);
+    var burst = s.playback !== "loop" && !(s.duration_ms > 0);
+    var stop = window.heshConfetti.start({
+      host: fxLayer(),
+      w: state.canvas.w,
+      h: state.canvas.h,
+      x: s.x,
+      y: s.y,
+      aim: lk.aim,
+      spread: lk.spread,
+      speed: lk.speed,
+      size: lk.size,
+      colors: lk.colors,
+      burst: burst ? lk.density : 0,
+      rate: burst ? 0 : lk.density,
+      onDone: function () { delete confettiRun[s.id]; },
+    });
+    confettiRun[s.id] = { stop: stop, hold: !burst };
+    if (!burst && s.duration_ms > 0) {
+      setTimeout(function () {
+        if (confettiRun[s.id] && confettiRun[s.id].stop === stop) stopConfettiPreview(s.id);
+      }, s.duration_ms);
+    }
   }
 
   // Group box is the union of its members. Empty group keeps its box.
@@ -709,6 +833,14 @@
   }
 
   function placeBox(el, s) {
+    if (s.media_kind === "confetti" && !s.parent_id) {
+      el.style.left = (s.x / state.canvas.w * 100) + "%";
+      el.style.top = (s.y / state.canvas.h * 100) + "%";
+      el.style.width = "0";
+      el.style.height = "0";
+      el.style.zIndex = String(s.z || 0);
+      return;
+    }
     if (s.parent_id) {
       var p = slotById(s.parent_id);
       var pw = (p && p.w) || 1;
@@ -941,11 +1073,12 @@
       + (live ? " live" : "")
       + (filled ? " filled" : " plot")
       + (s.media_kind === "group" ? " group" : "")
+      + (s.media_kind === "confetti" ? " cannon" : "")
       + (parent ? " child" : "")
       + (host ? " host" : "");
     el.style.setProperty("--mark", markOf(s));
     el.removeAttribute("data-theme");
-    el.querySelectorAll(":scope > .box-fill, :scope > .chrome-tag, :scope > .chrome-name").forEach(function (n) { n.remove(); });
+    el.querySelectorAll(":scope > .box-fill, :scope > .chrome-tag, :scope > .chrome-name, :scope > .cannon").forEach(function (n) { n.remove(); });
     var before = el.querySelector(".handle");
     function add(node) {
       if (before) el.insertBefore(node, before);
@@ -984,6 +1117,7 @@
       if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
       fitFill(el, s);
     }
+    if (s.media_kind === "confetti") add(cannonNode(s));
     var name = document.createElement("div");
     name.className = "chrome-name";
     name.textContent = s.label || s.id;
@@ -999,6 +1133,28 @@
   function applyInspectorPreview() {
     var s = slotById(sel);
     if (!s || !document.getElementById("f-x")) return;
+    if (s.media_kind === "confetti") {
+      var pt = clampPoint(+document.getElementById("f-x").value || 0, +document.getElementById("f-y").value || 0);
+      s.x = Math.round(pt.x);
+      s.y = Math.round(pt.y);
+      var sx = document.getElementById("f-x");
+      var sy = document.getElementById("f-y");
+      if (sx && String(sx.value) !== String(s.x)) sx.value = s.x;
+      if (sy && String(sy.value) !== String(s.y)) sy.value = s.y;
+      s.z = Math.round(+document.getElementById("f-z").value || 0);
+      var typedC = document.getElementById("f-label").value;
+      if (!s.parent_id) {
+        var idC = document.getElementById("f-id");
+        if (idC) idC.value = typedC === (s.label || "") ? s.id : slotSlug(typedC);
+      }
+      if (inspector.querySelector(".swatch")) s.look = lookFromForm(s);
+      var cel = boxes.querySelector('.box[data-id="' + s.id + '"]');
+      if (cel) {
+        placeBox(cel, s);
+        fillBox(cel, s);
+      }
+      return;
+    }
     var w = s.media_kind === "group" ? s.w : Math.max(32, +document.getElementById("f-w").value || 0);
     var h = s.media_kind === "group" ? s.h : Math.max(32, +document.getElementById("f-h").value || 0);
     var x = +document.getElementById("f-x").value || 0;
@@ -1100,7 +1256,7 @@
   function moveLayer(dragId, parentId, index) {
     var s = slotById(dragId);
     if (!s) return;
-    if (parentId && (s.media_kind === "group" || parentId === s.id)) { render(); return; }
+    if (parentId && (s.media_kind === "group" || s.media_kind === "confetti" || parentId === s.id)) { render(); return; }
     var oldParent = s.parent_id || "";
     var cur = siblingsOf(oldParent).findIndex(function (c) { return c.id === s.id; });
     if (oldParent === (parentId || "") && (index === cur || index === cur + 1)) { render(); return; }
@@ -1168,7 +1324,7 @@
 
   function groupSelected() {
     var s = slotById(sel);
-    if (!s || s.parent_id || s.media_kind === "group") return;
+    if (!s || s.parent_id || s.media_kind === "group" || s.media_kind === "confetti") return;
     var label = freshSlotLabel();
     var id = slotSlug(label);
     var child = copySlot(s);
@@ -1308,7 +1464,7 @@
       if (s.media_kind === "group") {
         membersOf(s.id).forEach(function (c) { addBox(c, el); });
       }
-      if (s.id === sel && s.media_kind !== "group") {
+      if (s.id === sel && s.media_kind !== "group" && s.media_kind !== "confetti") {
         ["n", "s", "e", "w", "nw", "ne", "sw", "se"].forEach(function (h) {
           var hd = document.createElement("div");
           hd.className = "handle " + h;
@@ -1327,7 +1483,7 @@
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
     if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
     var cur = slotById(sel);
-    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group";
+    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || cur.media_kind === "confetti";
     document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group";
     document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur;
@@ -1588,7 +1744,7 @@
     } else if (child) {
       html += '<button type="button" class="where member" id="f-parent">In group · ' + esc((parent && (parent.label || parent.id)) || s.parent_id) + "</button>";
     }
-    var kindOpts = '<option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option>';
+    var kindOpts = '<option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option><option value="confetti">confetti</option>';
     var curMark = markOf(s);
     var sw = "";
     MARKS.forEach(function (c) {
@@ -1644,25 +1800,54 @@
       }
       html += inspSec("media", "Media", mediaInner, true);
     }
+    if (kind === "confetti") {
+      var ck = confettiLook(s.look);
+      var chips = "";
+      ck.colors.forEach(function (c, i) {
+        chips += '<span class="palette-chip">' +
+          '<button type="button" class="color-swatch" id="f-color-' + i + '-swatch" data-color-for="f-color-' + i + '" style="background:' + esc(c) + '" aria-label="Palette color ' + (i + 1) + '"></button>' +
+          '<input id="f-color-' + i + '" type="hidden" value="' + esc(c) + '">' +
+          (ck.colors.length > 1 ? '<button type="button" class="palette-x" data-palette-del="' + i + '" aria-label="Remove color">' + icon("x") + "</button>" : "") +
+          "</span>";
+      });
+      if (ck.colors.length < 8) chips += '<button type="button" id="f-palette-add" aria-label="Add color">' + icon("plus") + "</button>";
+      html += inspSec("confetti", "Confetti",
+        '<div class="mark-row">Palette</div><div class="palette">' + chips + "</div>" +
+        '<div class="geom">' +
+        '<label>Density <input id="f-density" type="number" min="1" max="400" value="' + ck.density + '"></label>' +
+        '<label>Spread <span class="unit-row"><input id="f-spread" type="number" min="1" max="180" value="' + ck.spread + '"><span class="unit">°</span></span></label>' +
+        '<label>Aim <span class="unit-row"><input id="f-aim" type="number" min="0" max="359" value="' + ck.aim + '"><span class="unit">°</span></span></label>' +
+        '<label>Speed <span class="unit-row"><input id="f-speed" type="number" min="100" max="3000" value="' + ck.speed + '"><span class="unit">px/s</span></span></label>' +
+        '<label>Size <span class="unit-row"><input id="f-size" type="number" min="4" max="32" value="' + ck.size + '"><span class="unit">px</span></span></label>' +
+        '<label class="span">Playback <select id="f-play"><option value="once">once</option><option value="loop">loop</option></select></label>' +
+        "</div>" +
+        '<p class="muted">0° points right, clockwise. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
+    }
     if (!child) {
-      html += inspSec("motion", "Motion",
-        '<label>Motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>' +
-        '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
-        '<p class="muted">Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>', false);
+      var motionInner = kind === "confetti"
+        ? '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = one shot" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
+          '<p class="muted">Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.</p>'
+        : '<label>Motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>' +
+          '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
+          '<p class="muted">Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>';
+      html += inspSec("motion", "Motion", motionInner, false);
     }
     html += inspSec("transform", "Transform",
       '<div class="geom">' +
       '<label>Left <input id="f-x" type="number" value="' + s.x + '"></label>' +
       '<label>Top <input id="f-y" type="number" value="' + s.y + '"></label>' +
-      '<label>Width <input id="f-w" type="number" value="' + s.w + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
-      '<label>Height <input id="f-h" type="number" value="' + s.h + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
+      (kind === "confetti" ? "" :
+        '<label>Width <input id="f-w" type="number" value="' + s.w + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
+        '<label>Height <input id="f-h" type="number" value="' + s.h + '"' + (kind === "group" ? " readonly" : "") + '></label>') +
       '<label class="span">On top <input id="f-z" type="number" value="' + s.z + '"></label>' +
       "</div>" +
-      '<p class="muted">' + (child
-        ? "Pixels inside the group. The group box is the union of its members. A higher On top number draws in front."
-        : (kind === "group"
-          ? "Canvas pixels. Width and height are the union of the members."
-          : "Canvas pixels. A higher On top number draws in front.")) + "</p>", false);
+      '<p class="muted">' + (kind === "confetti"
+        ? "The dot is Left and Top, in canvas pixels. A higher On top number draws in front."
+        : (child
+          ? "Pixels inside the group. The group box is the union of its members. A higher On top number draws in front."
+          : (kind === "group"
+            ? "Canvas pixels. Width and height are the union of the members."
+            : "Canvas pixels. A higher On top number draws in front."))) + "</p>", false);
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
     var kindEl = document.getElementById("f-kind");
@@ -1709,7 +1894,7 @@
 
   function lookFromForm(s) {
     var prev = s.look || {};
-    return {
+    var look = {
       font: val("f-font", prev.font || "inter"),
       font_size: Math.min(400, Math.max(8, +val("f-font-size", prev.font_size || 24) || 24)),
       font_weight: +val("f-font-weight", prev.font_weight || 600),
@@ -1724,6 +1909,22 @@
       primary: themeColorValue("f-primary", "primary", prev),
       accent: themeColorValue("f-accent", "accent", prev),
     };
+    if (document.getElementById("f-spread")) {
+      var ck = confettiLook(prev);
+      look.aim = normDeg(Math.round(normDeg(+val("f-aim", ck.aim))));
+      look.spread = Math.min(180, Math.max(1, +val("f-spread", ck.spread) || ck.spread));
+      look.density = Math.min(400, Math.max(1, +val("f-density", ck.density) || ck.density));
+      look.speed = Math.min(3000, Math.max(100, +val("f-speed", ck.speed) || ck.speed));
+      look.size = Math.min(32, Math.max(4, +val("f-size", ck.size) || ck.size));
+      var colors = [];
+      for (var i = 0; i < 8; i++) {
+        var sw = document.getElementById("f-color-" + i);
+        if (!sw) break;
+        if (lookHexOK(sw.value)) colors.push(sw.value.toLowerCase());
+      }
+      look.colors = colors.length ? colors : ck.colors;
+    }
+    return look;
   }
 
   function readForm(s) {
@@ -1754,8 +1955,8 @@
       label: label,
       x: +document.getElementById("f-x").value,
       y: +document.getElementById("f-y").value,
-      w: +document.getElementById("f-w").value,
-      h: +document.getElementById("f-h").value,
+      w: document.getElementById("f-w") ? +document.getElementById("f-w").value : s.w,
+      h: document.getElementById("f-h") ? +document.getElementById("f-h").value : s.h,
       z: +document.getElementById("f-z").value,
       media_kind: kind,
       media_path: val("f-media", s.media_path || "") || s.media_path || "",
@@ -1771,7 +1972,7 @@
     };
     if (kind !== "text") body.theme = "plain";
     if (kind !== "text") body.text_template = kind === "group" ? "" : body.text_template;
-    if (kind === "text" || kind === "group") body.media_path = "";
+    if (kind === "text" || kind === "group" || kind === "confetti") body.media_path = "";
     if (kind === "group") body.text_template = "";
     return body;
   }
@@ -1789,6 +1990,32 @@
     if (!s) return;
     var btn = buttonFrom(e);
     var id = btn ? btn.id : e.target.id;
+    if (btn && btn.getAttribute("data-palette-del") != null) {
+      var kept = confettiLook(s.look).colors.slice();
+      kept.splice(+btn.getAttribute("data-palette-del"), 1);
+      if (kept.length < 1) return;
+      s.look = lookFromForm(s);
+      s.look.colors = kept;
+      paintInspector();
+      var trimmed = readForm(s);
+      if (trimmed) persist(s, trimmed).catch(function () {});
+      return;
+    }
+    if (id === "f-palette-add") {
+      var have = confettiLook(s.look).colors.slice();
+      if (have.length >= 8) return;
+      var next = "#ffffff";
+      MARKS.forEach(function (c) {
+        if (next === "#ffffff" && have.indexOf(c) < 0) next = c;
+      });
+      have.push(next);
+      s.look = lookFromForm(s);
+      s.look.colors = have;
+      paintInspector();
+      var added = readForm(s);
+      if (added) persist(s, added).catch(function () {});
+      return;
+    }
     if (btn && btn.classList.contains("color-swatch")) {
       closeFontPop();
       openColorPop(btn.getAttribute("data-color-for"), btn);
@@ -1832,8 +2059,9 @@
         if (fs) {
           fs.visible = true;
           paintSlotTree(fs);
+          if (fs.media_kind === "confetti") startConfettiPreview(fs);
         }
-        var sticky = (fired.duration_ms == null || fired.duration_ms <= 0) && fired.media_kind !== "video" && fired.media_kind !== "audio" && fired.media_kind !== "group";
+        var sticky = (fired.duration_ms == null || fired.duration_ms <= 0) && fired.media_kind !== "video" && fired.media_kind !== "audio" && fired.media_kind !== "group" && !(fired.media_kind === "confetti" && fired.playback !== "loop");
         setStatus(sticky ? "Fired (sticky — Stop to end)" : "Fired " + fid);
       }).catch(function (err) {
         if (!err || !err.save) setStatus("Fire failed");
@@ -1863,6 +2091,7 @@
           if (hid) {
             hid.visible = false;
             paintSlotTree(hid);
+            stopConfettiPreview(hid.id);
           }
           setStatus("Stopped " + fireId(s));
         } else errMsg(r).then(setStatus);
@@ -1936,7 +2165,8 @@
       return;
     }
     if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-z" || id === "f-label" || id === "f-text" || id === "f-theme" ||
-        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube") {
+        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" ||
+        id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size") {
       applyInspectorPreview();
     }
   });
@@ -1957,7 +2187,7 @@
     if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
-      "f-primary": 1, "f-accent": 1 };
+      "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1 };
     if (!persistIds[e.target.id]) return;
     var s = slotById(sel);
     if (!s) return;
@@ -2199,7 +2429,10 @@
     if (!state.stop_all) { setStatus("Stop all failed"); return; }
     window.heshPopupPost(state.stop_all).then(function (r) {
       if (r.ok) {
-        state.slots.forEach(function (sl) { sl.visible = false; });
+        state.slots.forEach(function (sl) {
+          sl.visible = false;
+          stopConfettiPreview(sl.id);
+        });
         state.slots.filter(function (sl) { return !sl.parent_id; }).forEach(paintSlotTree);
         setStatus("Stopped all");
       } else errMsg(r).then(setStatus);
@@ -2288,13 +2521,22 @@
     var s = slotById(sel);
     var p = pointerToCanvas(ev);
     var r = absRect(s);
+    var grip = t.closest ? t.closest("[data-handle]") : null;
+    var handle = s.media_kind === "group" ? "move" : ((grip && grip.dataset.handle) || t.dataset.handle || "move");
+    if (s.media_kind === "confetti") handle = (grip && grip.dataset.handle) || "aim";
     drag = {
-      handle: s.media_kind === "group" ? "move" : (t.dataset.handle || "move"),
+      handle: handle,
       x: r.x, y: r.y, w: r.w, h: r.h,
       px: p.x, py: p.y,
     };
+    if (s.media_kind === "confetti") {
+      var lk = confettiLook(s.look);
+      drag.fixed = handle === "edge-a" ? normDeg(lk.aim + lk.spread / 2) : normDeg(lk.aim - lk.spread / 2);
+    }
     box.setPointerCapture(ev.pointerId);
     render();
+    var again = boxes.querySelector('.box[data-id="' + sel + '"]');
+    if (again) again.setPointerCapture(ev.pointerId);
   });
   boxes.addEventListener("pointermove", function (ev) {
     if (!drag) return;
@@ -2302,8 +2544,39 @@
     if (!s) return;
     var p = pointerToCanvas(ev);
     var dx = p.x - drag.px, dy = p.y - drag.py;
-    var x = drag.x, y = drag.y, w = drag.w, h = drag.h;
     var hdl = drag.handle;
+    if (s.media_kind === "confetti") {
+      var elc = boxes.querySelector('.box[data-id="' + s.id + '"]');
+      s.look = s.look || {};
+      if (hdl === "move") {
+        var mx = drag.x + dx, my = drag.y + dy;
+        mx += snapDelta([{ p: mx, rate: 1 }], axisGuides(true, ""));
+        my += snapDelta([{ p: my, rate: 1 }], axisGuides(false, ""));
+        var pt = clampPoint(mx, my);
+        s.x = Math.round(pt.x);
+        s.y = Math.round(pt.y);
+        if (elc) placeBox(elc, s);
+      } else if (hdl === "aim") {
+        s.look.aim = Math.round(normDeg(Math.atan2(p.y - s.y, p.x - s.x) * 180 / Math.PI));
+        if (elc) fillBox(elc, s);
+      } else {
+        var pointer = normDeg(Math.atan2(p.y - s.y, p.x - s.x) * 180 / Math.PI);
+        var next = wedgeFromFixed(drag.fixed, pointer);
+        s.look.aim = next.aim;
+        s.look.spread = next.spread;
+        if (elc) fillBox(elc, s);
+      }
+      var fa = document.getElementById("f-aim");
+      if (fa) fa.value = s.look.aim || 0;
+      var fsp = document.getElementById("f-spread");
+      if (fsp) fsp.value = s.look.spread || 50;
+      var fx = document.getElementById("f-x");
+      if (fx) fx.value = s.x;
+      var fy = document.getElementById("f-y");
+      if (fy) fy.value = s.y;
+      return;
+    }
+    var x = drag.x, y = drag.y, w = drag.w, h = drag.h;
     if (hdl === "move") {
       x += dx; y += dy;
     } else {
@@ -2433,9 +2706,13 @@
           if (!cur) return;
           cur.links = sl.links;
           var on = !!sl.visible;
-          if (!!cur.visible === on) return;
+          var changed = !!cur.visible !== on;
           cur.visible = on;
-          paintSlotTree(cur);
+          if (changed) paintSlotTree(cur);
+          if (cur.media_kind === "confetti") {
+            if (!on) stopConfettiPreview(cur.id);
+            else if (!confettiRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startConfettiPreview(cur);
+          }
         });
         setObsPill(s.obs && s.obs.connected);
       }).catch(function () {

@@ -2181,8 +2181,8 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if slotBody == "" || !strings.Contains(slotBody, `class="swatches"`) || !strings.Contains(slotBody, `data-reset="color"`) || strings.Contains(comp, `inspSec("color"`) || !strings.Contains(comp, `data-mark="`) || !strings.Contains(comp, "--mark") {
 		t.Fatal("composer Color swatches sit in Slot and paint plot chrome")
 	}
-	if !strings.Contains(comp, "insp-sec") || !strings.Contains(comp, `"Slot"`) || !strings.Contains(comp, `"Transform"`) || !strings.Contains(comp, `"Look"`) || !strings.Contains(comp, `"Motion"`) {
-		t.Fatal("Properties must be Slot Transform Look Motion sections")
+	if !strings.Contains(comp, "insp-sec") || !strings.Contains(comp, `"Slot"`) || !strings.Contains(comp, `"Transform"`) || !strings.Contains(comp, `"Font"`) || !strings.Contains(comp, `"Motion"`) || !strings.Contains(comp, `"Confetti"`) {
+		t.Fatal("Properties must be Slot Transform Font Motion Confetti sections")
 	}
 	tr := strings.Index(comp, `inspSec("transform", "Transform"`)
 	mo := strings.Index(comp, `inspSec("motion", "Motion"`)

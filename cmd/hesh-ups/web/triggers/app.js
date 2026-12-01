@@ -17,6 +17,7 @@
     if (s.media_kind === "image" || s.media_kind === "gif") return "photo";
     if (s.media_kind === "video") return "movie";
     if (s.media_kind === "audio") return "volume";
+    if (s.media_kind === "confetti") return "confetti";
     return "letter-t";
   }
 
