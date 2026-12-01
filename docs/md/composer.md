@@ -47,9 +47,17 @@ In Composer, a group box is dashed teal with a GROUP tag. Members are dashed oli
 
 ## How long it stays
 
-The field is `duration_ms` (milliseconds). Blank, or 0, stays until **Stop** or **Stop all**. New slots start at 5000, which is five seconds, so Test does not stick. A video, audio, or gif file sets that field to the file’s length. **Reset** puts that length back, or 5000 for other kinds.
+A popup and a banner are the same slot. How long it stays is `duration_ms` on that slot (milliseconds), not a second kind or a second URL.
 
-Video and audio: once, or loop. An olive mark means the slot is on screen.
+Leave the field **blank**, or **0**, and Save. Then **Fire** (or **Test**) shows it until **Stop** or **Stop all**. That is a banner: a BRB, a now-playing line, a logo that should sit there. **Fire** again while it is up restarts it; it does not toggle off. **Update** changes the words without taking it down. Text, image, and gif with a blank duration come back if the app restarts. **Stop all** clears banners too.
+
+New slots start at **5000** (five seconds) so Test does not stick. Clear the field when you want it to stay.
+
+A video, audio, or gif file fills `duration_ms` with the file’s length. **Reset** puts that length back, or 5000 for other kinds.
+
+Video and audio: **once** still ends when the file ends, even if duration is blank. For a looping clip banner, set **loop** and clear duration. How long a group stays is set on the group: blank duration sticks unless the group is only play-once video/audio members.
+
+An olive mark means the slot is on screen.
 
 ## Test
 

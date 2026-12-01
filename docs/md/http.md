@@ -6,7 +6,7 @@ Fire a slot named `follow`, and fill `{user}` with Ada:
 
 `http://127.0.0.1:18745/api/popup/follow?user=Ada`
 
-Stop that slot: the same link with `/stop` on the end. Change the words while it is already up: that link with `/update` on the end (`?user=Bea`). **Stop all** is `http://127.0.0.1:18745/api/popup/stop_all`.
+Stop that slot: the same link with `/stop` on the end. Change the words while it is already up: that link with `/update` on the end (`?user=Bea`). **Stop all** is `http://127.0.0.1:18745/api/popup/stop_all`. There is no separate banner URL. A slot with blank duration in Composer stays until that `/stop`.
 
 A group link fires the whole group. Links for slots inside a group do not work on their own.
 
@@ -21,7 +21,7 @@ Anything after `?` can fill `{curly braces}` in the text. `{user}`, `{amount}`, 
 | `user`, `amount`, `message`, … | Fills that word in the text |
 | `playlist` | Public YouTube playlist URL or id. Fills `{title}`, `{channel}`, `{playlist_title}`, `{ticker}`, `{list_id}` unless you already set those on the link |
 | `yt` | YouTube watch URL or video id. Same fill via `{video_id}` |
-| `duration_ms` | How long this time, in milliseconds (Fire only; Update leaves the timer alone) |
+| `duration_ms` | How long this Fire, in milliseconds. `0` means stay until **Stop** this time, even if the slot has a timer. Omit it to use the slot. Update leaves the timer alone |
 | `media` | A different file for this time |
 | `volume` | 0–100 for this time |
 
