@@ -11,7 +11,7 @@ This is the list of every top-level slot. A group is one row. It is not the Comp
 | **Stop** | Takes that slot down. The buttons stay Fire, Update, and Stop. They do not swap. |
 | **Fire all** | Fires every slot that is turned on, with Ada. |
 | **Stop all** | Clears everything. Two buttons, not one toggle. No Update all. |
-| **Copy fire URL** / **Copy update URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. If you set a token in Settings, the link already includes it. The paste does not include the test name Ada. |
+| **Copy fire URL** / **Copy update URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. If you set a token in Settings, the link already includes it. The paste does not include the test name Ada. If the slot has a YouTube URL or ID, the paste includes `playlist` or `yt`. |
 
 A green mark means that slot is on stream. Slots with the eye off stay on the list, dimmed, and will not show.
 

@@ -131,7 +131,7 @@ Visible slot state is process memory **and** a small `visible` table so **sticky
 
 ### Schema version
 
-`settings` key `schema_version` = `3`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs).
+`settings` key `schema_version` = `4`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs). Schema 4 adds `youtube` (URL or id for text slots).
 
 ### `settings` (kv)
 
@@ -185,7 +185,8 @@ CREATE TABLE slots (
   css_class     TEXT,             -- leftover column; API ignores it
   parent_id     TEXT NOT NULL DEFAULT '', -- child of a group; empty = top-level
   theme         TEXT NOT NULL DEFAULT 'plain', -- text kind: plain | lcd-glass | sesh-glass | sesh-glass-old | 3026-d3c0
-  look          TEXT NOT NULL DEFAULT '' -- JSON Look; empty = defaults
+  look          TEXT NOT NULL DEFAULT '', -- JSON Look; empty = defaults
+  youtube       TEXT NOT NULL DEFAULT '' -- text kind: YouTube URL or ID; empty = off
 );
 ```
 
@@ -202,7 +203,7 @@ CREATE TABLE slots (
 | `stroke_w` | 0–20 | `3` (`0` = no stroke) |
 | `align` | `left` / `center` / `right` | `center` |
 | `v_align` | `top` / `middle` / `bottom` | `middle` |
-| `fit` | `shrink` / `wrap` / `ellipsis` | `shrink` (shrink the type until the string fits the box) |
+| `fit` | `shrink` / `wrap` / `ellipsis` / `ticker` | `shrink` (shrink the type until the string fits the box; `ticker` scrolls a duplicate track — transform on that track, never `#canvas`) |
 | `motion` | `fade` / `slide` / `scale` | `fade` (top-level slot; group box, not children) |
 | `mark` | one of eight hexes (composer plot chrome) | omitted; composer hashes `id` until set |
 
@@ -350,7 +351,15 @@ Fire query (all optional):
 - `media` — basename under `media/` for this show (image/gif/video/audio only; must exist and match the slot kind).
 - `volume` — 0–100 for this show (clamped).
 - `token` — if settings token is set.
+- `playlist` — YouTube playlist URL or id. Fetches public titles/channels (Invidious, then RSS relays; no API key) and fills `title`, `channel`, `playlist_title`, `ticker`, `list_id` when those keys were not already in the query/JSON. Still a template var.
+- `yt` — YouTube watch URL or 11-char id. Same fill via oEmbed (`video_id` instead of `list_id`).
 - any other key — template vars (`user`, `amount`, `message`, …). Reserved: `duration_ms`, `token`, `media`, `volume`.
+
+If both `playlist` and `yt` are omitted, a text slot’s saved `youtube` field is used (URL or id; list vs video is detected). Fetch failure still **200**; those vars become the error line. No `playlist` / `yt` / `youtube` → no outbound fetch.
+
+`ticker` is `title by channel` items joined with ` • `.
+
+Copied fire/update URLs include `?playlist=` or `?yt=` when the slot has `youtube` (plus `?token=` when a token is set). Test / Triggers Fire still add `user=Ada`. Fetch query wins over the saved field. Query/JSON keys already present are not overwritten by the fetch.
 
 POST JSON optional. Merge order (later wins): query string → JSON object keys → JSON `vars` object if present. Ignore reserved keys `duration_ms`, `token`, `vars` as template vars.
 
@@ -471,7 +480,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 
 **Canvas (center):** letterboxed `canvas_w`×`canvas_h` (`aspect-ratio` from those numbers, not a hardcoded 16/9). **Plot**, not program: enabled slots are dashed named boxes. **Select** fills that slot (a group fills its members) with overlay content laid out in **canvas pixels** and CSS-zoomed to the letterboxed box (image/gif/video + filled `text_template`; `{user}` sample is `Ada`, same as Test) so type wrap/shrink matches Overlay. **Live** (`visible`, Test or HTTP) fills the same way plus the olive live mark. Grid stays teal. Outline, handles, and the name above the box use `look.mark`. Group fill/tags (`GROUP` / `IN {group}`), and inspector group banner are composer chrome — not drawn in OBS. Tray overlay preview is program only (studio navy outside OBS; transparent in OBS). Pointer math in **canvas pixels**. Framing grid is SVG on the composer only. Selected box: solid `mark` outline, eight handles (n/s/e/w/nw/ne/sw/se). Drag move; handles resize. Min size 32×32. Clamp to canvas. Snap 12px to grid lines and to other slot edges/centers when Snap is on. While dragging, update the inspector numbers live; **`PUT /api/slots/{id}` on pointerup** (not per mousemove). Overlay in OBS does not need live follow during drag.
 
-**Inspector (right ~280px):** slot only. **type** first (`text` / `image` / `gif` / `video` / `audio` / `group`), then **label**, then id, then x y w h z (x/y and w/h share a two-column row; typing updates the box live; **`PUT` on change/blur** / pointerup). **Color** — eight swatches (`look.mark`; all kinds). Kind content next: text → template + theme + look (font, size, weight, fill, stroke, align, v_align, fit); image/gif → file (pick or drop); video/audio → file (pick or drop) + playback + volume; group → member list + Add member. Fireable slots then get **motion** and duration (not on children). Assigning a video, audio, or gif file sets `duration_ms` to that file’s length. **Reset** restores that length, or 5000 for text, image, and group. No action strip here. Ctrl+S / Cmd+S still Save. Test / Update / Stop / copy use the group id for members. Test is Fire (Ada, on stream). Update is `POST /api/popup/{id}/update?user=Ada` and 409s if that slot is not on air. Text template field scrolls inside itself past a short max height. Empty selection: “Select a slot”. OBS credentials and autostart live in Settings, not here. Id is read-only. On a top-level slot it is the label in lowercase with dashes, and it updates as the label is typed. Members keep `{parent}-{n}` and are not fire links.
+**Inspector (right ~280px):** slot only. **type** first (`text` / `image` / `gif` / `video` / `audio` / `group`), then **label**, then id, then x y w h z (x/y and w/h share a two-column row; typing updates the box live; **`PUT` on change/blur** / pointerup). **Color** — eight swatches (`look.mark`; all kinds). Kind content next: text → template + **YouTube URL or ID** + theme + look (font, size, weight, fill, stroke, align, v_align, fit including ticker); image/gif → file (pick or drop); video/audio → file (pick or drop) + playback + volume; group → member list + Add member. Fireable slots then get **motion** and duration (not on children). Assigning a video, audio, or gif file sets `duration_ms` to that file’s length. **Reset** restores that length, or 5000 for text, image, and group. No action strip here. Ctrl+S / Cmd+S still Save. Test / Update / Stop / copy use the group id for members. Test is Fire (`user=Ada` plus stored `playlist`/`yt` if **YouTube URL or ID** is set). Update is `POST /api/popup/{id}/update` with the same extras and 409s if that slot is not on air. Text template field scrolls inside itself past a short max height. Empty selection: “Select a slot”. OBS credentials and autostart live in Settings, not here. Id is read-only. On a top-level slot it is the label in lowercase with dashes, and it updates as the label is typed. Members keep `{parent}-{n}` and are not fire links.
 
 If `/api/state` polling fails, a full-window down banner: application not running.
 
@@ -487,7 +496,7 @@ Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`. Vani
 
 List **top-level** slots only (a group is one row; members are not fireable). Disabled slots stay on the list, dimmed; Fire still 404s.
 
-Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Labels do not swap. Fire always `POST /api/popup/{id}?user=Ada` (retrigger; same sample as composer Test) plus token query if set. Update always `POST /api/popup/{id}/update?user=Ada`. Stop always `POST /api/popup/{id}/stop`. Copied fire URL is `http://127.0.0.1:{port}/api/popup/{id}` with `?token=` only when a token is set — no `user=Ada` on the paste. Update URL is that path plus `/update`. Stop URL is that path plus `/stop`. Header **Fire all** (Ada sample on each enabled top-level slot) and **Stop all** (`/api/popup/stop_all`) are two buttons, not a toggle. No Update all. Status line for copy/fire/update/stop/errors. Poll `/api/state` (~2s); load token from `/api/settings`. Composer Layers Test / Update / Stop / copy stays.
+Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Labels do not swap. Fire always `POST /api/popup/{id}?user=Ada` (retrigger; same sample as composer Test) plus token query if set, plus `playlist` or `yt` from the slot’s **YouTube URL or ID**. Update always `POST /api/popup/{id}/update` with those same extras. Stop always `POST /api/popup/{id}/stop`. Copied fire URL is `http://127.0.0.1:{port}/api/popup/{id}` with `?token=` only when a token is set, and `?playlist=` or `?yt=` when the slot has a YouTube URL or ID — no `user=Ada` on the paste. Update URL is that path plus `/update` (same YouTube query if set). Stop URL is that path plus `/stop`. Header **Fire all** (Ada sample on each enabled top-level slot) and **Stop all** (`/api/popup/stop_all`) are two buttons, not a toggle. No Update all. Status line for copy/fire/update/stop/errors. Poll `/api/state` (~2s); load token from `/api/settings`. Composer Layers Test / Update / Stop / copy stays.
 
 If polling fails, a full-window down banner: application not running.
 
@@ -784,3 +793,19 @@ Windows. `just build` → one exe (overlay + composer + triggers compiled in). `
 
 **When** `POST /api/popup/nope/update`  
 **Then** 404 `unknown_slot`
+
+### R25 — YouTube fill
+
+**Given** a stub Invidious on `127.0.0.1:0` and slot `credits` with template `{playlist_title}: {ticker}`  
+**When** `POST /api/popup/credits?playlist=PLabcdefghijklm`  
+**Then** 200, `text` includes the playlist title and `title by channel` items joined with ` • `
+
+**Given** slot `now` with `youtube` `dQw4w9WgXcQ` and template `{title} by {channel}`  
+**When** `POST /api/popup/now` (no query)  
+**Then** 200, text from oEmbed
+
+**When** `POST /api/popup/now?yt=dQw4w9WgXcQ&title=Mine`  
+**Then** `{title}` stays `Mine` (query wins)
+
+**When** `POST /api/popup/follow?user=Ada` and the slot has empty `youtube`  
+**Then** no outbound fetch; `{user}` still fills

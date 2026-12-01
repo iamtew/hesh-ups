@@ -30,7 +30,7 @@ Each slot is one kind. The panel only shows the controls for that kind.
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words, a look (plain or glass), font, size, weight, color, outline, align, v_align, and fit (long names shrink into the box) |
+| **text** | The words, optional **YouTube URL or ID**, a look (plain or glass), font, size, weight, color, outline, align, v_align, and fit (long names shrink into the box; **ticker** scrolls) |
 | **image** / **gif** | A file (pick or drop) |
 | **video** / **audio** | A file (pick or drop), once or loop, and volume |
 | **group** | A box. Other slots live inside it |
@@ -53,6 +53,6 @@ Video and audio: once, or loop. An olive mark means the slot is on screen.
 
 ## Test
 
-**Test** uses the same Fire link Streamer.bot will use. **Update** is the `/update` link. **Stop** is next to them. Copy those links, or use the full list on [Triggers](triggers.md).
+**Test** uses the same Fire link Streamer.bot will use (`user=Ada`, plus `playlist` or `yt` if **YouTube URL or ID** is set). Put `{title}`, `{channel}`, `{playlist_title}`, or `{ticker}` in the template. **Update** is the `/update` link. **Stop** is next to them. Copy those links, or use the full list on [Triggers](triggers.md).
 
 **Stop all** is on the top bar. OBS password, **Match OBS**, which scenes get the source, **Front** / **Back**, and **Create / update Browser Source** live in Settings, not on the slot.
