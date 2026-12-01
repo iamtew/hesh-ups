@@ -113,6 +113,8 @@ body.admin input[type="checkbox"] { width: auto; }
 #inspector .insp-sec > summary {
   list-style: none;
   cursor: pointer;
+  display: flex;
+  align-items: center;
   padding: 8px 10px;
   color: var(--accent);
   font-weight: 700;
@@ -120,6 +122,15 @@ body.admin input[type="checkbox"] { width: auto; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
   user-select: none;
+}
+#inspector .insp-reset {
+  margin: 0 0 0 auto;
+  padding: 2px 6px;
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 #inspector .insp-sec > summary::-webkit-details-marker { display: none; }
 #inspector .insp-sec > summary::marker { content: ""; }
@@ -248,9 +259,6 @@ body.admin input[type="checkbox"] { width: auto; }
   border-color: var(--accent);
   background: rgba(0, 128, 128, 0.08);
 }
-#inspector .dur-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
-#inspector .dur-row input { flex: 1; min-width: 0; width: auto; }
-#inspector .dur-row button { margin: 0; flex: none; }
 #inspector textarea { min-height: 3em; max-height: 8em; resize: vertical; cursor: pointer; }
 #text-panel {
   width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0;

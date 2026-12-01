@@ -1799,6 +1799,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "insp-sec") || !strings.Contains(comp, `"Slot"`) || !strings.Contains(comp, `"Transform"`) || !strings.Contains(comp, `"Look"`) || !strings.Contains(comp, `"Motion"`) {
 		t.Fatal("Properties must be Slot Transform Look Motion sections")
 	}
+	if strings.Contains(comp, `id="f-reset"`) {
+		t.Fatal("duration row must not have Reset")
+	}
+	if !strings.Contains(comp, "insp-reset") || !strings.Contains(comp, `data-reset`) {
+		t.Fatal("Look Color Motion summaries have Reset")
+	}
 	if !strings.Contains(html, "/shared/vendor/iro/iro.min.js") {
 		t.Fatal("composer must vendor iro.js for Look fill/stroke")
 	}

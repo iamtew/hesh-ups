@@ -22,7 +22,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs; **Duration** **Reset** is in **Motion**.
+The Layers header **Duplicate** copies a top-level slot. **Trash** deletes the selected row. Save, Test, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs. **Reset** on **Look**, **Color**, and **Motion** restores that section’s defaults.
 
 ## Types
 
@@ -53,7 +53,7 @@ Leave the field **blank**, or **0**, and Save. Then **Fire** (or **Test**) shows
 
 New slots start at **5000** (five seconds) so Test does not stick. Clear the field when you want it to stay.
 
-A video, audio, or gif file fills **Duration** with the file’s length. **Reset** puts that length back, or 5000 for other kinds.
+A video, audio, or gif file fills **Duration** with the file’s length. **Reset** on **Motion** puts fade and that length back, or 5000 for other kinds.
 
 Video and audio: **once** still ends when the file ends, even if duration is blank. For a looping clip banner, set **loop** and clear duration. How long a group stays is set on the group: blank duration sticks unless the group is only play-once video/audio members.
 

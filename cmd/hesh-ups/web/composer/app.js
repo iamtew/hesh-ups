@@ -516,21 +516,41 @@
     }).catch(function () { setStatus("Upload failed"); });
   }
 
-  function resetDuration(s) {
+  function resetLookKnobs(s) {
+    var look = s.look || {};
+    look.font = "inter";
+    look.font_size = 24;
+    look.font_weight = 600;
+    look.fill = "#ffffff";
+    look.stroke = "#111111";
+    look.stroke_w = 3;
+    look.align = "center";
+    look.v_align = "middle";
+    look.fit = "shrink";
+    s.look = look;
+    return saveSlot(s);
+  }
+
+  function resetColor(s) {
+    var look = s.look || {};
+    delete look.mark;
+    s.look = look;
+    return saveSlot(s);
+  }
+
+  function resetMotion(s) {
+    var look = s.look || {};
+    look.motion = "fade";
+    s.look = look;
     var timed = !s.parent_id && fileDurationKind(s.media_kind) && s.media_path;
-    function apply(ms) {
-      s.duration_ms = ms;
-      var el = document.getElementById("f-dur");
-      if (el) el.value = String(ms);
+    if (!timed) {
+      s.duration_ms = DEFAULT_DURATION_MS;
       return saveSlot(s);
     }
-    if (!timed) return apply(DEFAULT_DURATION_MS);
     return mediaDurationMs(s.media_kind, s.media_path).then(function (ms) {
-      if (ms == null) {
-        setStatus("Could not read duration");
-        return;
-      }
-      return apply(ms);
+      if (ms == null) setStatus("Could not read duration");
+      else s.duration_ms = ms;
+      return saveSlot(s);
     });
   }
 
@@ -1251,7 +1271,10 @@
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
     if (open == null) open = openDefault;
-    return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + '</summary><div class="insp-body">' + inner + "</div></details>";
+    var reset = (id === "look" || id === "color" || id === "motion")
+      ? '<button type="button" class="insp-reset" data-reset="' + id + '" aria-label="Reset ' + title + '">Reset</button>'
+      : "";
+    return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
   }
 
   function paintInspector() {
@@ -1341,7 +1364,7 @@
     if (!child) {
       html += inspSec("motion", "Motion",
         '<label>Motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>' +
-        '<label>Duration <span class="dur-row"><input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"><button type="button" id="f-reset">Reset</button></span></label>' +
+        '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
         '<p class="muted">Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>', false);
     }
     inspector.innerHTML = html;
@@ -1400,11 +1423,7 @@
       v_align: val("f-v-align", prev.v_align || "middle"),
       fit: val("f-fit", prev.fit || "shrink"),
       motion: val("f-motion", prev.motion || "fade"),
-      mark: (function () {
-        var p = inspector.querySelector(".swatch[aria-pressed='true']");
-        if (p) return p.getAttribute("data-mark");
-        return markOf(s);
-      })(),
+      mark: (prev.mark && MARKS.indexOf(String(prev.mark).toLowerCase()) >= 0) ? prev.mark : undefined,
     };
   }
 
@@ -1662,10 +1681,6 @@
         return load();
       });
     }
-    if (id === "f-reset") {
-      resetDuration(s);
-      return;
-    }
   });
   document.getElementById("font-pop").addEventListener("click", function (e) {
     var b = e.target.closest("[data-font]");
@@ -1691,6 +1706,18 @@
     var body = readForm(s);
     if (body) persist(s, body).catch(function () {});
   });
+  inspector.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest(".insp-reset");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var s = slotById(sel);
+    if (!s) return;
+    var sec = btn.getAttribute("data-reset");
+    if (sec === "look") resetLookKnobs(s);
+    else if (sec === "color") resetColor(s);
+    else if (sec === "motion") resetMotion(s);
+  }, true);
   inspector.addEventListener("toggle", function (e) {
     var el = e.target;
     if (!el.classList || !el.classList.contains("insp-sec")) return;
