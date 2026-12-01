@@ -1271,14 +1271,6 @@
       "<label>Type <select id=\"f-kind\">" + kindOpts + (child ? "" : '<option value="group">group</option>') + "</select></label>" +
       '<label>Label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
       '<label>Id <input id="f-id" value="' + esc(s.id) + '" readonly></label>', true);
-    html += inspSec("transform", "Transform",
-      '<div class="geom">' +
-      '<label>X <input id="f-x" type="number" value="' + s.x + '"></label>' +
-      '<label>Y <input id="f-y" type="number" value="' + s.y + '"></label>' +
-      '<label>W <input id="f-w" type="number" value="' + s.w + '"></label>' +
-      '<label>H <input id="f-h" type="number" value="' + s.h + '"></label>' +
-      '<label class="span">Z <input id="f-z" type="number" value="' + s.z + '"></label>' +
-      "</div>", true);
     if (kind === "text") {
       var lk = s.look || {};
       var themeOpts = "";
@@ -1334,6 +1326,17 @@
         '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
         '<p class="muted">Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>', false);
     }
+    html += inspSec("transform", "Transform",
+      '<div class="geom">' +
+      '<label>Left <input id="f-x" type="number" value="' + s.x + '"></label>' +
+      '<label>Top <input id="f-y" type="number" value="' + s.y + '"></label>' +
+      '<label>Width <input id="f-w" type="number" value="' + s.w + '"></label>' +
+      '<label>Height <input id="f-h" type="number" value="' + s.h + '"></label>' +
+      '<label class="span">On top <input id="f-z" type="number" value="' + s.z + '"></label>' +
+      "</div>" +
+      '<p class="muted">' + (child
+        ? "Pixels inside the group. A higher On top number draws in front."
+        : "Canvas pixels. A higher On top number draws in front.") + "</p>", false);
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
     document.getElementById("f-kind").value = kind;

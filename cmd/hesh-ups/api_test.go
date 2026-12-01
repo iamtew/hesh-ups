@@ -1838,6 +1838,23 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "insp-sec") || !strings.Contains(comp, `"Slot"`) || !strings.Contains(comp, `"Transform"`) || !strings.Contains(comp, `"Look"`) || !strings.Contains(comp, `"Motion"`) {
 		t.Fatal("Properties must be Slot Transform Look Motion sections")
 	}
+	tr := strings.Index(comp, `inspSec("transform", "Transform"`)
+	mo := strings.Index(comp, `inspSec("motion", "Motion"`)
+	if tr < 0 || mo < 0 || tr < mo {
+		t.Fatal("Transform sits after Motion")
+	}
+	chunk := comp[tr:]
+	if end := strings.Index(chunk, "inspector.innerHTML"); end > 0 {
+		chunk = chunk[:end]
+	}
+	for _, label := range []string{">Left <", ">Top <", ">Width <", ">Height <", ">On top <"} {
+		if !strings.Contains(chunk, label) {
+			t.Fatal("Transform fields must be Left Top Width Height On top")
+		}
+	}
+	if !strings.Contains(chunk, ", false);") || strings.Contains(chunk, ", true);") {
+		t.Fatal("Transform starts closed")
+	}
 	if strings.Contains(comp, `id="f-reset"`) {
 		t.Fatal("duration row must not have Reset")
 	}
