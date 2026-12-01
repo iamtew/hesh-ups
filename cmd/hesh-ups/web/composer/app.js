@@ -498,10 +498,9 @@
     return saveSlot(s);
   }
 
-  function resetThemeColors(s) {
+  function resetThemeColor(s, key) {
     var look = s.look || {};
-    delete look.primary;
-    delete look.accent;
+    delete look[key];
     s.look = look;
     return saveSlot(s);
   }
@@ -1327,8 +1326,8 @@
       if (themeNow !== "plain") {
         var defs = themeColorDefaults(themeNow);
         themeColors =
-          colorRow("f-primary", "Primary", lk.primary || defs.primary || "#ffffff", { reset: "theme-colors", themeDefault: defs.primary || "" }) +
-          colorRow("f-accent", "Accent", lk.accent || defs.accent || "#ffffff", { themeDefault: defs.accent || "" });
+          colorRow("f-primary", "Primary", lk.primary || defs.primary || "#ffffff", { reset: "primary", themeDefault: defs.primary || "" }) +
+          colorRow("f-accent", "Accent", lk.accent || defs.accent || "#ffffff", { reset: "accent", themeDefault: defs.accent || "" });
       }
       html += inspSec("text", "Text",
         '<label>Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
@@ -1647,7 +1646,7 @@
     var sec = btn.getAttribute("data-reset");
     if (sec === "look") resetLookKnobs(s);
     else if (sec === "color") resetColor(s);
-    else if (sec === "theme-colors") resetThemeColors(s);
+    else if (sec === "primary" || sec === "accent") resetThemeColor(s, sec);
     else if (sec === "motion") resetMotion(s);
   }, true);
   inspector.addEventListener("toggle", function (e) {
