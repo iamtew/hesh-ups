@@ -1733,7 +1733,7 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if strings.Contains(comp, "stage.style.transform") || strings.Contains(comp, "stage.style.zoom") {
 		t.Fatal("zoom the plot fill, not the stage")
 	}
-	if strings.Contains(comp, "scale(") {
+	if strings.Contains(comp, "fill.style.transform") {
 		t.Fatal("canvas transform scale blanks video")
 	}
 	if !strings.Contains(comp, "fill.style.zoom") {
