@@ -18,15 +18,13 @@
   }
 
   function fillHeight(t, boxEl, size, strokeW) {
-    var fs = size;
     t.style.lineHeight = "1.05";
-    for (;;) {
+    var fs = size;
+    var limit = boxEl.clientHeight - strokeW * 2;
+    t.style.fontSize = fs + "px";
+    while (fs > 8 && t.scrollHeight > limit + 1) {
+      fs--;
       t.style.fontSize = fs + "px";
-      var inner = innerBox(boxEl).h - strokeW * 2;
-      var cap = Math.floor(inner / 1.05);
-      if (cap < 8) cap = 8;
-      if (fs <= cap) break;
-      fs = cap;
     }
     return fs;
   }
@@ -72,9 +70,9 @@
     t.style.maxHeight = "none";
     if (fit === "ticker") {
       t.style.whiteSpace = "nowrap";
-      fillHeight(t, boxEl, size, sw);
       wrapTicker(t);
-      paceTicker(t, innerBox(boxEl), parseFloat(t.style.fontSize) || size);
+      var tfs = fillHeight(t, boxEl, size, sw);
+      paceTicker(t, innerBox(boxEl), tfs);
       return;
     }
     unwrapTicker(t);
