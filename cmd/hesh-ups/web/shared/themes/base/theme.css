@@ -20,16 +20,27 @@
 .popup[data-theme="base"] {
   --primary: #080a0e;
   --accent: #e7e4dc;
-  --base-plate: color-mix(in srgb, var(--primary) 92%, transparent);
+  --base-plate: color-mix(in srgb, var(--primary) 94%, transparent);
+  --base-lift: color-mix(in srgb, var(--primary) 88%, white);
   --base-rail: var(--accent);
-  --base-hairline: rgba(255, 255, 255, 0.35);
-  --banner-bg: var(--base-plate);
-  --banner-border: transparent;
+  --base-edge: color-mix(in srgb, var(--accent) 22%, transparent);
+  --base-hairline: rgba(255, 255, 255, 0.22);
+  --base-fill: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--base-lift) 96%, transparent) 0%,
+    var(--base-plate) 28%,
+    color-mix(in srgb, var(--primary) 97%, black) 100%
+  );
+  --banner-bg: var(--base-fill);
+  --banner-border: var(--base-edge);
   --banner-text: #fff;
-  --banner-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  --banner-shadow:
+    inset 0 1px 0 var(--base-hairline),
+    0 1px 0 rgba(0, 0, 0, 0.35),
+    0 12px 28px rgba(0, 0, 0, 0.38);
   --banner-blur: 0px;
   --banner-saturate: 100%;
-  --banner-radius: 2px;
+  --banner-radius: 4px;
 }
 
 /* The plate. .theme-panel is the same node as .banner-content. */
@@ -37,12 +48,10 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--base-plate);
-  border: none;
-  border-radius: var(--banner-radius, 2px);
-  box-shadow:
-    inset 0 1px 0 var(--base-hairline),
-    0 8px 18px rgba(0, 0, 0, 0.45);
+  background: var(--base-fill);
+  border: 1px solid var(--base-edge);
+  border-radius: var(--banner-radius, 4px);
+  box-shadow: var(--banner-shadow);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -54,7 +63,13 @@
   left: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
-  background: var(--base-rail);
+  width: 3px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 70%, white),
+    var(--accent) 40%,
+    color-mix(in srgb, var(--accent) 75%, black)
+  );
+  box-shadow: 0 0 12px color-mix(in srgb, var(--base-rail) 45%, transparent);
   pointer-events: none;
 }
