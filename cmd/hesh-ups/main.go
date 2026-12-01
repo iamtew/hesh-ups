@@ -28,7 +28,9 @@ func run() error {
 	setupFileLog(dbPath)
 	srv, err := NewServer(dbPath, version)
 	if err != nil {
-		return err
+		log.Println(err)
+		messageBox("hesh-ups", err.Error())
+		os.Exit(1)
 	}
 	defer srv.Close()
 	addr := srv.setting("bind") + ":" + srv.setting("port")

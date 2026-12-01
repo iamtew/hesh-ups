@@ -305,7 +305,7 @@ Media library is the `media/` directory (`GET /api/media` lists it). No extra ta
 
 ## Runtime
 
-1. Open SQLite (`HESH_UPS_DB` or default path). Create/migrate. Ensure `media/` exists.
+1. Open SQLite (`HESH_UPS_DB` or default path). Create/migrate. Ensure `media/` exists. If open or migrate fails: log the error (file + stderr), native error dialog, `os.Exit(1)`. A column that is already present is skipped, so a retry after a failed upgrade still opens.
 2. `Serve(bind:port)`. If that listen fails (port in use or permission): log the error (file + stderr), native error dialog, `os.Exit(1)`. That is the single-instance rule — no mutex, no second listen in the product process. `go test` calls that same `Serve` on `127.0.0.1:0` with a temp DB. It does not bind `:18745`.
 3. Connect obs-websocket in the background; reconnect with backoff. Tray/composer show connected or not. Tests MUST NOT start systray or WebView. Tray start opens **Open window** for each of Composer, Triggers, Overlay preview when that setting is on (`open_composer` default on; the other two default off). Closing a window does not reopen it.
 4. Overlay clients subscribe to `/ws`. On connect: send `config` (canvas + all slots) then `snapshot` (currently visible).

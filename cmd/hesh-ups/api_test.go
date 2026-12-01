@@ -1572,6 +1572,46 @@ func TestSchemaV1Migrate(t *testing.T) {
 	}
 }
 
+func TestSchemaPartialMigrate(t *testing.T) {
+	dir := t.TempDir()
+	dbp := filepath.Join(dir, "old.sqlite")
+	db, err := sql.Open("sqlite", dbp+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+		`CREATE TABLE slots (
+			id TEXT PRIMARY KEY, label TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
+			w INTEGER NOT NULL, h INTEGER NOT NULL, z INTEGER NOT NULL DEFAULT 0,
+			media_kind TEXT NOT NULL, media_path TEXT NOT NULL DEFAULT '',
+			text_template TEXT NOT NULL DEFAULT '', playback TEXT NOT NULL DEFAULT 'once',
+			duration_ms INTEGER, volume INTEGER NOT NULL DEFAULT 100,
+			enabled INTEGER NOT NULL DEFAULT 1, css_class TEXT,
+			parent_id TEXT NOT NULL DEFAULT '')`,
+		`CREATE TABLE event_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, action TEXT NOT NULL, slot_id TEXT, detail TEXT NOT NULL DEFAULT '', result TEXT NOT NULL)`,
+		`CREATE TABLE visible (slot_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', media_kind TEXT NOT NULL, media_path TEXT NOT NULL DEFAULT '')`,
+		`INSERT INTO settings(key,value) VALUES('schema_version','1')`,
+		`INSERT INTO slots(id,label,x,y,w,h,z,media_kind,text_template,playback,volume,enabled,parent_id) VALUES('old','Old',0,0,40,40,0,'text','Hi','once',100,1,'')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	db.Close()
+	s, err := NewServer(dbp, "0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if s.setting("schema_version") != "5" {
+		t.Fatal(s.setting("schema_version"))
+	}
+	if _, ok := s.getSlot("old"); !ok {
+		t.Fatal("slot lost")
+	}
+}
+
 func TestObsKickOnSettings(t *testing.T) {
 	_, ts := testSrv(t)
 	res, b := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"obs_password": "x"})
@@ -1904,8 +1944,8 @@ func TestDistIsGUI(t *testing.T) {
 		t.Fatal("just build must be windowsgui")
 	}
 	src := mustRead(t, "main.go")
-	if !strings.Contains(src, `messageBox("hesh-ups"`) {
-		t.Fatal("listen failure must show a dialog")
+	if strings.Count(src, `messageBox("hesh-ups"`) < 2 {
+		t.Fatal("open and listen failures must show a dialog")
 	}
 }
 

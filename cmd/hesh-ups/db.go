@@ -54,6 +54,31 @@ func openDB(path string) (*sql.DB, error) {
 	return db, nil
 }
 
+// addColumn skips a column that is already there so a failed upgrade can be retried.
+func addColumn(db *sql.DB, table, name, ddl string) error {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notnull, pk int
+		var cname, ctype string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &cname, &ctype, &notnull, &dflt, &pk); err != nil {
+			return err
+		}
+		if cname == name {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + name + ` ` + ddl)
+	return err
+}
+
 func migrate(db *sql.DB) error {
 	var ver string
 	err := db.QueryRow(`SELECT value FROM settings WHERE key='schema_version'`).Scan(&ver)
@@ -65,19 +90,21 @@ func migrate(db *sql.DB) error {
 		return fmt.Errorf("schema_version %d is newer than this binary", n)
 	}
 	if n < 2 {
-		for _, q := range []string{
-			`ALTER TABLE slots ADD COLUMN parent_id TEXT NOT NULL DEFAULT ''`,
-			`ALTER TABLE slots ADD COLUMN theme TEXT NOT NULL DEFAULT 'plain'`,
-			`UPDATE slots SET media_kind='text' WHERE media_kind='none'`,
-			`UPDATE settings SET value='2' WHERE key='schema_version'`,
-		} {
-			if _, err := db.Exec(q); err != nil {
-				return err
-			}
+		if err := addColumn(db, "slots", "parent_id", "TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+		if err := addColumn(db, "slots", "theme", "TEXT NOT NULL DEFAULT 'plain'"); err != nil {
+			return err
+		}
+		if _, err := db.Exec(`UPDATE slots SET media_kind='text' WHERE media_kind='none'`); err != nil {
+			return err
+		}
+		if _, err := db.Exec(`UPDATE settings SET value='2' WHERE key='schema_version'`); err != nil {
+			return err
 		}
 	}
 	if n < 3 {
-		if _, err := db.Exec(`ALTER TABLE slots ADD COLUMN look TEXT NOT NULL DEFAULT ''`); err != nil {
+		if err := addColumn(db, "slots", "look", "TEXT NOT NULL DEFAULT ''"); err != nil {
 			return err
 		}
 		if _, err := db.Exec(`UPDATE settings SET value='3' WHERE key='schema_version'`); err != nil {
@@ -85,7 +112,7 @@ func migrate(db *sql.DB) error {
 		}
 	}
 	if n < 4 {
-		if _, err := db.Exec(`ALTER TABLE slots ADD COLUMN youtube TEXT NOT NULL DEFAULT ''`); err != nil {
+		if err := addColumn(db, "slots", "youtube", "TEXT NOT NULL DEFAULT ''"); err != nil {
 			return err
 		}
 		if _, err := db.Exec(`UPDATE settings SET value='4' WHERE key='schema_version'`); err != nil {
