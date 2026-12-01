@@ -4,6 +4,8 @@ A text slot picks a **Theme** in Composer. **Plain** is the stroked type with no
 
 Font, size, fill, and stroke stay on **Look**. The theme is the plate around the words.
 
+**Primary** and **Accent** sit under Theme when the theme is not Plain. They set `--primary` and `--accent` on the popup. Leave them and the theme’s own colors show. **Reset** on Primary clears both. Base uses Primary for the plate and Accent for the left rail. A theme you copy should define both variables and use them.
+
 ## Your own theme
 
 The app keeps a `themes` folder next to its data. Tray **Open data folder**, then open `themes`.

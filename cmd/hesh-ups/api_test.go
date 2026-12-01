@@ -1463,6 +1463,56 @@ func TestLookRoundtrip(t *testing.T) {
 	}
 }
 
+func TestLookThemeColors(t *testing.T) {
+	_, ts := testSrv(t)
+	put := func(look map[string]any) (*http.Response, []byte) {
+		return doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+			"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+			"media_kind": "text", "text_template": "Hi", "playback": "once",
+			"volume": 100, "enabled": true, "theme": "base", "look": look,
+		})
+	}
+	res, b := put(map[string]any{"primary": "#aBc"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var st struct {
+		Slots []Slot `json:"slots"`
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if len(st.Slots) != 1 || st.Slots[0].Look.Primary != "#abc" || st.Slots[0].Look.Accent != "" || st.Slots[0].Look.Font != "inter" {
+		t.Fatalf("%+v", st.Slots)
+	}
+	raw, err := json.Marshal(st.Slots[0].Look)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "accent") || !strings.Contains(string(raw), `"primary":"#abc"`) {
+		t.Fatal(string(raw))
+	}
+	res, b = put(map[string]any{"primary": "#abc", "accent": "#0f0"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if st.Slots[0].Look.Primary != "#abc" || st.Slots[0].Look.Accent != "#0f0" {
+		t.Fatalf("%+v", st.Slots[0].Look)
+	}
+	res, b = put(map[string]any{"primary": "red"})
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = put(map[string]any{"font": "oswald"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	raw, _ = json.Marshal(st.Slots[0].Look)
+	if strings.Contains(string(raw), "primary") || strings.Contains(string(raw), "accent") || st.Slots[0].Look.Font != "oswald" {
+		t.Fatal(string(raw))
+	}
+}
+
 func TestSlotSlug(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"Soggy Pigeon", "soggy-pigeon"},

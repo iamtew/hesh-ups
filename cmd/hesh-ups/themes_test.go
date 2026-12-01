@@ -82,3 +82,16 @@ func TestDropInTheme(t *testing.T) {
 		t.Fatalf("overlay injection: %s", text)
 	}
 }
+
+func TestThemeColorVars(t *testing.T) {
+	for _, id := range []string{"base", "lcd-glass", "sesh-glass", "sesh-glass-old", "3026-d3c0"} {
+		b, err := os.ReadFile(filepath.Join("web", "shared", "themes", id, "theme.css"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(b)
+		if !strings.Contains(s, "--primary:") || !strings.Contains(s, "--accent:") || !strings.Contains(s, "var(--primary)") || !strings.Contains(s, "var(--accent)") {
+			t.Fatalf("%s missing primary and accent", id)
+		}
+	}
+}
