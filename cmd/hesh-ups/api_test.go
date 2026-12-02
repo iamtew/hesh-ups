@@ -1635,7 +1635,8 @@ func TestLookRoundtrip(t *testing.T) {
 		Slots []Slot `json:"slots"`
 	}
 	getJSON(t, ts, "/api/state", &st)
-	if len(st.Slots) != 1 || st.Slots[0].Look.Font != "oswald" || st.Slots[0].Look.FontSize != 40 || st.Slots[0].Look.StrokeW != 0 || st.Slots[0].Look.VAlign != "bottom" || st.Slots[0].Look.Motion != "slide" {
+	if len(st.Slots) != 1 || st.Slots[0].Look.Font != "oswald" || st.Slots[0].Look.FontSize != 40 || st.Slots[0].Look.StrokeW != 0 || st.Slots[0].Look.VAlign != "bottom" || st.Slots[0].Look.Motion != "slide" ||
+		st.Slots[0].Look.MotionOut != "slide" || st.Slots[0].Look.MotionMS != 200 || st.Slots[0].Look.MotionFrom != "bottom" || st.Slots[0].Look.MotionTo != "bottom" {
 		t.Fatalf("%+v", st.Slots)
 	}
 	c := wsDial(t, ts)
@@ -1644,7 +1645,8 @@ func TestLookRoundtrip(t *testing.T) {
 	doJSON(t, "POST", ts+"/api/popup/follow?user=Ada", nil)
 	show := readType(t, c, "show", 2*time.Second)
 	lk, _ := show["look"].(map[string]any)
-	if lk["align"] != "left" || lk["v_align"] != "bottom" || lk["fit"] != "ellipsis" || lk["font"] != "oswald" {
+	if lk["align"] != "left" || lk["v_align"] != "bottom" || lk["fit"] != "ellipsis" || lk["font"] != "oswald" ||
+		lk["motion_out"] != "slide" || lk["motion_ms"] != float64(200) || lk["motion_from"] != "bottom" || lk["motion_to"] != "bottom" {
 		t.Fatal(show)
 	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
@@ -1670,6 +1672,33 @@ func TestLookRoundtrip(t *testing.T) {
 	})
 	if res.StatusCode != 400 {
 		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"motion": "pop", "motion_out": "slide", "motion_ms": 0, "motion_from": "left", "motion_to": "top"},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if st.Slots[0].Look.Motion != "pop" || st.Slots[0].Look.MotionOut != "slide" || st.Slots[0].Look.MotionMS != 0 || st.Slots[0].Look.MotionFrom != "left" || st.Slots[0].Look.MotionTo != "top" {
+		t.Fatalf("motion knobs %+v", st.Slots[0].Look)
+	}
+	for _, bad := range []map[string]any{
+		{"motion_out": "zoom"},
+		{"motion_ms": 2001},
+		{"motion_from": "up"},
+		{"motion_to": "down"},
+	} {
+		res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+			"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+			"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+			"look": bad,
+		})
+		if res.StatusCode != 400 {
+			t.Fatal(bad, res.StatusCode, string(b))
+		}
 	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
 		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
@@ -2054,6 +2083,13 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(css, `[data-flat="1"]`) || !strings.Contains(css, "transition: none") {
 		t.Fatal("video slot must not fade or transform")
 	}
+	if !strings.Contains(css, "--motion-ms") || !strings.Contains(css, `data-motion="pop"`) || !strings.Contains(css, `data-from="left"`) {
+		t.Fatal("overlay motion needs Time, pop, and a slide edge")
+	}
+	hide := js[strings.Index(js, "function hide"):]
+	if strings.Index(hide, `"out"`) < 0 || strings.Index(hide, `"out"`) > strings.Index(hide, `classList.remove("is-on")`) {
+		t.Fatal("hide must set Out before dropping is-on")
+	}
 	if !strings.Contains(css, "background: transparent") {
 		t.Fatal("overlay default must stay transparent")
 	}
@@ -2196,6 +2232,10 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	mo := strings.Index(comp, `inspSec("motion", "Motion"`)
 	if tr < 0 || mo < 0 || tr < mo {
 		t.Fatal("Transform sits after Motion")
+	}
+	if !strings.Contains(comp, ">In <") || !strings.Contains(comp, ">Out <") || !strings.Contains(comp, ">From <") || !strings.Contains(comp, ">To <") ||
+		!strings.Contains(comp, `sliderRow("f-motion-ms", "Time"`) || !strings.Contains(comp, `value="pop"`) {
+		t.Fatal("Motion is In, Out, Time, and slide From / To")
 	}
 	chunk := comp[tr:]
 	if end := strings.Index(chunk, "inspector.innerHTML"); end > 0 {

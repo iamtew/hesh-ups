@@ -39,7 +39,7 @@ Each slot is one kind. The panel only shows the controls for that kind.
 | **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media** |
 | **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
 
-Slots you can fire also pick **Motion**: fade, slide, or scale, plus **Duration**.
+Slots you can fire also pick **Motion**: **In** and **Out** (fade, slide, scale, or pop), **Time** (how long those run, milliseconds), and **Duration** (how long it stays). Slide also picks **From** and **To** (top, bottom, left, or right).
 
 ## Groups
 

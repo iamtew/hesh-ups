@@ -19,33 +19,40 @@ var lookFonts = []string{
 }
 
 type Look struct {
-	Font       string   `json:"font"`
-	FontSize   int      `json:"font_size"`
-	FontWeight int      `json:"font_weight"`
-	Fill       string   `json:"fill"`
-	Stroke     string   `json:"stroke"`
-	StrokeW    int      `json:"stroke_w"`
-	Align      string   `json:"align"`
-	VAlign     string   `json:"v_align"`
-	Fit        string   `json:"fit"`
-	Motion     string   `json:"motion"`
-	Mark       string   `json:"mark,omitempty"`
-	Primary    string   `json:"primary,omitempty"` // theme plate; empty = theme CSS
-	Accent     string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
-	Aim        int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is right
-	aimSet     bool     // aim was in the JSON; omitted means 12 o'clock
-	Spread     int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
-	Density    int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
-	Speed      int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
-	Size       int      `json:"size,omitempty"`    // confetti: piece length px; 0 = unset
-	Colors     []string `json:"colors,omitempty"`  // confetti palette; empty = the eight marks
+	Font        string   `json:"font"`
+	FontSize    int      `json:"font_size"`
+	FontWeight  int      `json:"font_weight"`
+	Fill        string   `json:"fill"`
+	Stroke      string   `json:"stroke"`
+	StrokeW     int      `json:"stroke_w"`
+	Align       string   `json:"align"`
+	VAlign      string   `json:"v_align"`
+	Fit         string   `json:"fit"`
+	Motion      string   `json:"motion"`     // In
+	MotionOut   string   `json:"motion_out"` // Out; empty matches In
+	MotionMS    int      `json:"motion_ms"`  // Time; omitted is 200, 0 is a cut
+	motionMSSet bool     // motion_ms was in the JSON
+	MotionFrom  string   `json:"motion_from"` // slide In edge; empty is bottom
+	MotionTo    string   `json:"motion_to"`   // slide Out edge; empty is bottom
+	Mark        string   `json:"mark,omitempty"`
+	Primary     string   `json:"primary,omitempty"` // theme plate; empty = theme CSS
+	Accent      string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
+	Aim         int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is right
+	aimSet      bool     // aim was in the JSON; omitted means 12 o'clock
+	Spread      int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
+	Density     int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
+	Speed       int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
+	Size        int      `json:"size,omitempty"`    // confetti: piece length px; 0 = unset
+	Colors      []string `json:"colors,omitempty"`  // confetti palette; empty = the eight marks
 }
 
 func defaultLook() Look {
 	return Look{
 		Font: "inter", FontSize: 24, FontWeight: 600,
 		Fill: "#ffffff", Stroke: "#111111", StrokeW: 3,
-		Align: "center", VAlign: "middle", Fit: "shrink", Motion: "fade",
+		Align: "center", VAlign: "middle", Fit: "shrink",
+		Motion: "fade", MotionOut: "fade", MotionMS: 200, motionMSSet: true,
+		MotionFrom: "bottom", MotionTo: "bottom",
 	}
 }
 
@@ -75,6 +82,10 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		VAlign     string   `json:"v_align"`
 		Fit        string   `json:"fit"`
 		Motion     string   `json:"motion"`
+		MotionOut  string   `json:"motion_out"`
+		MotionMS   *int     `json:"motion_ms"`
+		MotionFrom string   `json:"motion_from"`
+		MotionTo   string   `json:"motion_to"`
 		Mark       string   `json:"mark"`
 		Primary    string   `json:"primary"`
 		Accent     string   `json:"accent"`
@@ -96,10 +107,16 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 	if r.Aim != nil {
 		aim = *r.Aim
 	}
+	ms := 0
+	if r.MotionMS != nil {
+		ms = *r.MotionMS
+	}
 	*l = Look{
 		Font: r.Font, FontSize: r.FontSize, FontWeight: r.FontWeight,
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
 		Align: r.Align, VAlign: r.VAlign, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
+		MotionOut: r.MotionOut, MotionMS: ms, motionMSSet: r.MotionMS != nil,
+		MotionFrom: r.MotionFrom, MotionTo: r.MotionTo,
 		Primary: r.Primary, Accent: r.Accent,
 		Aim: aim, aimSet: r.Aim != nil, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
 	}.norm()
@@ -109,6 +126,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 func (l Look) empty() bool {
 	return l.Font == "" && l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
 		l.StrokeW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == "" &&
+		l.MotionOut == "" && !l.motionMSSet && l.MotionFrom == "" && l.MotionTo == "" &&
 		l.Primary == "" && l.Accent == "" &&
 		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0
 }
@@ -154,7 +172,22 @@ func (l Look) norm() Look {
 		d.Fit = l.Fit
 	}
 	if l.Motion != "" {
-		d.Motion = l.Motion
+		d.Motion = strings.ToLower(l.Motion)
+	}
+	if l.MotionOut != "" {
+		d.MotionOut = strings.ToLower(l.MotionOut)
+	} else {
+		d.MotionOut = d.Motion
+	}
+	if l.motionMSSet {
+		d.MotionMS = l.MotionMS
+	}
+	d.motionMSSet = true
+	if l.MotionFrom != "" {
+		d.MotionFrom = strings.ToLower(l.MotionFrom)
+	}
+	if l.MotionTo != "" {
+		d.MotionTo = strings.ToLower(l.MotionTo)
 	}
 	if l.Mark != "" {
 		d.Mark = strings.ToLower(l.Mark)
@@ -230,6 +263,10 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		VAlign     string   `json:"v_align"`
 		Fit        string   `json:"fit"`
 		Motion     string   `json:"motion"`
+		MotionOut  string   `json:"motion_out"`
+		MotionMS   int      `json:"motion_ms"`
+		MotionFrom string   `json:"motion_from"`
+		MotionTo   string   `json:"motion_to"`
 		Mark       string   `json:"mark,omitempty"`
 		Primary    string   `json:"primary,omitempty"`
 		Accent     string   `json:"accent,omitempty"`
@@ -244,6 +281,7 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Font: l.Font, FontSize: l.FontSize, FontWeight: l.FontWeight,
 		Fill: l.Fill, Stroke: l.Stroke, StrokeW: l.StrokeW,
 		Align: l.Align, VAlign: l.VAlign, Fit: l.Fit, Motion: l.Motion,
+		MotionOut: l.MotionOut, MotionMS: l.MotionMS, MotionFrom: l.MotionFrom, MotionTo: l.MotionTo,
 		Mark: l.Mark, Primary: l.Primary, Accent: l.Accent,
 		Spread: l.Spread, Density: l.Density, Speed: l.Speed, Size: l.Size, Colors: l.Colors,
 	}
@@ -317,7 +355,25 @@ func validLook(l Look) (errKey, msg string) {
 		return "invalid_slot", "invalid look fit"
 	}
 	switch l.Motion {
-	case "fade", "slide", "scale":
+	case "fade", "slide", "scale", "pop":
+	default:
+		return "invalid_slot", "invalid look motion"
+	}
+	switch l.MotionOut {
+	case "fade", "slide", "scale", "pop":
+	default:
+		return "invalid_slot", "invalid look motion"
+	}
+	if l.MotionMS < 0 || l.MotionMS > 2000 {
+		return "invalid_slot", "invalid look motion"
+	}
+	switch l.MotionFrom {
+	case "top", "bottom", "left", "right":
+	default:
+		return "invalid_slot", "invalid look motion"
+	}
+	switch l.MotionTo {
+	case "top", "bottom", "left", "right":
 	default:
 		return "invalid_slot", "invalid look motion"
 	}

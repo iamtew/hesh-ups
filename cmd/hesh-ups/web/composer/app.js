@@ -699,6 +699,10 @@
   function resetMotion(s) {
     var look = s.look || {};
     look.motion = "fade";
+    look.motion_out = "fade";
+    look.motion_ms = 200;
+    look.motion_from = "bottom";
+    look.motion_to = "bottom";
     s.look = look;
     var timed = !s.parent_id && fileDurationKind(s.media_kind) && s.media_path;
     if (!timed) {
@@ -1351,7 +1355,14 @@
       media_kind: "group", media_path: "", text_template: "", playback: "once",
       duration_ms: s.duration_ms == null ? null : s.duration_ms,
       volume: 100, enabled: isOn(s), parent_id: "", theme: "plain", youtube: "",
-      look: { mark: (s.look && s.look.mark) || nextMark(), motion: (s.look && s.look.motion) || "fade" },
+      look: {
+        mark: (s.look && s.look.mark) || nextMark(),
+        motion: (s.look && s.look.motion) || "fade",
+        motion_out: (s.look && (s.look.motion_out || s.look.motion)) || "fade",
+        motion_ms: s.look && s.look.motion_ms != null ? s.look.motion_ms : 200,
+        motion_from: (s.look && s.look.motion_from) || "bottom",
+        motion_to: (s.look && s.look.motion_to) || "bottom",
+      },
     };
     afterWrites(function () {
       return putSlot(group).then(function () { return putSlot(child); }).then(function () {
@@ -1747,6 +1758,14 @@
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
   }
 
+  function motionTypeOpts() {
+    return '<option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option><option value="pop">pop</option>';
+  }
+
+  function motionEdgeOpts() {
+    return '<option value="top">top</option><option value="bottom">bottom</option><option value="left">left</option><option value="right">right</option>';
+  }
+
   function paintInspector() {
     closeFontPop();
     closeColorPop();
@@ -1849,12 +1868,19 @@
         '<p class="muted">0° points right, clockwise. A new cannon starts at 270°, 12 o\'clock. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
     }
     if (!child) {
+      var lookNow = s.look || {};
+      var inn = lookNow.motion || "fade";
+      var out = lookNow.motion_out || inn;
       var motionInner = kind === "confetti"
         ? '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = one shot" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
           '<p class="muted">Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.</p>'
-        : '<label>Motion <select id="f-motion"><option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option></select></label>' +
+        : '<label>In <select id="f-motion">' + motionTypeOpts() + "</select></label>" +
+          (inn === "slide" ? '<label>From <select id="f-motion-from">' + motionEdgeOpts() + "</select></label>" : "") +
+          '<label>Out <select id="f-motion-out">' + motionTypeOpts() + "</select></label>" +
+          (out === "slide" ? '<label>To <select id="f-motion-to">' + motionEdgeOpts() + "</select></label>" : "") +
+          sliderRow("f-motion-ms", "Time", lookNow.motion_ms != null ? lookNow.motion_ms : 200, 0, 2000, '<span class="unit">ms</span>') +
           '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
-          '<p class="muted">Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>';
+          '<p class="muted">In and Out run for Time. Slide uses From and To. Video, audio, and a group that contains them show at full size with no motion. Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>';
       html += inspSec("motion", "Motion", motionInner, false);
     }
     html += inspSec("transform", "Transform",
@@ -1892,6 +1918,12 @@
     if (fi) fi.value = lk.fit || "shrink";
     var mo = document.getElementById("f-motion");
     if (mo) mo.value = lk.motion || "fade";
+    var moOut = document.getElementById("f-motion-out");
+    if (moOut) moOut.value = lk.motion_out || lk.motion || "fade";
+    var moFrom = document.getElementById("f-motion-from");
+    if (moFrom) moFrom.value = lk.motion_from || "bottom";
+    var moTo = document.getElementById("f-motion-to");
+    if (moTo) moTo.value = lk.motion_to || "bottom";
     var mediaSel = document.getElementById("f-media");
     if (mediaSel) {
       fetch("/api/media").then(function (r) { return r.json(); }).then(function (m) {
@@ -1930,6 +1962,10 @@
       v_align: val("f-v-align", prev.v_align || "middle"),
       fit: val("f-fit", prev.fit || "shrink"),
       motion: val("f-motion", prev.motion || "fade"),
+      motion_out: val("f-motion-out", prev.motion_out || prev.motion || "fade"),
+      motion_ms: Math.min(2000, Math.max(0, Math.round(+val("f-motion-ms", prev.motion_ms != null ? prev.motion_ms : 200)) || 0)),
+      motion_from: val("f-motion-from", prev.motion_from || "bottom"),
+      motion_to: val("f-motion-to", prev.motion_to || "bottom"),
       mark: (prev.mark && MARKS.indexOf(String(prev.mark).toLowerCase()) >= 0) ? prev.mark : undefined,
       primary: themeColorValue("f-primary", "primary", prev),
       accent: themeColorValue("f-accent", "accent", prev),
@@ -2228,6 +2264,7 @@
     var field = syncSlider(e.target);
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
+      "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1 };
     if (!persistIds[field]) return;
     var s = slotById(sel);

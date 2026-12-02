@@ -213,6 +213,16 @@
     return msg.duration_ms != null && msg.duration_ms > 0;
   }
 
+  function applyMotion(n, look, phase) {
+    var lk = look || {};
+    var mot = phase === "out" ? (lk.motion_out || lk.motion || "fade") : (lk.motion || "fade");
+    var edge = phase === "out" ? (lk.motion_to || "bottom") : (lk.motion_from || "bottom");
+    var ms = lk.motion_ms != null ? lk.motion_ms : 200;
+    n.setAttribute("data-motion", mot);
+    n.setAttribute("data-from", edge);
+    n.style.setProperty("--motion-ms", ms + "ms");
+  }
+
   function place(id) {
     var n = nodes[id];
     var meta = slots[id];
@@ -220,8 +230,10 @@
     var on = n.classList.contains("is-on");
     n.className = "slot popup" + (on ? " is-on" : "");
     n.setAttribute("data-kind", meta.media_kind || "");
-    var mot = (meta.look && meta.look.motion) || "fade";
-    n.setAttribute("data-motion", mot);
+    if (on) {
+      n._look = meta.look || n._look;
+      applyMotion(n, n._look, "in");
+    }
     if (meta.media_kind === "confetti") {
       n.style.left = "0px";
       n.style.top = "0px";
@@ -373,8 +385,8 @@
     n.removeAttribute("data-theme");
     var kind = msg.media_kind;
     n.setAttribute("data-kind", kind || "");
-    var mot = (msg.look && msg.look.motion) || (slots[id] && slots[id].look && slots[id].look.motion) || "fade";
-    n.setAttribute("data-motion", mot);
+    n._look = msg.look || (slots[id] && slots[id].look) || {};
+    applyMotion(n, n._look, "in");
     if (flatMedia(msg)) {
       n.setAttribute("data-flat", "1");
       n.classList.add("is-on");
@@ -549,6 +561,15 @@
       n._confettiStop = null;
     }
     var g = hideGen[id];
+    var flat = n.getAttribute("data-flat") === "1";
+    var wait = 220;
+    if (!flat) {
+      var lk = n._look || (slots[id] && slots[id].look) || {};
+      applyMotion(n, lk, "out");
+      var t = lk.motion_ms != null ? lk.motion_ms : 200;
+      wait = t + 20;
+      if (wait < 20) wait = 20;
+    }
     n.classList.remove("is-on");
     n.querySelectorAll("video, audio").forEach(function (el) {
       el.pause();
@@ -561,7 +582,7 @@
         el.removeAttribute("src");
       });
       n.innerHTML = "";
-    }, 220);
+    }, wait);
   }
 
   setInterval(function () {
