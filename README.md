@@ -2,16 +2,16 @@
 
 <img src="docs/img/logo-128.png" alt="hesh-ups" width="96" height="96">
 
-Place your popups once. A link shows them on stream in OBS.
+Place your popups once. Streamer.bot fires them on stream in OBS.
 
-Windows tray app. One operator, one box, localhost HTTP.
+Windows tray app. One operator, one box. Streamer.bot is the brain.
 
 [Download](https://github.com/iamtew/hesh-ups/releases/latest) · [Website](https://iamtew.github.io/hesh-ups/) · Documentation: [site](https://iamtew.github.io/hesh-ups/docs.html) · [files](docs/md/overview.md)
 
 ## Jobs
 
 - **Place** boxes in Composer. Text, image, gif, video, audio, or a group.
-- **Fire** and **Stop** from Triggers. **Streamer.bot import** on that bar; **Copy fire URL** still works.
+- **Fire** and **Stop** from Streamer.bot. **Streamer.bot import** on Triggers. **Copy fire URL** is the fallback.
 - **One** see-through Browser Source in OBS. Sound is included.
 
 ## First stream
@@ -20,7 +20,7 @@ Windows tray app. One operator, one box, localhost HTTP.
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Paste the password into Composer **Settings → OBS**.
 3. **Create / update Browser Source** in Composer Settings, or add it by hand. Tick which scenes get it.
 4. In Composer: **+** a slot, then **Test**. Overlay preview and OBS should show it.
-5. Tray **Triggers**: **Streamer.bot import**, then **Save Streamer.bot import**, or **Copy fire URL**.
+5. Tray **Triggers**: **Streamer.bot import**, then **Save Streamer.bot import**. **Copy fire URL** is the fallback.
 
 Running (Windows warning, tray menu): [site](https://iamtew.github.io/hesh-ups/docs.html#running) · [file](docs/md/running.md)
 

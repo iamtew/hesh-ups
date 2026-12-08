@@ -1,6 +1,6 @@
 # HTTP
 
-You copy these links from [Triggers](triggers.md). You do not type them. For Streamer.bot, prefer [Streamer.bot import](streamerbot.md) on the Triggers bar. These GET addresses are what that Import Fetch URL hits, and they are the fallback if you paste **Copy fire URL** by hand.
+For Streamer.bot, use [Streamer.bot import](streamerbot.md) on [Triggers](triggers.md). These GET addresses are what that Import **Fetch URL** hits. **Copy fire URL** is the fallback if you paste a link by hand (Stream Deck, Mix It Up). You do not type them.
 
 Fire a slot named `follow`, and fill `{user}` with Ada:
 

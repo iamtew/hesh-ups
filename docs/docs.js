@@ -6,8 +6,8 @@
     { id: "triggers", title: "Triggers", group: "Surfaces", icon: "player-play" },
     { id: "overlay", title: "Overlay", group: "Surfaces", icon: "stack-2" },
     { id: "themes", title: "Themes", group: "Surfaces", icon: "letter-t" },
-    { id: "http", title: "HTTP", group: "Build", icon: "world" },
     { id: "streamerbot", title: "Streamer.bot", group: "Build", icon: "player-play" },
+    { id: "http", title: "HTTP", group: "Build", icon: "world" },
     { id: "obs", title: "OBS", group: "Build", icon: "video" },
     { id: "credits", title: "Credits", group: "About", icon: "certificate" },
   ];

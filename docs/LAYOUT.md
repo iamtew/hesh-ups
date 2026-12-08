@@ -155,11 +155,11 @@ docs/
 | `overview.md` | What it is, jobs, links |
 | `running.md` | Install, tray, Browser Source, OBS audio checkbox |
 | `composer.md` | Slots, templates, playback, Test |
-| `triggers.md` | Fire/stop list, copy trigger URLs, Streamer.bot import panel |
+| `triggers.md` | Streamer.bot import panel, fire/stop list, copy trigger URLs as fallback |
 | `streamerbot.md` | Streamer.bot Import string and `.sb` file |
 | `overlay.md` | Canvas, overlay page, WebSocket |
 | `themes.md` | Text themes, copy Base into the data folder |
-| `http.md` | Trigger URLs, token, hide |
+| `http.md` | Fetch URL addresses, Copy fire URL fallback, token |
 | `obs.md` | obs-websocket, Browser Source, Match OBS |
 | `credits.md` | Vendored Tabler + marked + fonts notices |
 

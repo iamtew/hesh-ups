@@ -1,6 +1,6 @@
 # Streamer.bot
 
-Hesh Ups writes a Streamer.bot **Import** for you. You do not Export from Streamer.bot, and you do not edit `data/actions.json`. The actions are **Fetch URL** (GET). Do not use **Open URL** — that opens a browser.
+Streamer.bot is the brain. Hesh Ups writes a Streamer.bot **Import** for you. You do not Export from Streamer.bot, and you do not edit `data/actions.json`. The actions are **Fetch URL** (GET). Do not use **Open URL** — that opens a browser.
 
 This is only on **Triggers**. It is not in Settings (that is OBS and App). It is not in Composer. It is not on each Triggers row.
 
@@ -14,7 +14,7 @@ This is only on **Triggers**. It is not in Settings (that is OBS and App). It is
 4. Overwrite actions with the same names and ids. That **updates**. Fresh random ids would duplicate. Hesh Ups keeps the ids stable.
 5. Test Trigger on `Hesh Ups · Fire` only after you Set Argument `slot` (the slot id). An empty `%slot%` in the path is a bad request. Or Test that slot’s Fire action from a **This slot** pack.
 
-If Import says the string is invalid, **Copy fire URL** on the Triggers row still works. Paste that GET link into a Fetch URL you make by hand. See [Triggers](triggers.md) and [HTTP](http.md).
+If Import says the string is invalid, **Copy fire URL** on the Triggers row is the fallback. Paste that GET link into a Fetch URL you make by hand. See [Triggers](triggers.md) and [HTTP](http.md).
 
 ## Your Follow (or bits) action
 
