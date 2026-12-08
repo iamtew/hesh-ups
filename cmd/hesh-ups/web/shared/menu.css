@@ -99,3 +99,19 @@
   border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; font: inherit;
 }
 #ask-overlay .settings-actions { justify-content: flex-end; margin-bottom: 0; }
+
+body.admin button {
+  transition: border-color 80ms, background-color 80ms;
+}
+body.admin button:disabled { cursor: default; }
+body.admin button:disabled:hover { border-color: var(--line); }
+body.admin button:active:not(:disabled) { background: #2a2a2a; }
+#file-menu .file-surface button:active:not(:disabled) { background: #2a2a2a; }
+#file-menu:not([hidden]),
+.blur-overlay:not([hidden]) {
+  animation: desk-in 120ms ease;
+}
+@keyframes desk-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
