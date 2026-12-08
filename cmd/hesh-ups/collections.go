@@ -118,7 +118,22 @@ func (s *Server) createCollection(label string) (Collection, int, string, string
 		return Collection{}, 400, "invalid_collection", "invalid collection"
 	}
 	w, h := s.canvasSize()
-	if _, err := s.db.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES(?,?,?,?)`, id, out, w, h); err != nil {
+	oid := s.freshOverlayID("Main")
+	if oid == "" {
+		return Collection{}, 500, "error", "no overlay id"
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES(?,?,?,?)`, id, out, w, h); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	if _, err := tx.Exec(`INSERT INTO overlays(id,collection_id,label,canvas_w,canvas_h,sort) VALUES(?,?,?,?,?,0)`, oid, id, "Main", w, h); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	if err := tx.Commit(); err != nil {
 		return Collection{}, 500, "error", err.Error()
 	}
 	return Collection{ID: id, Label: out, CanvasW: w, CanvasH: h}, 200, "", ""
@@ -161,6 +176,9 @@ func (s *Server) duplicateCollection(id string) (Collection, int, string, string
 		return Collection{}, 500, "error", err.Error()
 	}
 	if _, err := tx.Exec(`INSERT INTO slots(collection_id,`+slotCols+`) SELECT ?,`+slotCols+` FROM slots WHERE collection_id=?`, nid, id); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	if err := s.copyOverlays(tx, id, nid); err != nil {
 		return Collection{}, 500, "error", err.Error()
 	}
 	if err := tx.Commit(); err != nil {
@@ -220,6 +238,12 @@ func (s *Server) deleteCollection(id string) (int, string, string) {
 		return 500, "error", err.Error()
 	}
 	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM placements WHERE collection_id=?`, id); err != nil {
+		return 500, "error", err.Error()
+	}
+	if _, err := tx.Exec(`DELETE FROM overlays WHERE collection_id=?`, id); err != nil {
+		return 500, "error", err.Error()
+	}
 	if _, err := tx.Exec(`DELETE FROM slots WHERE collection_id=?`, id); err != nil {
 		return 500, "error", err.Error()
 	}

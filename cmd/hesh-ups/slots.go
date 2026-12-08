@@ -69,6 +69,8 @@ type Slot struct {
 	Look         Look       `json:"look"`
 	YouTube      string     `json:"youtube"`
 	CollectionID string     `json:"collection_id,omitempty"`
+	OverlayID    string     `json:"overlay_id,omitempty"`
+	AlsoOn       []string   `json:"also_on,omitempty"`
 	Visible      bool       `json:"visible,omitempty"`
 	Text         string     `json:"text,omitempty"`
 	Links        *slotLinks `json:"links,omitempty"`
@@ -140,16 +142,20 @@ func fileKind(kind string) bool {
 	return false
 }
 
-func (s *Server) groupShowMembers(ctx context.Context, id string, vars map[string]string) ([]showMember, int, string, string) {
+func (s *Server) groupUnion(ctx context.Context, id string, vars map[string]string) ([]showMember, int, string, string) {
+	seen := map[string]bool{}
 	var members []showMember
-	for _, c := range s.childSlots(id) {
-		if !c.Enabled {
-			continue
+	for _, p := range s.topPlacements(id) {
+		for _, c := range s.childSlotsOn(p.Overlay, id) {
+			if !c.Enabled || seen[c.ID] {
+				continue
+			}
+			if fileKind(c.MediaKind) && c.MediaPath == "" {
+				continue
+			}
+			seen[c.ID] = true
+			members = append(members, s.memberPayload(ctx, c, vars))
 		}
-		if fileKind(c.MediaKind) && c.MediaPath == "" {
-			continue
-		}
-		members = append(members, s.memberPayload(ctx, c, vars))
 	}
 	if len(members) == 0 {
 		return nil, 400, "empty_slot", "empty slot"
@@ -159,8 +165,8 @@ func (s *Server) groupShowMembers(ctx context.Context, id string, vars map[strin
 
 func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text string, code int, errKey, errMsg string) {
 	col := s.activeCollection()
-	sl, ok := s.getSlot(id)
-	if !ok || !sl.Enabled || sl.ParentID != "" {
+	sl, ok := s.slotContent(id)
+	if !ok || !s.slotFireable(id) {
 		return "", 404, "unknown_slot", "unknown slot"
 	}
 	path, code, errKey, errMsg := s.fireMedia(sl, opt, sl.MediaPath)
@@ -179,7 +185,7 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	s.fillYouTube(ctx, sl, vars)
 	var members []showMember
 	if sl.MediaKind == "group" {
-		members, code, errKey, errMsg = s.groupShowMembers(ctx, id, vars)
+		members, code, errKey, errMsg = s.groupUnion(ctx, id, vars)
 		if code != 200 {
 			return "", code, errKey, errMsg
 		}
@@ -234,17 +240,16 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 			})
 		}
 	}
-	show := showMap("show", id, sl, lv)
 	s.mu.Unlock()
 	s.logEvent("show", id, "", "ok")
-	s.hub.broadcast(show)
+	s.broadcastLive("show", id, sl, lv)
 	return text, 200, "", ""
 }
 
 func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text string, code int, errKey, errMsg string) {
 	col := s.activeCollection()
-	sl, ok := s.getSlot(id)
-	if !ok || !sl.Enabled || sl.ParentID != "" {
+	sl, ok := s.slotContent(id)
+	if !ok || !s.slotFireable(id) {
 		return "", 404, "unknown_slot", "unknown slot"
 	}
 	s.mu.Lock()
@@ -266,7 +271,7 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	defer cancel()
 	s.fillYouTube(ctx, sl, vars)
 	if sl.MediaKind == "group" {
-		members, code, errKey, errMsg = s.groupShowMembers(ctx, id, vars)
+		members, code, errKey, errMsg = s.groupUnion(ctx, id, vars)
 		if code != 200 {
 			return "", code, errKey, errMsg
 		}
@@ -296,10 +301,9 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	}
 	_, _ = s.db.Exec(`UPDATE visible SET text=?, media_kind=?, media_path=? WHERE slot_id=?`,
 		visText, sl.MediaKind, path, id)
-	msg := showMap("update", id, sl, lv)
 	s.mu.Unlock()
 	s.logEvent("update", id, "", "ok")
-	s.hub.broadcast(msg)
+	s.broadcastLive("update", id, sl, lv)
 	return text, 200, "", ""
 }
 
@@ -315,6 +319,28 @@ func (s *Server) memberPayload(ctx context.Context, c Slot, vars map[string]stri
 		Playback: c.Playback, Volume: c.Volume, Text: renderTemplate(c.TextTemplate, local),
 		Theme: th, Look: c.Look.norm(), X: c.X, Y: c.Y, W: c.W, H: c.H, Z: c.Z,
 	}
+}
+
+func (s *Server) broadcastLive(typ, id string, sl Slot, lv liveSlot) {
+	s.hub.each(func(cl *hubClient) {
+		ov, ok := s.overlayForClient(cl.pin)
+		if !ok {
+			return
+		}
+		p, ok := s.getPlacement(ov.ID, id)
+		if !ok || !p.Enabled || p.ParentID != "" {
+			return
+		}
+		msg := showMap(typ, id, sl, lv)
+		if sl.MediaKind == "group" {
+			mem := s.membersOn(ov.ID, id, lv.Members)
+			if len(mem) == 0 {
+				return
+			}
+			msg["members"] = mem
+		}
+		s.hub.send(cl, msg)
+	})
 }
 
 func showMap(typ, id string, sl Slot, lv liveSlot) map[string]any {
@@ -391,8 +417,8 @@ func (s *Server) stillThisCollection(col, id string) bool {
 	if s.activeCollection() != col {
 		return false
 	}
-	sl, ok := s.getSlot(id)
-	return ok && sl.Enabled && sl.ParentID == ""
+	_, ok := s.slotContent(id)
+	return ok && s.slotFireable(id)
 }
 
 func (s *Server) resetLive() {
@@ -508,11 +534,21 @@ func atoiPtr(s string) *int {
 	return &n
 }
 
-func (s *Server) duplicateSlot(id string) (Slot, int, string, string) {
-	sl, ok := s.getSlot(id)
-	if !ok || sl.ParentID != "" {
+func (s *Server) duplicateSlot(id, overlayID string) (Slot, int, string, string) {
+	o, ok, code, key, msg := s.overlayForWrite(overlayID)
+	if !ok {
+		return Slot{}, code, key, msg
+	}
+	base, ok := s.slotContent(id)
+	if !ok {
 		return Slot{}, 404, "unknown_slot", "unknown slot"
 	}
+	p, ok := s.getPlacement(o.ID, id)
+	if !ok || p.ParentID != "" {
+		return Slot{}, 404, "unknown_slot", "unknown slot"
+	}
+	sl := base
+	applyPlace(&sl, p)
 	cp := sl
 	if cp.Label != "" {
 		base := cp.Label + " copy"
@@ -526,7 +562,14 @@ func (s *Server) duplicateSlot(id string) (Slot, int, string, string) {
 		cp.ID = s.uniqueSlotID(sl.ID)
 	}
 	nid := cp.ID
-	cw, ch := s.canvasSize()
+	cp.OverlayID = o.ID
+	cw, ch := o.CanvasW, o.CanvasH
+	if cw <= 0 {
+		cw = 1920
+	}
+	if ch <= 0 {
+		ch = 1080
+	}
 	cp.X += 24
 	cp.Y += 24
 	if cp.X+cp.W > cw {
@@ -539,8 +582,9 @@ func (s *Server) duplicateSlot(id string) (Slot, int, string, string) {
 		return Slot{}, 500, "error", err.Error()
 	}
 	if sl.MediaKind == "group" {
-		for i, c := range s.childSlots(id) {
+		for i, c := range s.childSlotsOn(o.ID, id) {
 			cc := c
+			cc.OverlayID = o.ID
 			cc.ParentID = nid
 			cc.ID = s.uniqueSlotID(fmt.Sprintf("%s-%d", nid, i+1))
 			_ = s.upsertSlot(cc)

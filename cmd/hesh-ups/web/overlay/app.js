@@ -121,8 +121,16 @@
   }
   window.addEventListener("resize", fitCanvas);
 
+  function overlayPin() {
+    var parts = location.pathname.split("/").filter(Boolean);
+    if (parts[0] === "overlay" && parts[1]) return parts[1];
+    return "";
+  }
+
   function connect() {
-    ws = new WebSocket(proto + "//" + location.host + "/ws");
+    var pin = overlayPin();
+    var q = pin ? "?overlay=" + encodeURIComponent(pin) : "";
+    ws = new WebSocket(proto + "//" + location.host + "/ws" + q);
     ws.onmessage = function (ev) {
       var msg;
       try {

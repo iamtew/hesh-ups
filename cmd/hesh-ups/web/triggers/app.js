@@ -128,7 +128,7 @@
   }
 
   function load() {
-    return fetch("/api/state").then(function (r) {
+    return fetch("/api/state?scope=fireable").then(function (r) {
       if (!r.ok) throw new Error("down");
       downBanner.hidden = true;
       return r.json();

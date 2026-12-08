@@ -10,8 +10,9 @@ import (
 )
 
 type hubClient struct {
-	c  *websocket.Conn
-	mu sync.Mutex
+	c   *websocket.Conn
+	mu  sync.Mutex
+	pin string // empty follows /overlay/ (first overlay of the active collection)
 }
 
 func (cl *hubClient) write(b []byte) error {
@@ -30,6 +31,18 @@ func newHub() *Hub {
 	return &Hub{clients: map[*hubClient]struct{}{}}
 }
 
+func (h *Hub) each(fn func(*hubClient)) {
+	h.mu.Lock()
+	list := make([]*hubClient, 0, len(h.clients))
+	for c := range h.clients {
+		list = append(list, c)
+	}
+	h.mu.Unlock()
+	for _, c := range list {
+		fn(c)
+	}
+}
+
 func (h *Hub) broadcast(v any) {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -46,12 +59,12 @@ func (h *Hub) broadcast(v any) {
 	}
 }
 
-func (h *Hub) serve(w http.ResponseWriter, r *http.Request, onConnect func(*hubClient)) {
+func (h *Hub) serve(w http.ResponseWriter, r *http.Request, pin string, onConnect func(*hubClient)) {
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
 		return
 	}
-	cl := &hubClient{c: c}
+	cl := &hubClient{c: c, pin: pin}
 	h.mu.Lock()
 	h.clients[cl] = struct{}{}
 	h.mu.Unlock()

@@ -1156,7 +1156,7 @@ func TestViewCloseAndHelp(t *testing.T) {
 func TestViewOpen(t *testing.T) {
 	s, ts := testSrv(t)
 	var got []string
-	s.openView = func(surface string) { got = append(got, surface) }
+	s.openView = func(surface, path string) { got = append(got, surface) }
 	res, _ := doJSON(t, "POST", ts+"/api/view/open", map[string]any{"surface": "triggers"})
 	if res.StatusCode != 204 {
 		t.Fatal(res.StatusCode)
@@ -1599,7 +1599,7 @@ func TestSchemaV1Migrate(t *testing.T) {
 	if !ok || sl.MediaKind != "text" || sl.Theme != "plain" {
 		t.Fatalf("%v %v", ok, sl)
 	}
-	if s.setting("schema_version") != "5" {
+	if s.setting("schema_version") != "6" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if s.setting("active_collection") != "main" {
@@ -1642,7 +1642,7 @@ func TestSchemaPartialMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if s.setting("schema_version") != "5" {
+	if s.setting("schema_version") != "6" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if _, ok := s.getSlot("old"); !ok {
@@ -2602,6 +2602,167 @@ func TestCollections(t *testing.T) {
 	res, b = doJSON(t, "POST", ts+"/api/collections/nope/activate", nil)
 	if res.StatusCode != 404 {
 		t.Fatal(res.StatusCode, string(b))
+	}
+}
+
+func TestOverlays(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/hello", map[string]any{
+		"id": "hello", "label": "Hello", "x": 10, "y": 12, "w": 200, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "Hi {user}", "playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/overlays", map[string]any{"label": "Frame"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var ov Overlay
+	if json.Unmarshal(b, &ov) != nil || ov.ID == "" || ov.URL != "/overlay/"+ov.ID+"/" {
+		t.Fatal(string(b))
+	}
+	page, err := http.Get(ts + "/overlay/" + ov.ID + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(page.Body)
+	page.Body.Close()
+	if page.StatusCode != 200 || !strings.Contains(string(body), "app.js") {
+		t.Fatalf("overlay page %d", page.StatusCode)
+	}
+	missing, err := http.Get(ts + "/overlay/no-such/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing.Body.Close()
+	if missing.StatusCode != 404 {
+		t.Fatal(missing.StatusCode)
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state?overlay="+ov.ID, &st)
+	if len(st["slots"].([]any)) != 0 {
+		t.Fatal(st["slots"])
+	}
+	lib := st["library"].([]any)
+	if len(lib) != 1 || lib[0].(map[string]any)["id"] != "hello" {
+		t.Fatal(lib)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/hello/place", map[string]any{"overlay_id": ov.ID})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state?overlay="+ov.ID, &st)
+	placed := st["slots"].([]any)[0].(map[string]any)
+	if placed["x"].(float64) != 80 || placed["text_template"] != "Hi {user}" {
+		t.Fatal(placed)
+	}
+	getJSON(t, ts, "/api/state", &st)
+	home := st["slots"].([]any)[0].(map[string]any)
+	if home["x"].(float64) != 10 || home["text_template"] != "Hi {user}" {
+		t.Fatal(home)
+	}
+	also, _ := home["also_on"].([]any)
+	if len(also) != 1 || also[0] != "Frame" {
+		t.Fatal(home["also_on"])
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/hello", map[string]any{
+		"id": "hello", "label": "Hello", "x": 80, "y": 80, "w": 200, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "Next {user}", "playback": "once", "volume": 100, "enabled": true,
+		"overlay_id": ov.ID,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if st["slots"].([]any)[0].(map[string]any)["text_template"] != "Next {user}" {
+		t.Fatal(st["slots"])
+	}
+	if st["canvas"].(map[string]any)["w"].(float64) != 1920 {
+		t.Fatal(st["canvas"])
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/settings", map[string]string{"canvas_w": "1280", "canvas_h": "720", "overlay_id": ov.ID})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state?overlay="+ov.ID, &st)
+	if st["canvas"].(map[string]any)["w"].(float64) != 1280 || st["canvas"].(map[string]any)["h"].(float64) != 720 {
+		t.Fatal(st["canvas"])
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if st["canvas"].(map[string]any)["w"].(float64) != 1920 {
+		t.Fatal("first overlay canvas", st["canvas"])
+	}
+	mainWS := wsDial(t, ts)
+	frameWS := wsDialQuery(t, ts, "/ws?overlay="+ov.ID)
+	readType(t, mainWS, "config", 2*time.Second)
+	readType(t, mainWS, "snapshot", 2*time.Second)
+	readType(t, frameWS, "config", 2*time.Second)
+	readType(t, frameWS, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/hello?user=Ada", nil)
+	if res.StatusCode != 200 || !strings.Contains(string(b), "Next Ada") {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if readType(t, mainWS, "show", 2*time.Second)["text"] != "Next Ada" {
+		t.Fatal("main show")
+	}
+	if readType(t, frameWS, "show", 2*time.Second)["text"] != "Next Ada" {
+		t.Fatal("frame show")
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/slots/hello?overlay="+ov.ID, nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var gone map[string]any
+	if json.Unmarshal(b, &gone) != nil || gone["deleted"] == true {
+		t.Fatal(string(b))
+	}
+	names, _ := gone["also_on"].([]any)
+	if len(names) != 1 || names[0] != "Main" {
+		t.Fatal(gone)
+	}
+	readType(t, frameWS, "config", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/hello?user=Ada", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	readType(t, mainWS, "show", 2*time.Second)
+	readNoType(t, frameWS, "show", 300*time.Millisecond)
+	res, b = doJSON(t, "DELETE", ts+"/api/slots/hello", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, _ = doJSON(t, "POST", ts+"/api/popup/hello?user=Ada", nil)
+	if res.StatusCode != 404 {
+		t.Fatal(res.StatusCode)
+	}
+}
+
+func wsDialQuery(t *testing.T, base, path string) *websocket.Conn {
+	t.Helper()
+	u := "ws" + strings.TrimPrefix(base, "http") + path
+	c, _, err := websocket.Dial(context.Background(), u, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close(websocket.StatusNormalClosure, "") })
+	return c
+}
+
+func readNoType(t *testing.T, c *websocket.Conn, typ string, d time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		ctx, cancel := context.WithDeadline(context.Background(), deadline)
+		_, data, err := c.Read(ctx)
+		cancel()
+		if err != nil {
+			return
+		}
+		var m map[string]any
+		if json.Unmarshal(data, &m) == nil && m["type"] == typ {
+			t.Fatalf("unexpected %s", typ)
+		}
 	}
 }
 

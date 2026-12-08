@@ -47,18 +47,18 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 - OBS hotkeys / vendor requests to fire popups.
 - Switching OBS scenes (Streamer.bot already does that).
 - Auto show/hide of the overlay Browser Source when a popup fires.
-- Multi-user, cloud, HTML skins on disk, multiple overlay layouts, macros (Streamer.bot can sequence URLs).
+- Multi-user, cloud, HTML skins on disk, macros (Streamer.bot can sequence URLs).
 
 ## Surfaces
 
 | Surface | What |
 | --- | --- |
 | Systray | Exit; **Composer**, **Triggers**, and **Overlay preview** each open that WebView; OBS connected/disconnected. Menu items use vendored Tabler icons (`.ico`). |
-| Overlay page | `GET /overlay/` — SPA, 100% canvas, **embedded in the exe**. Transparent in OBS; studio navy in tray/browser preview. |
+| Overlay page | `GET /overlay/` — SPA, 100% canvas, **embedded in the exe**. That URL is the active collection’s first overlay. Each other overlay is `GET /overlay/{id}/`. Transparent in OBS; studio navy in tray/browser preview. |
 | Composer | `GET /composer/` — plot stage + OBS. Same embed. |
 | Triggers | `GET /triggers/` — **Streamer.bot import** (panel: general pack or this slot), fire/stop list of top-level slots, **Copy fire URL** fallback. Same embed. `/board/` 301s here. |
 | HTTP API | Fire/stop, state, health, OBS source helper. Bind `127.0.0.1`. |
-| Overlay WebSocket | `GET /ws` (upgrade) — server pushes events to overlay clients. |
+| Overlay WebSocket | `GET /ws` (upgrade) — server pushes events to overlay clients. `?overlay={id}` pins one overlay. No query follows `/overlay/` (the first overlay of the collection that is on). |
 | obs-websocket client | JSON to local OBS. |
 
 A tray click is **Open window** (WebView). **Open in browser** is in the Composer and Triggers file menu and uses the system browser on the same URLs. Every WebView is created with `--autoplay-policy=no-user-gesture-required` (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`), the same policy OBS Browser Source uses.
@@ -87,7 +87,7 @@ Do not add a round trip that only moves pixels.
 | DB override | env `HESH_UPS_DB` (tests: temp file) |
 | Assets dir | next to the DB file, folder `media/` |
 | Themes dir | next to the DB file, folder `themes/` (created on start) |
-| Overlay URL | `http://127.0.0.1:{port}/overlay/` |
+| Overlay URL | `http://127.0.0.1:{port}/overlay/` is the first overlay. Others are `http://127.0.0.1:{port}/overlay/{id}/` |
 | OBS ws | `127.0.0.1:4455`, password from settings |
 | Browser source name | `hesh-ups` |
 | Animations | CSS fade, slide, scale, or pop. In and Out are separate. Time is 0–2000ms (default 200). Slide From / To is an edge (default bottom, 24px) |
@@ -126,9 +126,9 @@ Every error JSON is:
 | `error` | HTTP |
 | --- | --- |
 | `unknown_slot` | 404 |
-| `unknown_collection` | 404 |
+| `unknown_collection` / `unknown_overlay` | 404 |
 | `invalid_slot` / `reserved_id` / `empty_slot` / `bad_media` / `too_large` | 400 |
-| `invalid_collection` | 400 |
+| `invalid_collection` / `invalid_overlay` | 400 |
 | `collection_changed` | 409 |
 | `unauthorized` | 401 |
 | `input_wrong_kind` | 409 |
@@ -147,7 +147,7 @@ Visible slot state is process memory **and** a small `visible` table so **sticky
 
 ### Schema version
 
-`settings` key `schema_version` = `5`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs). Schema 4 adds `youtube` (URL or id for text slots). Schema 5 adds `collections` and rebuilds `slots` so the primary key is `(collection_id, id)`. Existing rows become the collection **Main** (`id` `main`), which is active.
+`settings` key `schema_version` = `6`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs). Schema 4 adds `youtube` (URL or id for text slots). Schema 5 adds `collections` and rebuilds `slots` so the primary key is `(collection_id, id)`. Existing rows become the collection **Main** (`id` `main`), which is active. Schema 6 adds `overlays` and `placements`. Each collection gains an overlay **Main** (id is the collection id). Slot boxes move onto placements. The slot row keeps the shared content.
 
 ### `settings` (kv)
 
@@ -167,7 +167,7 @@ Keys:
 | `bind` | default `127.0.0.1` |
 | `port` | default `18745` |
 | `token` | shared secret; empty = off |
-| `canvas_w` / `canvas_h` | overlay pixels of the active collection. A write updates that collection. Switch copies the chosen collection back into these keys |
+| `canvas_w` / `canvas_h` | pixels of the active collection’s first overlay. A write with no `overlay_id` updates that overlay. `overlay_id` writes that overlay instead. Switch copies the first overlay back into these keys |
 | `obs_host` / `obs_port` / `obs_password` | obs-websocket v5 |
 | `obs_browser_source` | source name to create/update |
 | `obs_attach_scenes` | JSON array of scene names; empty string = all scenes |
@@ -183,7 +183,7 @@ Keys:
 
 ### `collections`
 
-One saved popup layout. The active collection is the only set Composer, Triggers, fire, and the overlay see. Media files, themes, the token, and the OBS connection stay global. There is still one overlay URL.
+One saved popup set. The active collection is the only set Composer, Triggers, and fire see. Media files, themes, the token, and the OBS connection stay global. A collection holds one or more overlays. Each overlay is its own canvas and its own browser-source URL, so OBS can stack them. `/overlay/` is always the first overlay of the collection that is on. `GET /overlay/{id}/` is that overlay, and it stays blank unless its collection is the one on air.
 
 ```sql
 CREATE TABLE collections (
@@ -194,7 +194,7 @@ CREATE TABLE collections (
 );
 ```
 
-New and duplicate do not activate. Activate runs Stop all, then the overlay gets this collection’s slots and canvas. Delete is refused for the active collection and for the last one. Delete removes that collection’s slots and leaves media files. The same slot id may exist in two collections. `/api/popup/{id}` hits the active one.
+New and duplicate do not activate. A new collection starts with an empty overlay **Main**. Activate runs Stop all, then `/overlay/` follows that collection’s first overlay. Delete is refused for the active collection and for the last one. Delete removes that collection’s overlays, placements, and slots, and leaves media files. The same slot id may exist in two collections. `/api/popup/{id}` hits the active one. A slot is shared inside one collection: text, file, theme, motion, and duration are the slot. Left, Top, size, On top, the eye, and group membership are the placement on one overlay. Fire shows the slot on every overlay in the active collection that has an enabled top-level place for it. A slot that is only a group member still 404s. Top-level on one overlay and grouped on another: the slot fire shows the top-level place only.
 
 ### `slots`
 
@@ -578,7 +578,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 
 **Settings** is a blur modal with left nav, not a workspace tab. **OBS:** host, port, password, Browser Source name, OBS canvas size + **Match OBS** (writes `canvas_w/h` from `GetVideoSettings` `baseWidth`/`baseHeight`; disabled if offline), scene checkboxes, stack **Front** / **Back**, **Create / update Browser Source**. Save on close (`PUT /api/settings`); writing `obs_host` / `obs_port` / `obs_password` kicks the websocket so a new password is used immediately. **App:** Run at login; Open at start (Composer, Triggers, Overlay preview); fire token. No Connect/Disconnect UI — background reconnect. No scene Switch.
 
-**Layers (left ~240px):** slot list, front = high `z`. Groups nest members in the list. A chevron collapses a group (`sessionStorage` `hesh-ups-layers` for the window, not a setting, not per slot). Click selects. Drag a row to reorder siblings; a line marks insert-before or insert-after. The middle of a group row sets `parent_id` to that group (a group cannot go inside a group). Dragging a member out to the top list clears `parent_id`. Canvas position stays: `x,y` convert through the parent, then each affected group box becomes the union of its members. Only slots whose `z`, `parent_id`, or `x,y` changed, plus a group whose union changed and any member whose `x,y` moved with that origin, are `PUT`. Eye toggles `enabled`: off hides the box on the composer stage (a group hides its members) and fire is 404. **+** opens a type menu (`text` / `image` / `gif` / `video` / `audio` / `confetti`). The same six types sit as icon buttons under the list, above Save / Test. Each adds a slot of that type. **text** uses `text_template` `New slot` and `theme` `base`. File types save with empty `media_path` until a file is picked; the row and Media say **Pick a file**, and Test / Update stay grey. **confetti** is top-level only (grey on both add surfaces when a group or member is selected). Gif uses its own icon in the layer list (not photo). If a group or one of its members is selected, the new slot is a child (`id` `{parent}-{n}`, `x,y` 16, `w,h` 160×80, `duration_ms` null) and the group box refits to the union. Otherwise it is top-level (`label` a unique generated name such as `Soggy Pigeon`, `id` the slug of that label, **`duration_ms` 5000**, `x,y` 80, `w,h` 320×180). Header **Group** wraps the selected top-level non-group: new group slot, generated label, box copied from that slot, child at `0,0` with the same size, group keeps that slot’s `z` and `duration_ms`. The group id is the fire URL; the wrapped slot's URL 404s until **Ungroup**. **Ungroup** writes each child to canvas pixels with `parent_id` cleared, then `DELETE`s the group (delete first would remove the children). **Duplicate** (top-level only; `POST /api/slots/{id}/duplicate`) and **Trash** (`DELETE`; group deletes children). Group, Ungroup, Duplicate, and Trash are disabled with no selection; Group and Duplicate also off on members; Ungroup only on a group; Group also off on a group. Footer strip always shown: **Save** / **Test** / **Update** / **Stop** / **Copy fire URL** / **Copy update URL**. Disabled (grey) with no selection; copy URLs also disabled on members. Empty canvas: one hint, no fake sample slot. No jb2 visualizers. Text themes are the discovered set: shipped folders plus the data dir `themes\` (same id replaces the shipped theme).
+**Layers (left ~240px):** slot list, front = high `z`. Groups nest members in the list. A chevron collapses a group (`sessionStorage` `hesh-ups-layers` for the window, not a setting, not per slot). Click selects. Drag a row to reorder siblings; a line marks insert-before or insert-after. The middle of a group row sets `parent_id` to that group (a group cannot go inside a group). Dragging a member out to the top list clears `parent_id`. Canvas position stays: `x,y` convert through the parent, then each affected group box becomes the union of its members. Only slots whose `z`, `parent_id`, or `x,y` changed, plus a group whose union changed and any member whose `x,y` moved with that origin, are `PUT`. Eye toggles `enabled`: off hides the box on this overlay (a group hides its members). Fire is 404 when no enabled top-level place remains. **Overlay** above the list is which canvas you are editing. Switching it does not Stop all. The file menu has **New overlay**, **Rename overlay**, and **Delete overlay**. Delete is refused for the last overlay. New copies the canvas size you are looking at and starts empty. **720p** / **1080p** / **Match OBS** write that overlay. **Copy overlay URL** and Overlay preview follow it: the first overlay is `/overlay/`, the others are `/overlay/{id}/`. **+** opens **Add slot**: **New** (text, image, gif, video, audio, confetti, one line each) and **Add existing** (slots in this collection that are not on this overlay, with the other overlay names). One slot, one place on an overlay. A group row places the group and its members and keeps their offsets. The same six types sit as icon buttons under the list, above Save / Test. Each adds a slot of that type. **Trash** takes the slot off this overlay. If it still sits on another, the status line names it. The last place deletes the slot. Properties shows **Also on** when the slot is on more than this overlay. **text** uses `text_template` `New slot` and `theme` `base`. File types save with empty `media_path` until a file is picked; the row and Media say **Pick a file**, and Test / Update stay grey. **confetti** is top-level only (grey on both add surfaces when a group or member is selected). Gif uses its own icon in the layer list (not photo). If a group or one of its members is selected, the new slot is a child (`id` `{parent}-{n}`, `x,y` 16, `w,h` 160×80, `duration_ms` null) and the group box refits to the union. Otherwise it is top-level (`label` a unique generated name such as `Soggy Pigeon`, `id` the slug of that label, **`duration_ms` 5000**, `x,y` 80, `w,h` 320×180). Header **Group** wraps the selected top-level non-group: new group slot, generated label, box copied from that slot, child at `0,0` with the same size, group keeps that slot’s `z` and `duration_ms`. The group id is the fire URL; the wrapped slot's URL 404s until **Ungroup**. **Ungroup** writes each child to canvas pixels with `parent_id` cleared, then `DELETE`s the group (delete first would remove the children). **Duplicate** (top-level only; `POST /api/slots/{id}/duplicate`) and **Trash** (`DELETE`; group deletes children). Group, Ungroup, Duplicate, and Trash are disabled with no selection; Group and Duplicate also off on members; Ungroup only on a group; Group also off on a group. Footer strip always shown: **Save** / **Test** / **Update** / **Stop** / **Copy fire URL** / **Copy update URL**. Disabled (grey) with no selection; copy URLs also disabled on members. Empty canvas: one hint, no fake sample slot. No jb2 visualizers. Text themes are the discovered set: shipped folders plus the data dir `themes\` (same id replaces the shipped theme).
 
 **Canvas (center):** letterboxed `canvas_w`×`canvas_h` (`aspect-ratio` from those numbers, not a hardcoded 16/9). **Plot**, not program: enabled slots are dashed named boxes. **Select** fills that slot (a group fills its members) with overlay content laid out in **canvas pixels** and CSS-zoomed to the letterboxed box (image/gif/video + filled `text_template`; composer samples `{user}` as `Ada`, other `{name}` as the name itself unless the text modal loaded real YouTube fill — Fire still only sends `user=Ada`) so type wrap/shrink matches Overlay. **Live** (`visible`, Test or HTTP) fills the same way plus the olive live mark. Grid stays teal. Outline, handles, and the name above the box use `look.mark`. Group fill/tags (`GROUP` / `IN {group}`), and inspector group banner are composer chrome — not drawn in OBS. Tray overlay preview is program only (studio navy outside OBS; transparent in OBS). Pointer math in **canvas pixels**. Framing grid is SVG on the composer only. Selected box: solid `mark` outline, eight handles (n/s/e/w/nw/ne/sw/se), except a group, which has none. A **confetti** slot is a point at Left, Top. The plot draws a dot and a cone in the mark color (fixed radius, about 72 canvas px) with a centerline through the dot along the aim, not a dashed box and not eight handles. 0° points right, clockwise. A new cannon starts at 270° (12 o'clock). Drag the dot to move (snap the point), the cone to aim, either edge knob to set spread from 1° to 180°. The cone is composer chrome and is not drawn on the overlay. Width and height stay stored on a cannon. Test of a confetti slot also runs the piece sim on the plot immediately. A loop, or a duration, keeps that preview while the slot is visible. Drag move; handles resize. Min size 32×32. Clamp to canvas, in canvas pixels for a member as well as a top-level slot. Dragging a group moves it and does not change width or height. Moving or resizing a member refits the group; pointerup PUTs the member, the group, and the other members. Snap 12px of the moving edges and the slot center to grid lines and to other slot edges/centers when Snap is on. While dragging, update the inspector numbers live; **`PUT /api/slots/{id}` on pointerup** (not per mousemove). Overlay in OBS does not need live follow during drag.
 
@@ -596,7 +596,7 @@ Overlay page: vanilla `web/overlay/index.html` (+ css/js). No frameworks. Transp
 
 Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`, plus `web/shared/menu.js`. Vanilla. Compact list, not the composer plot. No Pixi. Same file menu as Composer, including Settings. Tabler icons from `/composer/icons.svg`. WebView ~640×760. `GET /board` and `/board/` 301 to `/triggers/`.
 
-List **top-level** slots only (a group is one row; members are not fireable). Disabled slots stay on the list, dimmed; Fire still 404s.
+List **top-level** slots only (a group is one row; members are not fireable). A slot that is top-level on any overlay in the collection is one row. Disabled slots stay on the list, dimmed; Fire still 404s when no enabled top-level place remains.
 
 Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Copy fire and Copy stop are link icons marked **F** and **S**. Labels do not swap. Fire, Update, and Stop POST that row’s `links.fire`, `links.update`, and `links.stop`. Copy uses `links.copy_fire`, `links.copy_update`, and `links.copy_stop`. Header **Fire all** POSTs each enabled row’s `links.fire`. **Stop all** POSTs state `stop_all`. Header **Streamer.bot import** is the operator path (panel, not Settings): **General pack** or **This slot** (top-level list, including dimmed), then **Copy Streamer.bot import** / **Save Streamer.bot import**. They are not a toggle. Copy fire URL is fallback. No Update all. Status line for copy/fire/update/stop/errors (`Copied Streamer.bot import` / `Saved Streamer.bot import`). Poll `/api/state` (~2s). Composer Layers Test / Update / Stop / copy stays. Composer and the file menu do not Copy or Save Streamer.bot import.
 

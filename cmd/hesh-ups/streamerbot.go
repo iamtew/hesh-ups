@@ -212,7 +212,7 @@ func slotPack(origin, token, id, youtube string, texts []string) (filename, body
 			fetchAction("Hesh Ups · "+id+" · Stop", "slot/"+id+"/stop", popupQ(origin, "/api/popup/"+url.PathEscape(id)+"/stop", "", token)),
 		})
 	s, err := encodeSBImport(imp)
-	return "hesh-ups-"+id+".sb", s, err
+	return "hesh-ups-" + id + ".sb", s, err
 }
 
 func (s *Server) buildImport(kind, id string) (filename, body string, code int, key, msg string) {
@@ -229,11 +229,11 @@ func (s *Server) buildImport(kind, id string) (filename, body string, code int, 
 		if id == "" {
 			return "", "", 400, "invalid_slot", "id required"
 		}
-		sl, ok := s.getSlot(id)
-		if !ok || sl.ParentID != "" {
+		sl, ok := s.slotContent(id)
+		if !ok || !s.slotFireable(id) {
 			return "", "", 404, "unknown_slot", "unknown slot"
 		}
-		slots, loadErr := s.loadSlots()
+		slots, loadErr := s.loadPlacements("")
 		if loadErr != nil {
 			return "", "", 500, "error", loadErr.Error()
 		}

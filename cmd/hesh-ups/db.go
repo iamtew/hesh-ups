@@ -14,7 +14,7 @@ import (
 )
 
 var defaultSettings = map[string]string{
-	"schema_version":     "5",
+	"schema_version":     "6",
 	"active_collection":  "main",
 	"bind":               "127.0.0.1",
 	"port":               "18745",
@@ -86,7 +86,7 @@ func migrate(db *sql.DB) error {
 		return createSchema(db)
 	}
 	n, _ := strconv.Atoi(ver)
-	if n > 5 {
+	if n > 6 {
 		return fmt.Errorf("schema_version %d is newer than this binary", n)
 	}
 	if n < 2 {
@@ -124,7 +124,115 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if n < 6 {
+		if err := migrateOverlays(db); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// Each collection gains one overlay. Slot boxes move onto placements so a later
+// overlay can reuse the same slot at a different position.
+func migrateOverlays(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS overlays (
+		id TEXT PRIMARY KEY,
+		collection_id TEXT NOT NULL,
+		label TEXT NOT NULL,
+		canvas_w INTEGER NOT NULL,
+		canvas_h INTEGER NOT NULL,
+		sort INTEGER NOT NULL DEFAULT 0
+	)`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS placements (
+		collection_id TEXT NOT NULL,
+		overlay_id TEXT NOT NULL,
+		slot_id TEXT NOT NULL,
+		x INTEGER NOT NULL,
+		y INTEGER NOT NULL,
+		w INTEGER NOT NULL,
+		h INTEGER NOT NULL,
+		z INTEGER NOT NULL DEFAULT 0,
+		enabled INTEGER NOT NULL DEFAULT 1,
+		parent_id TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (collection_id, overlay_id, slot_id)
+	)`); err != nil {
+		return err
+	}
+	rows, err := tx.Query(`SELECT id, canvas_w, canvas_h FROM collections ORDER BY id`)
+	if err != nil {
+		return err
+	}
+	type col struct {
+		id   string
+		w, h int
+	}
+	var cols []col
+	for rows.Next() {
+		var c col
+		if err := rows.Scan(&c.id, &c.w, &c.h); err != nil {
+			rows.Close()
+			return err
+		}
+		cols = append(cols, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, c := range cols {
+		if c.w <= 0 {
+			c.w = 1920
+		}
+		if c.h <= 0 {
+			c.h = 1080
+		}
+		if _, err := tx.Exec(`INSERT INTO overlays(id,collection_id,label,canvas_w,canvas_h,sort) VALUES(?,?,?,?,?,0)`, c.id, c.id, "Main", c.w, c.h); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO placements(collection_id,overlay_id,slot_id,x,y,w,h,z,enabled,parent_id)
+			SELECT collection_id, ?, id, x, y, w, h, z, enabled, parent_id FROM slots WHERE collection_id=?`, c.id, c.id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`CREATE TABLE slots_v6 (
+		collection_id TEXT NOT NULL,
+		id TEXT NOT NULL,
+		label TEXT NOT NULL,
+		media_kind TEXT NOT NULL,
+		media_path TEXT NOT NULL DEFAULT '',
+		text_template TEXT NOT NULL DEFAULT '',
+		playback TEXT NOT NULL DEFAULT 'once',
+		duration_ms INTEGER,
+		volume INTEGER NOT NULL DEFAULT 100,
+		css_class TEXT,
+		theme TEXT NOT NULL DEFAULT 'plain',
+		look TEXT NOT NULL DEFAULT '',
+		youtube TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (collection_id, id)
+	)`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO slots_v6(collection_id,id,label,media_kind,media_path,text_template,playback,duration_ms,volume,css_class,theme,look,youtube)
+		SELECT collection_id,id,label,media_kind,media_path,text_template,playback,duration_ms,volume,css_class,theme,look,youtube FROM slots`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DROP TABLE slots`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`ALTER TABLE slots_v6 RENAME TO slots`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE settings SET value='6' WHERE key='schema_version'`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Slots move under one collection so the same trigger id can exist in two sets.
@@ -208,24 +316,38 @@ func createSchema(db *sql.DB) error {
 			canvas_w INTEGER NOT NULL,
 			canvas_h INTEGER NOT NULL
 		)`,
-		`CREATE TABLE IF NOT EXISTS slots (
+		`CREATE TABLE IF NOT EXISTS overlays (
+			id TEXT PRIMARY KEY,
 			collection_id TEXT NOT NULL,
-			id TEXT NOT NULL,
 			label TEXT NOT NULL,
+			canvas_w INTEGER NOT NULL,
+			canvas_h INTEGER NOT NULL,
+			sort INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS placements (
+			collection_id TEXT NOT NULL,
+			overlay_id TEXT NOT NULL,
+			slot_id TEXT NOT NULL,
 			x INTEGER NOT NULL,
 			y INTEGER NOT NULL,
 			w INTEGER NOT NULL,
 			h INTEGER NOT NULL,
 			z INTEGER NOT NULL DEFAULT 0,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			parent_id TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (collection_id, overlay_id, slot_id)
+		)`,
+		`CREATE TABLE IF NOT EXISTS slots (
+			collection_id TEXT NOT NULL,
+			id TEXT NOT NULL,
+			label TEXT NOT NULL,
 			media_kind TEXT NOT NULL,
 			media_path TEXT NOT NULL DEFAULT '',
 			text_template TEXT NOT NULL DEFAULT '',
 			playback TEXT NOT NULL DEFAULT 'once',
 			duration_ms INTEGER,
 			volume INTEGER NOT NULL DEFAULT 100,
-			enabled INTEGER NOT NULL DEFAULT 1,
 			css_class TEXT,
-			parent_id TEXT NOT NULL DEFAULT '',
 			theme TEXT NOT NULL DEFAULT 'plain',
 			look TEXT NOT NULL DEFAULT '',
 			youtube TEXT NOT NULL DEFAULT '',
@@ -260,6 +382,9 @@ func createSchema(db *sql.DB) error {
 	if _, err := db.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES('main','Main',1920,1080)`); err != nil {
 		return err
 	}
+	if _, err := db.Exec(`INSERT INTO overlays(id,collection_id,label,canvas_w,canvas_h,sort) VALUES('main','main','Main',1920,1080,0)`); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -284,48 +409,47 @@ func (s *Server) activeCollection() string {
 	return id
 }
 
-// Canvas lives on the active collection. Settings keys stay a copy so 720p and Match OBS keep one write path.
+// Canvas of the active collection's first overlay. That overlay is /overlay/.
+// Settings keys stay a copy so 720p and Match OBS keep one write path.
 func (s *Server) canvasSize() (int, int) {
-	var w, h int
-	err := s.db.QueryRow(`SELECT canvas_w, canvas_h FROM collections WHERE id=?`, s.activeCollection()).Scan(&w, &h)
-	if err != nil || w <= 0 || h <= 0 {
-		return 1920, 1080
+	if o, ok := s.firstOverlay(); ok && o.CanvasW > 0 && o.CanvasH > 0 {
+		return o.CanvasW, o.CanvasH
 	}
-	return w, h
+	return 1920, 1080
 }
 
 func (s *Server) setCanvas(w, h int) {
+	s.setCanvasOverlay("", w, h)
+}
+
+func (s *Server) setCanvasOverlay(id string, w, h int) {
 	if w <= 0 {
 		w = 1920
 	}
 	if h <= 0 {
 		h = 1080
 	}
-	_, _ = s.db.Exec(`UPDATE collections SET canvas_w=?, canvas_h=? WHERE id=?`, w, h, s.activeCollection())
-	_ = s.setSetting("canvas_w", strconv.Itoa(w))
-	_ = s.setSetting("canvas_h", strconv.Itoa(h))
+	o, ok, _, _, _ := s.overlayForWrite(id)
+	if !ok {
+		return
+	}
+	_, _ = s.db.Exec(`UPDATE overlays SET canvas_w=?, canvas_h=? WHERE id=?`, w, h, o.ID)
+	first, fok := s.firstOverlay()
+	if fok && first.ID == o.ID {
+		_, _ = s.db.Exec(`UPDATE collections SET canvas_w=?, canvas_h=? WHERE id=?`, w, h, s.activeCollection())
+		_ = s.setSetting("canvas_w", strconv.Itoa(w))
+		_ = s.setSetting("canvas_h", strconv.Itoa(h))
+	}
 }
 
-const slotCols = `id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube`
+const slotCols = `id,label,media_kind,media_path,text_template,playback,duration_ms,volume,css_class,theme,look,youtube`
 
 func (s *Server) loadSlots() ([]Slot, error) {
-	rows, err := s.db.Query(`SELECT `+slotCols+` FROM slots WHERE collection_id=?`, s.activeCollection())
-	if err != nil {
-		return nil, err
+	o, ok := s.firstOverlay()
+	if !ok {
+		return []Slot{}, nil
 	}
-	defer rows.Close()
-	var out []Slot
-	for rows.Next() {
-		sl, err := scanSlot(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, sl)
-	}
-	if out == nil {
-		out = []Slot{}
-	}
-	return out, rows.Err()
+	return s.loadPlacements(o.ID)
 }
 
 func scanSlot(rows interface {
@@ -335,8 +459,7 @@ func scanSlot(rows interface {
 	var dur sql.NullInt64
 	var css sql.NullString
 	var look string
-	var en int
-	err := rows.Scan(&sl.ID, &sl.Label, &sl.X, &sl.Y, &sl.W, &sl.H, &sl.Z, &sl.MediaKind, &sl.MediaPath, &sl.TextTemplate, &sl.Playback, &dur, &sl.Volume, &en, &css, &sl.ParentID, &sl.Theme, &look, &sl.YouTube)
+	err := rows.Scan(&sl.ID, &sl.Label, &sl.MediaKind, &sl.MediaPath, &sl.TextTemplate, &sl.Playback, &dur, &sl.Volume, &css, &sl.Theme, &look, &sl.YouTube)
 	if err != nil {
 		return sl, err
 	}
@@ -344,7 +467,7 @@ func scanSlot(rows interface {
 		d := int(dur.Int64)
 		sl.DurationMS = &d
 	}
-	sl.Enabled = en != 0
+	sl.Enabled = true
 	if css.Valid {
 		sl.CSSClass = css.String
 	}
@@ -355,11 +478,25 @@ func scanSlot(rows interface {
 	return sl, nil
 }
 
-func (s *Server) getSlot(id string) (Slot, bool) {
+func (s *Server) slotContent(id string) (Slot, bool) {
 	row := s.db.QueryRow(`SELECT `+slotCols+` FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), id)
 	sl, err := scanSlot(row)
 	if err != nil {
 		return Slot{}, false
+	}
+	return sl, true
+}
+
+// getSlot is the slot plus its box on the first overlay, when it has one.
+func (s *Server) getSlot(id string) (Slot, bool) {
+	sl, ok := s.slotContent(id)
+	if !ok {
+		return Slot{}, false
+	}
+	if o, ok := s.firstOverlay(); ok {
+		if p, ok := s.getPlacement(o.ID, id); ok {
+			applyPlace(&sl, p)
+		}
 	}
 	return sl, true
 }
@@ -369,35 +506,21 @@ func (s *Server) upsertSlot(sl Slot) error {
 	if sl.DurationMS != nil {
 		dur = *sl.DurationMS
 	}
-	en := 0
-	if sl.Enabled {
-		en = 1
-	}
-	_, err := s.db.Exec(`INSERT INTO slots(collection_id,id,label,x,y,w,h,z,media_kind,media_path,text_template,playback,duration_ms,volume,enabled,css_class,parent_id,theme,look,youtube)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-		ON CONFLICT(collection_id, id) DO UPDATE SET label=excluded.label,x=excluded.x,y=excluded.y,w=excluded.w,h=excluded.h,z=excluded.z,
+	_, err := s.db.Exec(`INSERT INTO slots(collection_id,id,label,media_kind,media_path,text_template,playback,duration_ms,volume,css_class,theme,look,youtube)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(collection_id, id) DO UPDATE SET label=excluded.label,
 		media_kind=excluded.media_kind,media_path=excluded.media_path,text_template=excluded.text_template,playback=excluded.playback,
-		duration_ms=excluded.duration_ms,volume=excluded.volume,enabled=excluded.enabled,css_class=excluded.css_class,
-		parent_id=excluded.parent_id,theme=excluded.theme,look=excluded.look,youtube=excluded.youtube`,
-		s.activeCollection(), sl.ID, sl.Label, sl.X, sl.Y, sl.W, sl.H, sl.Z, sl.MediaKind, sl.MediaPath, sl.TextTemplate, sl.Playback, dur, sl.Volume, en, sl.CSSClass, sl.ParentID, sl.Theme, encodeLook(sl.Look), sl.YouTube)
-	return err
-}
-
-func (s *Server) childSlots(parentID string) []Slot {
-	rows, err := s.db.Query(`SELECT `+slotCols+` FROM slots WHERE collection_id=? AND parent_id=? ORDER BY z ASC`, s.activeCollection(), parentID)
+		duration_ms=excluded.duration_ms,volume=excluded.volume,css_class=excluded.css_class,
+		theme=excluded.theme,look=excluded.look,youtube=excluded.youtube`,
+		s.activeCollection(), sl.ID, sl.Label, sl.MediaKind, sl.MediaPath, sl.TextTemplate, sl.Playback, dur, sl.Volume, sl.CSSClass, sl.Theme, encodeLook(sl.Look), sl.YouTube)
 	if err != nil {
-		return nil
+		return err
 	}
-	defer rows.Close()
-	var out []Slot
-	for rows.Next() {
-		sl, err := scanSlot(rows)
-		if err != nil {
-			continue
-		}
-		out = append(out, sl)
+	o, ok, _, _, _ := s.overlayForWrite(sl.OverlayID)
+	if !ok {
+		return fmt.Errorf("no overlay")
 	}
-	return out
+	return s.upsertPlacement(o.ID, sl)
 }
 
 func (s *Server) logEvent(action, slotID, detail, result string) {

@@ -45,7 +45,7 @@ type Server struct {
 	// Tests stub these; tray sets real ones. Nil = 204 and do nothing.
 	onQuit      func()
 	onHelp      func()
-	openView    func(surface string)
+	openView    func(surface, path string)
 	openBrowser func(url string)
 	closeViews  func()
 }
@@ -137,7 +137,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/themes", s.handleThemes)
 	mux.HandleFunc("PUT /api/slots/{id}", s.handlePutSlot)
 	mux.HandleFunc("POST /api/slots/{id}/duplicate", s.handleDuplicateSlot)
+	mux.HandleFunc("POST /api/slots/{id}/place", s.handlePlaceSlot)
 	mux.HandleFunc("DELETE /api/slots/{id}", s.handleDeleteSlot)
+	mux.HandleFunc("POST /api/overlays", s.handleCreateOverlay)
+	mux.HandleFunc("PUT /api/overlays/{id}", s.handleRenameOverlay)
+	mux.HandleFunc("DELETE /api/overlays/{id}", s.handleDeleteOverlay)
 	mux.HandleFunc("POST /api/collections", s.handleCollections)
 	mux.HandleFunc("PUT /api/collections/{id}", s.handlePutCollection)
 	mux.HandleFunc("POST /api/collections/{id}/duplicate", s.handleDuplicateCollection)
@@ -175,7 +179,7 @@ func (s *Server) Handler() http.Handler {
 	composer, _ := fs.Sub(webFS, "web/composer")
 	triggers, _ := fs.Sub(webFS, "web/triggers")
 	shared, _ := fs.Sub(webFS, "web/shared")
-	mux.Handle("/overlay/", http.StripPrefix("/overlay/", s.pageHandler(overlay)))
+	mux.Handle("/overlay/", s.overlayHandler(overlay))
 	mux.Handle("/composer/", http.StripPrefix("/composer/", s.pageHandler(composer)))
 	mux.Handle("/triggers/", http.StripPrefix("/triggers/", http.FileServer(http.FS(triggers))))
 	mux.Handle("/shared/", http.StripPrefix("/shared/", http.FileServer(http.FS(userThemeFS{dataDir: s.dataDir, base: shared}))))
@@ -201,6 +205,86 @@ func (s *Server) pageHandler(fsys fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) overlayHandler(fsys fs.FS) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.NotFound(w, r)
+			return
+		}
+		p := strings.TrimPrefix(r.URL.Path, "/overlay/")
+		if p == "" || p == "index.html" {
+			s.writeOverlayHTML(w, fsys)
+			return
+		}
+		if id, rest, ok := splitOverlayPath(p); ok {
+			if _, exists := s.getOverlay(id); !exists {
+				http.NotFound(w, r)
+				return
+			}
+			if rest == "" {
+				if strings.HasSuffix(p, "/") {
+					s.writeOverlayHTML(w, fsys)
+					return
+				}
+				http.Redirect(w, r, "/overlay/"+id+"/", http.StatusMovedPermanently)
+				return
+			}
+			if rest == "index.html" {
+				s.writeOverlayHTML(w, fsys)
+				return
+			}
+			serveOverlayFile(w, r, fsys, rest)
+			return
+		}
+		serveOverlayFile(w, r, fsys, p)
+	})
+}
+
+func splitOverlayPath(p string) (id, rest string, ok bool) {
+	head, rest, cut := strings.Cut(p, "/")
+	if !slotIDRe.MatchString(head) {
+		return "", "", false
+	}
+	if !cut {
+		return head, "", true
+	}
+	return head, rest, true
+}
+
+func (s *Server) writeOverlayHTML(w http.ResponseWriter, fsys fs.FS) {
+	b, err := fs.ReadFile(fsys, "index.html")
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(s.injectThemes(b))
+}
+
+func serveOverlayFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) {
+	if name == "" || strings.Contains(name, "..") || strings.HasPrefix(name, "/") {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := fsys.Open(name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || st.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	rs, ok := f.(io.ReadSeeker)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeContent(w, r, st.Name(), st.ModTime(), rs)
 }
 
 func redirectSlash(w http.ResponseWriter, r *http.Request) {
@@ -254,12 +338,26 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
-	slots, err := s.loadSlots()
+	ov, ok := s.resolveOverlay(r.URL.Query().Get("overlay"))
+	if !ok {
+		writeErr(w, 500, "error", "no overlay")
+		return
+	}
+	var slots []Slot
+	var err error
+	if r.URL.Query().Get("scope") == "fireable" {
+		slots, err = s.fireableSlots()
+	} else {
+		slots, err = s.loadPlacements(ov.ID)
+	}
 	if err != nil {
 		writeErr(w, 500, "error", err.Error())
 		return
 	}
-	cw, ch := s.canvasSize()
+	cw, ch := ov.CanvasW, ov.CanvasH
+	if cw <= 0 || ch <= 0 {
+		cw, ch = 1920, 1080
+	}
 	s.mu.Lock()
 	for i := range slots {
 		if lv, ok := s.live[slots[i].ID]; ok {
@@ -298,10 +396,27 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 			activeLabel = c.Label
 		}
 	}
+	ovs, err := s.listOverlays(activeID)
+	if err != nil {
+		writeErr(w, 500, "error", err.Error())
+		return
+	}
+	firstID := ""
+	if len(ovs) > 0 {
+		firstID = ovs[0].ID
+	}
+	orefs := make([]map[string]string, 0, len(ovs))
+	for _, o := range ovs {
+		orefs = append(orefs, map[string]string{"id": o.ID, "label": o.Label, "url": s.overlayPath(o, firstID)})
+	}
+	lib := s.library(ov.ID)
 	writeJSON(w, 200, map[string]any{
 		"canvas":      map[string]int{"w": cw, "h": ch},
 		"collection":  map[string]string{"id": activeID, "label": activeLabel},
 		"collections": refs,
+		"overlay":     map[string]string{"id": ov.ID, "label": ov.Label, "url": s.overlayPath(ov, firstID)},
+		"overlays":    orefs,
+		"library":     lib,
 		"obs":         map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
 		"slots":       slots,
 		"events":      s.recentEvents(50),
@@ -508,9 +623,19 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	if sl.MediaKind != "text" {
 		sl.YouTube = ""
 	}
+	ov, ok, code, key, msg := s.overlayForWrite(sl.OverlayID)
+	if !ok {
+		writeErr(w, code, key, msg)
+		return
+	}
+	sl.OverlayID = ov.ID
 	if sl.ParentID != "" {
-		p, ok := s.getSlot(sl.ParentID)
+		p, ok := s.slotContent(sl.ParentID)
 		if !ok || p.MediaKind != "group" || p.ID == sl.ID {
+			writeErr(w, 400, "invalid_slot", "invalid parent")
+			return
+		}
+		if _, ok := s.getPlacement(ov.ID, sl.ParentID); !ok {
 			writeErr(w, 400, "invalid_slot", "invalid parent")
 			return
 		}
@@ -529,13 +654,17 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, key, msg)
 		return
 	}
-	old, had := s.getSlot(id)
+	old, had := s.slotContent(id)
 	if err := s.upsertSlot(sl); err != nil {
 		writeErr(w, 500, "error", err.Error())
 		return
 	}
 	if had && old.MediaKind == "group" && sl.MediaKind != "group" {
-		_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND parent_id=?`, s.activeCollection(), id)
+		s.deleteSlotAll(id)
+		if err := s.upsertSlot(sl); err != nil {
+			writeErr(w, 500, "error", err.Error())
+			return
+		}
 	}
 	s.broadcastConfig()
 	sl.Links = nil
@@ -547,22 +676,28 @@ func (s *Server) handleDeleteSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if sl, ok := s.getSlot(id); ok && sl.ParentID != "" {
-		s.hide(sl.ParentID, "delete")
+	if ov := r.URL.Query().Get("overlay"); ov != "" {
+		deleted, also, code, key, msg := s.trashOnOverlay(ov, id)
+		if code != 200 {
+			writeErr(w, code, key, msg)
+			return
+		}
+		if also == nil {
+			also = []string{}
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "deleted": deleted, "also_on": also})
+		return
 	}
-	s.hide(id, "delete")
-	cid := s.activeCollection()
-	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND parent_id=?`, cid, id)
-	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, cid, id)
+	s.deleteSlotAll(id)
 	s.broadcastConfig()
-	writeJSON(w, 200, map[string]any{"ok": true})
+	writeJSON(w, 200, map[string]any{"ok": true, "deleted": true})
 }
 
 func (s *Server) handleDuplicateSlot(w http.ResponseWriter, r *http.Request) {
 	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
 		return
 	}
-	sl, code, key, msg := s.duplicateSlot(r.PathValue("id"))
+	sl, code, key, msg := s.duplicateSlot(r.PathValue("id"), r.URL.Query().Get("overlay"))
 	if code != 200 {
 		writeErr(w, code, key, msg)
 		return
@@ -827,6 +962,7 @@ func surfacePath(surface string) string {
 func (s *Server) handleViewOpen(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Surface string `json:"surface"`
+		Path    string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, 400, "invalid_slot", "invalid json")
@@ -836,21 +972,44 @@ func (s *Server) handleViewOpen(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid_slot", "unknown surface")
 		return
 	}
+	path := ""
+	if body.Surface == "overlay" {
+		path = overlayOpenPath(body.Path)
+	}
 	if s.openView != nil {
-		s.openView(body.Surface)
+		s.openView(body.Surface, path)
 	}
 	w.WriteHeader(204)
+}
+
+func overlayOpenPath(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" || p == "/overlay/" {
+		return "/overlay/"
+	}
+	if !strings.HasPrefix(p, "/overlay/") || strings.Contains(p, "..") {
+		return "/overlay/"
+	}
+	id := strings.Trim(strings.TrimPrefix(p, "/overlay/"), "/")
+	if strings.Contains(id, "/") || !slotIDRe.MatchString(id) {
+		return "/overlay/"
+	}
+	return "/overlay/" + id + "/"
 }
 
 func (s *Server) handleViewBrowser(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Surface string `json:"surface"`
+		Path    string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, 400, "invalid_slot", "invalid json")
 		return
 	}
 	p := surfacePath(body.Surface)
+	if body.Surface == "overlay" && body.Path != "" {
+		p = overlayOpenPath(body.Path)
+	}
 	if p == "" {
 		writeErr(w, 400, "invalid_slot", "unknown surface")
 		return
@@ -889,6 +1048,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if k == "canvas_w" || k == "canvas_h" {
 			canvas = true
+			continue
 		}
 		if k == "obs_host" || k == "obs_port" || k == "obs_password" {
 			obsKick = true
@@ -899,9 +1059,19 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if canvas {
-		w, _ := strconv.Atoi(s.setting("canvas_w"))
-		h, _ := strconv.Atoi(s.setting("canvas_h"))
-		s.setCanvas(w, h)
+		o, _, _, _, _ := s.overlayForWrite(kv["overlay_id"])
+		w, h := o.CanvasW, o.CanvasH
+		if v, ok := kv["canvas_w"]; ok {
+			if n, err := strconv.Atoi(v); err == nil {
+				w = n
+			}
+		}
+		if v, ok := kv["canvas_h"]; ok {
+			if n, err := strconv.Atoi(v); err == nil {
+				h = n
+			}
+		}
+		s.setCanvasOverlay(kv["overlay_id"], w, h)
 	}
 	if obsKick {
 		s.obs.kick()
@@ -915,15 +1085,27 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
-	s.hub.serve(w, r, func(c *hubClient) {
-		s.hub.send(c, s.configMsg())
-		s.hub.send(c, s.snapshot())
+	pin := r.URL.Query().Get("overlay")
+	s.hub.serve(w, r, pin, func(c *hubClient) {
+		s.hub.send(c, s.configFor(c.pin))
+		s.hub.send(c, s.snapshotFor(c.pin))
 	})
 }
 
 func (s *Server) configMsg() map[string]any {
-	slots, _ := s.loadSlots()
-	cw, ch := s.canvasSize()
+	ov, ok := s.firstOverlay()
+	if !ok {
+		return map[string]any{"type": "config", "canvas": map[string]int{"w": 1920, "h": 1080}, "slots": []any{}}
+	}
+	return s.configMsgFor(ov)
+}
+
+func (s *Server) configMsgFor(ov Overlay) map[string]any {
+	slots, _ := s.loadPlacements(ov.ID)
+	cw, ch := ov.CanvasW, ov.CanvasH
+	if cw <= 0 || ch <= 0 {
+		cw, ch = 1920, 1080
+	}
 	type row struct {
 		ID           string `json:"id"`
 		Label        string `json:"label"`
@@ -994,15 +1176,42 @@ func (s *Server) handleScenes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) broadcastConfig() {
-	s.hub.broadcast(s.configMsg())
+	s.hub.each(func(cl *hubClient) {
+		s.hub.send(cl, s.configFor(cl.pin))
+	})
 }
 
-func (s *Server) snapshot() map[string]any {
+func (s *Server) configFor(pin string) map[string]any {
+	if pin != "" {
+		if o, ok := s.getOverlay(pin); ok && o.CollectionID != s.activeCollection() {
+			w, h := o.CanvasW, o.CanvasH
+			if w <= 0 || h <= 0 {
+				w, h = 1920, 1080
+			}
+			return map[string]any{"type": "config", "canvas": map[string]int{"w": w, "h": h}, "slots": []any{}}
+		}
+	}
+	ov, ok := s.overlayForClient(pin)
+	if !ok {
+		return map[string]any{"type": "config", "canvas": map[string]int{"w": 1920, "h": 1080}, "slots": []any{}}
+	}
+	return s.configMsgFor(ov)
+}
+
+func (s *Server) snapshotFor(pin string) map[string]any {
+	ov, on := s.overlayForClient(pin)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var vis []map[string]any
 	for id, lv := range s.live {
-		sl, ok := s.getSlot(id)
+		if !on {
+			break
+		}
+		p, placed := s.getPlacement(ov.ID, id)
+		if !placed || !p.Enabled || p.ParentID != "" {
+			continue
+		}
+		sl, ok := s.slotContent(id)
 		media := ""
 		play := lv.Playback
 		if ok {
@@ -1028,7 +1237,7 @@ func (s *Server) snapshot() map[string]any {
 			row["theme"] = sl.Theme
 		}
 		if lv.MediaKind == "group" {
-			row["members"] = lv.Members
+			row["members"] = s.membersOn(ov.ID, id, lv.Members)
 			row["media_url"] = ""
 			row["text"] = ""
 		}

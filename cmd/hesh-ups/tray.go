@@ -48,7 +48,7 @@ func setMenuIcon(item *systray.MenuItem, name string) {
 func onReady(s *Server) {
 	s.closeViews = closeViews
 	s.onHelp = func() { openBrowser(docsURL) }
-	s.openView = func(surface string) { openSurface(s, surface) }
+	s.openView = func(surface, path string) { openSurface(s, surface, path) }
 	s.openBrowser = openBrowser
 	s.onQuit = func() {
 		closeViews()
@@ -98,11 +98,11 @@ func onReady(s *Server) {
 		for {
 			select {
 			case <-mComposer.ClickedCh:
-				openSurface(s, "composer")
+				openSurface(s, "composer", "")
 			case <-mTriggers.ClickedCh:
-				openSurface(s, "triggers")
+				openSurface(s, "triggers", "")
 			case <-mOverlay.ClickedCh:
-				openSurface(s, "overlay")
+				openSurface(s, "overlay", "")
 			case <-mAuto.ClickedCh:
 				on := !mAuto.Checked()
 				if on {
@@ -126,13 +126,13 @@ func onReady(s *Server) {
 		}
 	}()
 	if s.setting("open_composer") != "0" {
-		openSurface(s, "composer")
+		openSurface(s, "composer", "")
 	}
 	if s.setting("open_triggers") == "1" {
-		openSurface(s, "triggers")
+		openSurface(s, "triggers", "")
 	}
 	if s.setting("open_overlay") == "1" {
-		openSurface(s, "overlay")
+		openSurface(s, "overlay", "")
 	}
 }
 
@@ -140,7 +140,7 @@ func httpBase(s *Server) string {
 	return "http://" + s.setting("bind") + ":" + s.setting("port")
 }
 
-func openSurface(s *Server, surface string) {
+func openSurface(s *Server, surface, path string) {
 	base := httpBase(s)
 	switch surface {
 	case "composer":
@@ -148,7 +148,11 @@ func openSurface(s *Server, surface string) {
 	case "triggers":
 		go openView("triggers", base+"/triggers/", s.dataDir, 640, 760)
 	case "overlay":
-		go openView("overlay", base+"/overlay/", s.dataDir, 1280, 720)
+		u := base + "/overlay/"
+		if path != "" {
+			u = base + path
+		}
+		go openView("overlay", u, s.dataDir, 1280, 720)
 	}
 }
 
@@ -216,7 +220,11 @@ func openView(surface, url, dataDir string, w, h int) {
 	slot := liveView(surface)
 	viewMu.Lock()
 	if *slot != nil {
+		wv := *slot
 		viewMu.Unlock()
+		if surface == "overlay" {
+			wv.Dispatch(func() { wv.Navigate(url) })
+		}
 		return
 	}
 	viewMu.Unlock()
