@@ -79,11 +79,16 @@
   var textDraft = "";
 
   function kindIcon(s) {
-    if (s.media_kind === "group") return "stack-2";
-    if (s.media_kind === "image" || s.media_kind === "gif") return "photo";
-    if (s.media_kind === "video") return "movie";
-    if (s.media_kind === "audio") return "volume";
-    if (s.media_kind === "confetti") return "confetti";
+    return kindIconName(s.media_kind);
+  }
+
+  function kindIconName(kind) {
+    if (kind === "group") return "stack-2";
+    if (kind === "image") return "photo";
+    if (kind === "gif") return "gif";
+    if (kind === "video") return "movie";
+    if (kind === "audio") return "volume";
+    if (kind === "confetti") return "confetti";
     return "letter-t";
   }
 

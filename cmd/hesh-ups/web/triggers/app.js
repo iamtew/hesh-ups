@@ -14,7 +14,8 @@
 
   function kindIcon(s) {
     if (s.media_kind === "group") return "stack-2";
-    if (s.media_kind === "image" || s.media_kind === "gif") return "photo";
+    if (s.media_kind === "image") return "photo";
+    if (s.media_kind === "gif") return "gif";
     if (s.media_kind === "video") return "movie";
     if (s.media_kind === "audio") return "volume";
     if (s.media_kind === "confetti") return "confetti";
