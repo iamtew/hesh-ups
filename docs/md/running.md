@@ -18,7 +18,7 @@ If it does:
 
 1. Open **Hesh Ups** from the Start Menu. Tray icon, Composer window. No black console.
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
-3. **Create / update Browser Source** in Composer Settings, or add a Browser Source by hand. Tick which scenes get it. **Match OBS** if the plot should match the OBS canvas.
+3. **Create / update Browser Source** in Composer Settings (it asks, and locks this collection to the live OBS scene collection), or add Browser Sources by hand and leave the lock empty. Tick which scenes get them. **Match OBS** if the plot should match the OBS canvas.
 4. In Composer: **+** a slot, then **Fire**. Tray **Overlay preview** and the OBS source should show it.
 5. Tray **Triggers**: **Streamer.bot import**, pick the pack, **Save Streamer.bot import**, drag the `.sb` onto Streamer.bot Import. See [Streamer.bot](streamerbot.md). **Copy fire URL** (the link marked **F**) is only the fallback. Leave the token in Settings empty unless you set one on purpose.
 
@@ -32,4 +32,4 @@ If it does:
 - Open data folder
 - Exit
 
-You only add **one** Browser Source, named `hesh-ups`. Composer can create it, or you can add it by hand. Address `http://127.0.0.1:18745/overlay/`. Size matches your canvas (1920×1080 unless you changed it or used **Match OBS**). Turn on **Control audio via OBS**. That address only works on this PC.
+Each overlay is one Browser Source, named `Hesh Ups · {overlay}` (for example **Hesh Ups · Main**). Composer can create them, or you can add them by hand. The first overlay is `http://127.0.0.1:18745/overlay/`; others are `http://127.0.0.1:18745/overlay/{id}/`. Size matches that overlay’s canvas. Turn on **Control audio via OBS**. Those addresses only work on this PC. See [OBS](obs.md).

@@ -411,9 +411,64 @@ func TestR11OBSOptional(t *testing.T) {
 	if can["w"] != float64(0) || can["h"] != float64(0) {
 		t.Fatal(sc)
 	}
+	if sc["scene_collection"] != "" {
+		t.Fatal(sc["scene_collection"])
+	}
+	if st["obs"].(map[string]any)["scene_collection"] != "" {
+		t.Fatal(st["obs"])
+	}
+	if st["collection"].(map[string]any)["obs_scene_collection"] != "" {
+		t.Fatal(st["collection"])
+	}
 	res, _ = doJSON(t, "POST", ts+"/api/obs/scene/Cam", nil)
 	if res.StatusCode != 404 {
 		t.Fatal(res.StatusCode)
+	}
+}
+
+func TestObsSourceName(t *testing.T) {
+	if obsSourceName("Main") != "Hesh Ups · Main" {
+		t.Fatal(obsSourceName("Main"))
+	}
+	if obsSourceName("  ") != "Hesh Ups · Main" {
+		t.Fatal(obsSourceName("  "))
+	}
+}
+
+func TestObsSceneCollectionLock(t *testing.T) {
+	s, ts := testSrv(t)
+	s.obs.stubLive("Streaming", []string{"Cam"})
+	res, b := doJSON(t, "POST", ts+"/api/obs/browser-source", nil)
+	if res.StatusCode != 200 {
+		t.Fatalf("%d %s", res.StatusCode, b)
+	}
+	c, ok := s.getCollection("main")
+	if !ok || c.OBSSceneCollection != "Streaming" {
+		t.Fatalf("%v %#v", ok, c)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/collections/main", map[string]string{"obs_scene_collection": "BRB"})
+	if res.StatusCode != 200 {
+		t.Fatalf("%d %s", res.StatusCode, b)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/obs/browser-source", nil)
+	if res.StatusCode != 409 || !strings.Contains(string(b), "obs_scene_collection") {
+		t.Fatalf("%d %s", res.StatusCode, b)
+	}
+	doJSON(t, "PUT", ts+"/api/slots/hi", map[string]any{
+		"id": "hi", "label": "Hi", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100, "enabled": true,
+	})
+	res, _ = doJSON(t, "POST", ts+"/api/popup/hi", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/collections/main", map[string]string{"obs_scene_collection": ""})
+	if res.StatusCode != 200 {
+		t.Fatalf("%d %s", res.StatusCode, b)
+	}
+	c, _ = s.getCollection("main")
+	if c.OBSSceneCollection != "" {
+		t.Fatal(c.OBSSceneCollection)
 	}
 }
 
@@ -1599,7 +1654,7 @@ func TestSchemaV1Migrate(t *testing.T) {
 	if !ok || sl.MediaKind != "text" || sl.Theme != "plain" {
 		t.Fatalf("%v %v", ok, sl)
 	}
-	if s.setting("schema_version") != "6" {
+	if s.setting("schema_version") != "7" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if s.setting("active_collection") != "main" {
@@ -1642,7 +1697,7 @@ func TestSchemaPartialMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if s.setting("schema_version") != "6" {
+	if s.setting("schema_version") != "7" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if _, ok := s.getSlot("old"); !ok {

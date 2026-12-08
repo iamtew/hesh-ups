@@ -71,4 +71,4 @@ Click **Text** to edit in a blur panel. Left is the stored text with `{placehold
 
 **Fire** uses the same link Streamer.bot will use (`user=Ada`, plus `playlist` or `yt` if **YouTube URL or ID** is set). Put `{title}`, `{channel}`, `{playlist_title}`, or `{ticker}` in the template. **Update** is the `/update` link. **Stop** is next to them. Open Triggers **Streamer.bot import** for Streamer.bot. **Copy fire URL** is the fallback. See [Streamer.bot](streamerbot.md) and [Triggers](triggers.md).
 
-**Stop all** is on the top bar. OBS password, **Match OBS**, which scenes get the source, **Front** / **Back**, and **Create / update Browser Source** live in Settings, not on the slot.
+**Stop all** is on the top bar. OBS password, OBS scene collection lock, **Match OBS**, which scenes get the sources, **Front** / **Back**, and **Create / update Browser Source** live in Settings, not on the slot.

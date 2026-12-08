@@ -15,7 +15,7 @@ A systray Go app that:
 - Each slot is **one kind**: text, image, gif, video, audio, confetti, or a **group** of those. Fire fills `{placeholders}` on text from the trigger query/JSON.
 - Fires and stops those slots over HTTP (Streamer.bot **Fetch URL**, Clanker tests, **Copy fire URL** fallback).
 - Pushes show/stop to the overlay over **WebSocket**.
-- Talks to **obs-websocket v5**: connect, status, reconnect, create/update the Browser Source on chosen scenes, Match OBS canvas. Optional — the Meat Bag can add the Browser Source by hand.
+- Talks to **obs-websocket v5**: connect, status, reconnect, create/update one Browser Source per overlay on chosen scenes, Match OBS canvas. Optional — the Meat Bag can add Browser Sources by hand. A Hesh collection may lock to one OBS scene collection; the helper does not write when OBS is on a different set.
 
 A slot stops on explicit **Stop**, on `duration_ms` (max wall-clock), or — play-once video/audio with no duration — when the file ends. Play-once confetti with no duration stops when the pieces are gone.
 
@@ -29,7 +29,7 @@ hesh-ups is a **named, laid-out overlay**. **Streamer.bot is the brain.** HTTP i
 | Operator | Open tray **Triggers** for **Streamer.bot import** (general pack or this slot, then Copy or Save), fire/stop every top-level slot, and **Copy fire URL** as fallback. Group members are not fireable. |
 | Operator | Open tray **Overlay preview** to see program (empty until fire). OBS stays transparent; the tray/browser window uses a dim studio navy so the popup is visible. |
 | Operator | Fire a slot from the composer (same URL as production), including sample `{user}` text. |
-| Operator | Add **one** transparent Browser Source the size of the canvas (Composer **Create / update Browser Source**, or by hand in OBS) and be done. Audio is routed into OBS (`reroute_audio`). Optional: **Match OBS** so the plot uses OBS canvas pixels; pick which scenes get the source and **Front** / **Back** on the stack. |
+| Operator | Add one transparent Browser Source per overlay, named `Hesh Ups · {overlay}` (Composer **Create / update Browser Source**, or by hand in OBS) and be done. Audio is routed into OBS (`reroute_audio`). Optional: **Match OBS** so the plot uses OBS canvas pixels; pick which scenes get the sources and **Front** / **Back** on the stack. First **Create / update** locks this collection to the live OBS scene collection. |
 | Viewer | When Streamer.bot fires it, that slot (or group) **appears on stream** at its position. |
 | Viewer | Play-once: the clip/sound runs **once**. Loop: it **repeats until stop or max duration**. |
 | Viewer | Spam the same URL: the slot **restarts** (no stacked copies of one slot). Other slots can show at the same time. |
@@ -89,7 +89,7 @@ Do not add a round trip that only moves pixels.
 | Themes dir | next to the DB file, folder `themes/` (created on start) |
 | Overlay URL | `http://127.0.0.1:{port}/overlay/` is the first overlay. Others are `http://127.0.0.1:{port}/overlay/{id}/` |
 | OBS ws | `127.0.0.1:4455`, password from settings |
-| Browser source name | `hesh-ups` |
+| Browser source name | `Hesh Ups · {overlay label}` |
 | Animations | CSS fade, slide, scale, or pop. In and Out are separate. Time is 0–2000ms (default 200). Slide From / To is an edge (default bottom, 24px) |
 | Driver | `database/sql` + `modernc.org/sqlite` (no gcc) |
 | SQLite | WAL on; schema version in `settings` |
@@ -130,6 +130,7 @@ Every error JSON is:
 | `invalid_slot` / `reserved_id` / `empty_slot` / `bad_media` / `too_large` | 400 |
 | `invalid_collection` / `invalid_overlay` | 400 |
 | `collection_changed` | 409 |
+| `obs_scene_collection` | 409 |
 | `unauthorized` | 401 |
 | `input_wrong_kind` | 409 |
 | `not_visible` | 409 |
@@ -147,7 +148,7 @@ Visible slot state is process memory **and** a small `visible` table so **sticky
 
 ### Schema version
 
-`settings` key `schema_version` = `6`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs). Schema 4 adds `youtube` (URL or id for text slots). Schema 5 adds `collections` and rebuilds `slots` so the primary key is `(collection_id, id)`. Existing rows become the collection **Main** (`id` `main`), which is active. Schema 6 adds `overlays` and `placements`. Each collection gains an overlay **Main** (id is the collection id). Slot boxes move onto placements. The slot row keeps the shared content.
+`settings` key `schema_version` = `7`. Empty file: create tables and write defaults. On open: if version lower, migrate; if higher, refuse to start. Schema 2 adds `parent_id` and `theme`, and rewrites `media_kind=none` → `text`. Schema 3 adds `look` (JSON type/motion knobs). Schema 4 adds `youtube` (URL or id for text slots). Schema 5 adds `collections` and rebuilds `slots` so the primary key is `(collection_id, id)`. Existing rows become the collection **Main** (`id` `main`), which is active. Schema 6 adds `overlays` and `placements`. Each collection gains an overlay **Main** (id is the collection id). Slot boxes move onto placements. The slot row keeps the shared content. Schema 7 adds `collections.obs_scene_collection` (empty = unlocked).
 
 ### `settings` (kv)
 
@@ -169,7 +170,7 @@ Keys:
 | `token` | shared secret; empty = off |
 | `canvas_w` / `canvas_h` | pixels of the active collection’s first overlay. A write with no `overlay_id` updates that overlay. `overlay_id` writes that overlay instead. Switch copies the first overlay back into these keys |
 | `obs_host` / `obs_port` / `obs_password` | obs-websocket v5 |
-| `obs_browser_source` | source name to create/update |
+| `obs_browser_source` | leftover; writes use `Hesh Ups · {overlay label}` |
 | `obs_attach_scenes` | JSON array of scene names; empty string = all scenes |
 | `obs_stack` | `front` (default) or `back` |
 | `composer_grid` | comma list `thirds,center,safe` or `off` |
@@ -187,10 +188,11 @@ One saved popup set. The active collection is the only set Composer, Triggers, a
 
 ```sql
 CREATE TABLE collections (
-  id        TEXT PRIMARY KEY, -- [a-z0-9-]+, slug of the label
-  label     TEXT NOT NULL,
-  canvas_w  INTEGER NOT NULL,
-  canvas_h  INTEGER NOT NULL
+  id                    TEXT PRIMARY KEY, -- [a-z0-9-]+, slug of the label
+  label                 TEXT NOT NULL,
+  canvas_w              INTEGER NOT NULL,
+  canvas_h              INTEGER NOT NULL,
+  obs_scene_collection  TEXT NOT NULL DEFAULT '' -- OBS scene collection name; empty = unlocked
 );
 ```
 
@@ -354,9 +356,9 @@ A fire/update query or JSON value that is a leftover Streamer.bot placeholder (`
 ```json
 {
   "canvas": {"w": 1920, "h": 1080},
-  "collection": {"id": "main", "label": "Main"},
+  "collection": {"id": "main", "label": "Main", "obs_scene_collection": ""},
   "collections": [{"id": "main", "label": "Main"}],
-  "obs": {"connected": false, "scenes": [], "canvas": {"w": 0, "h": 0}},
+  "obs": {"connected": false, "scenes": [], "canvas": {"w": 0, "h": 0}, "scene_collection": ""},
   "slots": [
     {
       "id": "logo",
@@ -397,7 +399,7 @@ A fire/update query or JSON value that is a leftover Streamer.bot placeholder (`
 }
 ```
 
-`slots` and `canvas` are the active collection only. `collection` is that collection. `collections` is every saved one (`id`, `label`). `slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. The link host is the address this process is listening on, not the request Host header. Buttons POST that path on the page’s own origin. Copy uses the absolute link. Fire and update include `user=Ada`. Copy adds samples only for `{name}`s in the text, not a blanket `user=Ada`. `token` is first when a token is set, and it is query-encoded. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes` and `obs.canvas` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
+`slots` and `canvas` are the active collection only. `collection` is that collection (`obs_scene_collection` is the lock; empty = unlocked). `collections` is every saved one (`id`, `label`). `slots` from DB plus `visible`, last rendered `text`, and `links` on top-level slots. `links` and `stop_all` are not stored. Members omit `links`. The link host is the address this process is listening on, not the request Host header. Buttons POST that path on the page’s own origin. Copy uses the absolute link. Fire and update include `user=Ada`. Copy adds samples only for `{name}`s in the text, not a blanket `user=Ada`. `token` is first when a token is set, and it is query-encoded. `playlist` or `yt` is the saved YouTube string when `parseYouTube` can classify it; an unreadable string adds no YouTube query. `events` = last 50 `event_log` rows, newest first. `obs.scenes`, `obs.canvas`, and `obs.scene_collection` from the last OBS refresh; empty / zeros if disconnected. Does not call OBS.
 
 ### Popups
 
@@ -472,9 +474,9 @@ Implementer: freeze Fetch URL field names in `cmd/hesh-ups/testdata/streamerbot/
 
 `POST /api/collections` — body `{"label":"Night"}`. Empty collection, not activated. Id is the slug of the label; a taken id becomes `Night 2`. Bad or empty label → `400` `invalid_collection`.
 
-`PUT /api/collections/{id}` — body `{"label"}`. Renames. Id stays. A label another collection already has → `400` `invalid_collection` (`name taken`). Unknown → `404` `unknown_collection`.
+`PUT /api/collections/{id}` — body `{"label"}` and/or `{"obs_scene_collection"}`. Label renames. Id stays. A label another collection already has → `400` `invalid_collection` (`name taken`). `obs_scene_collection` is the lock to that OBS scene collection; empty string clears it. Does not write OBS. Unknown → `404` `unknown_collection`. Neither field → `400` `invalid_collection`.
 
-`POST /api/collections/{id}/duplicate` — copy every slot (same slot ids, shared media paths) and the canvas into `{label} copy`, then `{label} copy 2`. Not activated.
+`POST /api/collections/{id}/duplicate` — copy every slot (same slot ids, shared media paths), the canvas, and the OBS scene collection lock into `{label} copy`, then `{label} copy 2`. Not activated.
 
 `POST /api/collections/{id}/activate` — Stop all, set active, copy that canvas into `canvas_w` / `canvas_h`, broadcast overlay config. Already active does not stop. Unknown → `404` `unknown_collection`.
 
@@ -502,9 +504,9 @@ Implementer: freeze Fetch URL field names in `cmd/hesh-ups/testdata/streamerbot/
 
 OBS is optional. The overlay URL works if the Meat Bag adds a Browser Source by hand.
 
-`POST /api/obs/browser-source` — create or update the Browser Source named in settings `obs_browser_source` (default `hesh-ups`): overlay URL, width/height = canvas, shutdown-on-hide off, audio allowed. Attach to scenes in `obs_attach_scenes` (empty string = all), **Front** or **Back** per `obs_stack`. Unchecked scenes lose that item. An explicit empty list (`[]`, no scenes ticked) → `400` `empty_attach`; do not create and do not strip the source from every scene. If OBS disconnected → `503`. If obs-websocket answers `requestStatus.result` false, HTTP 500. A scene that fails does not report success.
+`POST /api/obs/browser-source` — create or update one Browser Source per overlay in the active collection, named `Hesh Ups · {overlay label}`: that overlay’s URL, width/height = that overlay’s canvas, shutdown-on-hide off, audio allowed. Attach to scenes in `obs_attach_scenes` (empty string = all), **Front** or **Back** per `obs_stack`. Unchecked scenes lose those items. An explicit empty list (`[]`, no scenes ticked) → `400` `empty_attach`; do not create and do not strip sources from every scene. If OBS disconnected → `503`. Live OBS scene collection empty → `503` `no_scenes`. If this collection is locked to a different OBS scene collection → `409` `obs_scene_collection`; do not write. Unlocked: write, then save the live OBS scene collection as the lock. If obs-websocket answers `requestStatus.result` false, HTTP 500. A scene that fails does not report success. Composer always asks before this POST.
 
-`GET /api/obs/scenes` — refreshes OBS scene list + video settings: `{ "connected": true, "scenes": ["Cam", "BRB"], "canvas": {"w": 1920, "h": 1080} }`. Disconnected: `connected` false, empty scenes, canvas zeros.
+`GET /api/obs/scenes` — refreshes OBS scene list + video settings + current scene collection: `{ "connected": true, "scenes": ["Cam", "BRB"], "canvas": {"w": 1920, "h": 1080}, "scene_collection": "Streaming" }`. Disconnected: `connected` false, empty scenes, canvas zeros, `scene_collection` `""`.
 
 ---
 
@@ -576,7 +578,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 
 **Top bar:** brand **file menu**, same on Triggers (`web/shared/menu.js`): one row each for **Composer**, **Triggers**, and **Overlay preview**. The name is **Open window** (`POST /api/view/open`) and uses the tray icon (`tabler-layout-board`, `tabler-app-window`, `tabler-stack-2`). Right-aligned icons are **Open in browser** (`POST /api/view/browser`, `tabler-world`) and **Copy composer URL** / **Copy triggers URL** / **Copy overlay URL** (`tabler-copy`). Then Settings, Help → `POST /api/help`, Close → `POST /api/view/close`, Exit (`tabler-logout`), version. The window row is brand, Collection, status, Triggers, Overlay preview, Stop all, and the OBS pill. The canvas row is 720p / 1080p (writes `canvas_w/h`); grid toggles (thirds, center, safe — composer-only, not drawn in OBS); Snap (default on). Arrow keys nudge the selection 1px (Shift 10px) and PUT on release. Delete and Backspace run Trash when the key is not in a field. Escape clears the selection when no dialog is open. Bar **Triggers** and **Overlay preview** (`POST /api/view/open`); each carries a **Copy triggers URL** / **Copy overlay URL** icon; **Stop all**; OBS pill (red down / olive up). Pill click opens Settings on OBS. Status line for copy/fire/stop/errors.
 
-**Settings** is a blur modal with left nav, not a workspace tab. **OBS:** host, port, password, Browser Source name, OBS canvas size + **Match OBS** (writes `canvas_w/h` from `GetVideoSettings` `baseWidth`/`baseHeight`; disabled if offline), scene checkboxes, stack **Front** / **Back**, **Create / update Browser Source**. **OK** saves (`PUT /api/settings`). **Cancel**, X, Escape, and the backdrop discard. writing `obs_host` / `obs_port` / `obs_password` kicks the websocket so a new password is used immediately. **App:** Run at login; Open at start (Composer, Triggers, Overlay preview); fire token. No Connect/Disconnect UI — background reconnect. No scene Switch.
+**Settings** is a blur modal with left nav, not a workspace tab. **OBS:** host, port, password, live **OBS scene collection** name, lock status (**Lock to …** / **Clear lock**, each asks), OBS canvas size + **Match OBS** (writes `canvas_w/h` from `GetVideoSettings` `baseWidth`/`baseHeight`; disabled if offline), scene checkboxes, stack **Front** / **Back**, **Create / update Browser Source** (asks; names sources, scenes, and the lock; disabled on mismatch). **OK** saves (`PUT /api/settings`) and does not write OBS. **Cancel**, X, Escape, and the backdrop discard. writing `obs_host` / `obs_port` / `obs_password` kicks the websocket so a new password is used immediately. **App:** Run at login; Open at start (Composer, Triggers, Overlay preview); fire token. No Connect/Disconnect UI — background reconnect. No scene Switch. OBS pill is **OBS connected** / **OBS offline** / **OBS mismatch**. Mismatch does not block Fire.
 
 **Layers (left ~240px):** slot list, front = high `z`. Groups nest members in the list. A chevron collapses a group (`sessionStorage` `hesh-ups-layers` for the window, not a setting, not per slot). Click selects. Drag a row to reorder siblings; a line marks insert-before or insert-after. The middle of a group row sets `parent_id` to that group (a group cannot go inside a group). Dragging a member out to the top list clears `parent_id`. Canvas position stays: `x,y` convert through the parent, then each affected group box becomes the union of its members. Only slots whose `z`, `parent_id`, or `x,y` changed, plus a group whose union changed and any member whose `x,y` moved with that origin, are `PUT`. Eye toggles `enabled`: off hides the box on this overlay (a group hides its members). Fire is 404 when no enabled top-level place remains. **Overlay** above the list is which canvas you are editing. Switching it does not Stop all. The file menu has **New overlay**, **Rename overlay**, and **Delete overlay**. Delete is refused for the last overlay. New copies the canvas size you are looking at and starts empty. **720p** / **1080p** / **Match OBS** write that overlay. **Copy overlay URL** and Overlay preview follow it: the first overlay is `/overlay/`, the others are `/overlay/{id}/`. **+** opens **Add slot**: **New** (text, image, gif, video, audio, confetti, one line each) and **Add existing** (slots in this collection that are not on this overlay, with the other overlay names). One slot, one place on an overlay. A group row places the group and its members and keeps their offsets. The same six types sit as icon buttons under the list, above Save / Fire. Each adds a slot of that type. **Trash** takes the slot off this overlay. If it still sits on another, the status line names it. The last place deletes the slot. Properties shows **Also on** when the slot is on more than this overlay. **text** uses `text_template` `New slot` and `theme` `base`. File types save with empty `media_path` until a file is picked; the row and Media say **Pick a file**, and Fire / Update stay grey. **confetti** is top-level only (grey on both add surfaces when a group or member is selected). Gif uses its own icon in the layer list (not photo). If a group or one of its members is selected, the new slot is a child (`id` `{parent}-{n}`, `x,y` 16, `w,h` 160×80, `duration_ms` null) and the group box refits to the union. Otherwise it is top-level (`label` a unique generated name such as `Soggy Pigeon`, `id` the slug of that label, **`duration_ms` 5000**, `x,y` 80, `w,h` 320×180). Header **Group** wraps the selected top-level non-group: new group slot, generated label, box copied from that slot, child at `0,0` with the same size, group keeps that slot’s `z` and `duration_ms`. The group id is the fire URL; the wrapped slot's URL 404s until **Ungroup**. **Ungroup** writes each child to canvas pixels with `parent_id` cleared, then `DELETE`s the group (delete first would remove the children). **Duplicate** (top-level only; `POST /api/slots/{id}/duplicate`) and **Trash** (`DELETE`; group deletes children). Group, Ungroup, Duplicate, and Trash are disabled with no selection; Group and Duplicate also off on members; Ungroup only on a group; Group also off on a group. Footer strip always shown: **Save** / **Fire** / **Update** / **Stop** / **Copy fire URL** / **Copy update URL**. Stop and Stop all use a square (`tabler-player-stop`). Update and Copy update URL use a pencil (`tabler-pencil`). X is Close. Disabled (grey) with no selection; copy URLs also disabled on members. Empty canvas: one hint, no fake sample slot. No jb2 visualizers. Text themes are the discovered set: shipped folders plus the data dir `themes\` (same id replaces the shipped theme).
 
@@ -622,8 +624,9 @@ OBS is a JSON WebSocket at `ws://{obs_host}:{obs_port}` (default `127.0.0.1:4455
 | `requestType` | When |
 | --- | --- |
 | `GetSceneList` | scene checkboxes; `scenes[].sceneName` |
+| `GetCurrentSceneCollection` | lock compare; `currentSceneCollectionName` |
 | `GetVideoSettings` | `baseWidth` / `baseHeight` for **Match OBS** |
-| `GetInputList` | find `obs_browser_source` by `inputName` |
+| `GetInputList` | find `Hesh Ups · {overlay label}` by `inputName` |
 | `CreateInput` | name missing; `sceneName` is the first attached scene |
 | `SetInputSettings` | name exists and `inputKind` is `browser_source` |
 | `GetSceneItemList` | each scene, before attach/remove |
@@ -668,20 +671,20 @@ Use this object for both Create and Set. `width` / `height` follow the live canv
 ```json
 {
   "sceneName": "<first attached scene>",
-  "inputName": "hesh-ups",
+  "inputName": "Hesh Ups · Main",
   "inputKind": "browser_source",
   "sceneItemEnabled": true,
   "inputSettings": { }
 }
 ```
 
-`sceneName`: first name in the attach list. If OBS has zero scenes → `503`. `inputName` from settings `obs_browser_source`.
+`sceneName`: first name in the attach list. If OBS has zero scenes → `503`. `inputName` is `Hesh Ups · {overlay label}` for each overlay. Never `SetCurrentSceneCollection`.
 
 `SetInputSettings` `requestData`:
 
 ```json
 {
-  "inputName": "hesh-ups",
+  "inputName": "Hesh Ups · Main",
   "overlay": true,
   "inputSettings": { }
 }
@@ -689,7 +692,7 @@ Use this object for both Create and Set. `width` / `height` follow the live canv
 
 `overlay: true` merges; we still send the full dump.
 
-`POST /api/obs/browser-source` refreshes scenes + video settings, then GetInputList, Create or Set, then attach/remove per `obs_attach_scenes` and `SetSceneItemIndex` per `obs_stack`. `503` if disconnected. One input; no auto show/hide. No scene switch.
+`POST /api/obs/browser-source` refreshes scenes + video settings + current scene collection, checks the lock, then GetInputList, Create or Set per overlay, then attach/remove per `obs_attach_scenes` and `SetSceneItemIndex` per `obs_stack`. `503` if disconnected. `409` `obs_scene_collection` if locked to a different set. One input per overlay; no auto show/hide. No scene switch. Overlay rename does not delete leftover OBS inputs.
 
 Not in product: OBS hotkeys, Media Sources, auto hide of this source, vendor requests, scene Switch.
 
@@ -792,10 +795,10 @@ Windows. `just build` → one exe (overlay + composer + triggers compiled in). `
 ### R11 — OBS optional
 
 **Given** OBS not running  
-**Then** health `"ok": true`, `"obs": false`; `GET /api/state` `obs.connected` is false; `POST /api/obs/browser-source` is 503
+**Then** health `"ok": true`, `"obs": false`; `GET /api/state` `obs.connected` is false and `obs.scene_collection` is `""`; `POST /api/obs/browser-source` is 503
 
 **Given** OBS running with websocket (manual / optional job)  
-**Then** health `"obs": true`; `GET /api/obs/scenes` lists scenes and `canvas` `baseWidth`/`baseHeight`
+**Then** health `"obs": true`; `GET /api/obs/scenes` lists scenes, `canvas` `baseWidth`/`baseHeight`, and `scene_collection`
 
 ### R12 — snapshot on WS connect
 

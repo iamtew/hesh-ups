@@ -135,6 +135,7 @@
     }).then(function (s) {
       stopAll = s.stop_all || "";
       if (window.heshPaintCollection) window.heshPaintCollection(s);
+      if (window.heshPaintObs) window.heshPaintObs(s);
       var rows = topSlots(s.slots);
       byId = {};
       rows.forEach(function (row) { byId[row.id] = row; });

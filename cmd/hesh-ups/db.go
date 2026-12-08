@@ -14,7 +14,7 @@ import (
 )
 
 var defaultSettings = map[string]string{
-	"schema_version":     "6",
+	"schema_version":     "7",
 	"active_collection":  "main",
 	"bind":               "127.0.0.1",
 	"port":               "18745",
@@ -86,7 +86,7 @@ func migrate(db *sql.DB) error {
 		return createSchema(db)
 	}
 	n, _ := strconv.Atoi(ver)
-	if n > 6 {
+	if n > 7 {
 		return fmt.Errorf("schema_version %d is newer than this binary", n)
 	}
 	if n < 2 {
@@ -126,6 +126,14 @@ func migrate(db *sql.DB) error {
 	}
 	if n < 6 {
 		if err := migrateOverlays(db); err != nil {
+			return err
+		}
+	}
+	if n < 7 {
+		if err := addColumn(db, "collections", "obs_scene_collection", "TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+		if _, err := db.Exec(`UPDATE settings SET value='7' WHERE key='schema_version'`); err != nil {
 			return err
 		}
 	}
@@ -314,7 +322,8 @@ func createSchema(db *sql.DB) error {
 			id TEXT PRIMARY KEY,
 			label TEXT NOT NULL,
 			canvas_w INTEGER NOT NULL,
-			canvas_h INTEGER NOT NULL
+			canvas_h INTEGER NOT NULL,
+			obs_scene_collection TEXT NOT NULL DEFAULT ''
 		)`,
 		`CREATE TABLE IF NOT EXISTS overlays (
 			id TEXT PRIMARY KEY,

@@ -37,8 +37,12 @@
               <label>Host <input id="obs-host" type="text" autocomplete="off" spellcheck="false" /></label>
               <label>Port <input id="obs-port" type="number" min="1" max="65535" step="1" /></label>
               <label>Password <input id="obs-pass" type="password" autocomplete="off" spellcheck="false" /></label>
-              <label>Browser Source name <input id="obs-src" type="text" autocomplete="off" spellcheck="false" /></label>
               <p id="obs-status" class="settings-hint">Disconnected</p>
+              <p id="obs-lock" class="settings-hint"></p>
+              <div class="settings-actions">
+                <button type="button" id="obs-lock-btn" hidden>Lock to live</button>
+                <button type="button" id="obs-unlock" hidden>Clear lock</button>
+              </div>
               <input type="hidden" id="obs-attach" value="" />
               <p id="obs-size" class="settings-hint">OBS canvas unknown</p>
               <div class="settings-actions">

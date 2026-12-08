@@ -113,9 +113,7 @@ func (s *Server) linkOrigin() string {
 	return "http://" + addr
 }
 
-// overlayURL is what OBS should open. Host stays loopback. The port is the
-// one this process is listening on, not a port saved for the next start.
-func (s *Server) overlayURL() string {
+func (s *Server) listenPort() string {
 	s.mu.Lock()
 	addr := s.httpAddr
 	s.mu.Unlock()
@@ -126,7 +124,20 @@ func (s *Server) overlayURL() string {
 			port = "18745"
 		}
 	}
-	return "http://127.0.0.1:" + port + "/overlay/"
+	return port
+}
+
+// overlayURL is the first overlay. Host stays loopback. The port is the
+// one this process is listening on, not a port saved for the next start.
+func (s *Server) overlayURL() string {
+	return s.overlayListenURL("/overlay/")
+}
+
+func (s *Server) overlayListenURL(path string) string {
+	if path == "" {
+		path = "/overlay/"
+	}
+	return "http://127.0.0.1:" + s.listenPort() + path
 }
 
 func (s *Server) Handler() http.Handler {
@@ -389,11 +400,13 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	activeID := s.activeCollection()
 	activeLabel := activeID
+	activeLock := ""
 	refs := make([]map[string]string, 0, len(cols))
 	for _, c := range cols {
 		refs = append(refs, map[string]string{"id": c.ID, "label": c.Label})
 		if c.ID == activeID {
 			activeLabel = c.Label
+			activeLock = c.OBSSceneCollection
 		}
 	}
 	ovs, err := s.listOverlays(activeID)
@@ -412,15 +425,20 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	lib := s.library(ov.ID)
 	writeJSON(w, 200, map[string]any{
 		"canvas":      map[string]int{"w": cw, "h": ch},
-		"collection":  map[string]string{"id": activeID, "label": activeLabel},
+		"collection":  map[string]string{"id": activeID, "label": activeLabel, "obs_scene_collection": activeLock},
 		"collections": refs,
 		"overlay":     map[string]string{"id": ov.ID, "label": ov.Label, "url": s.overlayPath(ov, firstID)},
 		"overlays":    orefs,
 		"library":     lib,
-		"obs":         map[string]any{"connected": s.obs.connected(), "scenes": scenes, "canvas": map[string]int{"w": ow, "h": oh}},
-		"slots":       slots,
-		"events":      s.recentEvents(50),
-		"stop_all":    stopAll,
+		"obs": map[string]any{
+			"connected":        s.obs.connected(),
+			"scenes":           scenes,
+			"canvas":           map[string]int{"w": ow, "h": oh},
+			"scene_collection": s.obs.sceneCollection(),
+		},
+		"slots":    slots,
+		"events":   s.recentEvents(50),
+		"stop_all": stopAll,
 	})
 }
 
@@ -1141,6 +1159,25 @@ func (s *Server) handleBrowserSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "obs_disconnected", "obs disconnected")
 		return
 	}
+	if err := s.obs.refresh(); err != nil {
+		writeErr(w, 500, "error", err.Error())
+		return
+	}
+	live := strings.TrimSpace(s.obs.sceneCollection())
+	if live == "" {
+		writeErr(w, 503, "no_scenes", "no OBS scene collection")
+		return
+	}
+	c, ok := s.getCollection(s.activeCollection())
+	if !ok {
+		writeErr(w, 500, "error", "no collection")
+		return
+	}
+	lock := strings.TrimSpace(c.OBSSceneCollection)
+	if lock != "" && lock != live {
+		writeErr(w, 409, "obs_scene_collection", "OBS scene collection mismatch")
+		return
+	}
 	if err := s.obs.ensureBrowserSource(); err != nil {
 		if err.Error() == "input_wrong_kind" {
 			writeErr(w, 409, "input_wrong_kind", "input exists, not browser_source")
@@ -1157,6 +1194,12 @@ func (s *Server) handleBrowserSource(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "error", err.Error())
 		return
 	}
+	if lock == "" {
+		if _, code, key, msg := s.setOBSSceneCollection(c.ID, live); code != 200 {
+			writeErr(w, code, key, msg)
+			return
+		}
+	}
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -1169,9 +1212,10 @@ func (s *Server) handleScenes(w http.ResponseWriter, r *http.Request) {
 		scenes = []string{}
 	}
 	writeJSON(w, 200, map[string]any{
-		"connected": s.obs.connected(),
-		"scenes":    scenes,
-		"canvas":    map[string]int{"w": ow, "h": oh},
+		"connected":        s.obs.connected(),
+		"scenes":           scenes,
+		"canvas":           map[string]int{"w": ow, "h": oh},
+		"scene_collection": s.obs.sceneCollection(),
 	})
 }
 

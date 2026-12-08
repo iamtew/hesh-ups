@@ -421,15 +421,72 @@
     document.getElementById("set-app").hidden = name !== "app";
   }
 
-  function fillObsMeta(obs) {
+  var obsOverlays = [];
+
+  function obsSourceName(label) {
+    label = String(label || "").trim() || "Main";
+    return "Hesh Ups · " + label;
+  }
+
+  function paintObsLock(obs, col) {
+    var live = (obs && obs.scene_collection) || "";
+    var lock = (col && col.obs_scene_collection) || "";
+    var connected = !!(obs && obs.connected);
+    var mismatch = connected && !!lock && !!live && lock !== live;
+    var st = document.getElementById("obs-status");
+    if (st) {
+      if (!connected) st.textContent = "Disconnected";
+      else if (live) st.textContent = "Connected · OBS scene collection " + live;
+      else st.textContent = "Connected";
+    }
+    var lockEl = document.getElementById("obs-lock");
+    if (lockEl) {
+      if (!lock) lockEl.textContent = "Not locked · add Browser Sources by hand, or Create / update to lock";
+      else if (!connected) lockEl.textContent = "Locked to OBS scene collection " + lock;
+      else if (mismatch) lockEl.textContent = "This collection is locked to " + lock + ". OBS has " + live + ". Switch OBS to " + lock + ", or Lock to " + live + ". Create / update is off.";
+      else lockEl.textContent = "Locked to OBS scene collection " + lock;
+    }
+    var lockBtn = document.getElementById("obs-lock-btn");
+    if (lockBtn) {
+      lockBtn.hidden = !connected || !live || lock === live;
+      lockBtn.textContent = live ? ("Lock to " + live) : "Lock to live";
+    }
+    var unlockBtn = document.getElementById("obs-unlock");
+    if (unlockBtn) unlockBtn.hidden = !lock;
+    var createBtn = document.getElementById("obs-browser");
+    if (createBtn) createBtn.disabled = !connected || !live || mismatch;
+  }
+
+  window.heshPaintObs = function (s) {
+    var el = document.getElementById("obs-pill");
+    var obs = s && s.obs;
+    var col = s && s.collection;
+    var connected = !!(obs && obs.connected);
+    var live = (obs && obs.scene_collection) || "";
+    var lock = (col && col.obs_scene_collection) || "";
+    var mismatch = connected && !!lock && !!live && lock !== live;
+    if (el) {
+      el.className = connected && !mismatch ? "up" : "";
+      var text = document.getElementById("obs-pill-text");
+      if (text) {
+        if (!connected) text.textContent = "OBS offline";
+        else if (mismatch) text.textContent = "OBS mismatch";
+        else text.textContent = "OBS connected";
+      }
+    }
+    if (s && s.overlays) obsOverlays = s.overlays;
+    var settings = document.getElementById("settings-overlay");
+    if (settings && !settings.hidden) paintObsLock(obs, col);
+  };
+
+  function fillObsMeta(obs, col) {
     var size = document.getElementById("obs-size");
     var match = document.getElementById("obs-match");
     var box = document.getElementById("obs-scenes");
     var cw = obs && obs.canvas ? obs.canvas.w : 0;
     var ch = obs && obs.canvas ? obs.canvas.h : 0;
     var on = obs && obs.connected && cw > 0 && ch > 0;
-    var st = document.getElementById("obs-status");
-    if (st) st.textContent = obs && obs.connected ? "Connected" : "Disconnected";
+    paintObsLock(obs, col);
     size.textContent = on ? ("OBS canvas " + cw + "×" + ch) : "OBS canvas unknown";
     match.disabled = !on;
     match.dataset.w = on ? String(cw) : "";
@@ -458,7 +515,6 @@
     document.getElementById("obs-host").value = kv.obs_host || "";
     document.getElementById("obs-port").value = kv.obs_port || "";
     document.getElementById("obs-pass").value = kv.obs_password || "";
-    document.getElementById("obs-src").value = kv.obs_browser_source || "";
     document.getElementById("obs-attach").value = kv.obs_attach_scenes || "";
     document.getElementById("obs-stack").value = kv.obs_stack === "back" ? "back" : "front";
     document.getElementById("autostart").checked = kv.autostart === "1";
@@ -488,7 +544,6 @@
       obs_host: document.getElementById("obs-host").value,
       obs_port: document.getElementById("obs-port").value,
       obs_password: document.getElementById("obs-pass").value,
-      obs_browser_source: document.getElementById("obs-src").value,
       obs_attach_scenes: attachScenesJSON(),
       obs_stack: document.getElementById("obs-stack").value === "back" ? "back" : "front",
       autostart: document.getElementById("autostart").checked ? "1" : "0",
@@ -521,7 +576,18 @@
       if (!r || !r.ok) return { connected: false, scenes: [], canvas: { w: 0, h: 0 } };
       return r.json();
     }).then(function (obs) {
-      fillObsMeta(obs);
+      return fetch("/api/state").then(function (r) {
+        if (!r.ok) return { obs: obs };
+        return r.json().then(function (st) {
+          if (st.overlays) obsOverlays = st.overlays;
+          if (st.collection) activeCollection = st.collection;
+          fillObsMeta(obs, st.collection);
+          window.heshPaintObs(st);
+          return st;
+        });
+      }).catch(function () {
+        fillObsMeta(obs, activeCollection);
+      });
     }).catch(function () {
       note("Could not load settings");
     });
@@ -566,22 +632,96 @@
       if (window.heshReload) window.heshReload();
     });
   });
+  function tickedSceneNames() {
+    var names = [];
+    document.querySelectorAll("#obs-scenes input[type=checkbox]").forEach(function (el) {
+      if (el.checked) names.push(el.value);
+    });
+    return names;
+  }
+
+  document.getElementById("obs-lock-btn").addEventListener("click", function () {
+    fetch("/api/obs/scenes").then(function (r) { return r.json(); }).then(function (obs) {
+      var live = (obs && obs.scene_collection) || "";
+      if (!obs.connected || !live) return;
+      window.heshAsk({
+        title: "Lock to " + live,
+        message: "This collection will lock to OBS scene collection " + live + ". Create / update still needs a confirm.",
+        ok: "Lock",
+      }).then(function (yes) {
+        if (!yes) return;
+        collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "PUT", { obs_scene_collection: live });
+      });
+    });
+  });
+  document.getElementById("obs-unlock").addEventListener("click", function () {
+    var lock = activeCollection.obs_scene_collection || "";
+    window.heshAsk({
+      title: "Clear lock",
+      message: lock
+        ? "Clear the lock on OBS scene collection " + lock + "? Create / update will not write until you lock again."
+        : "Clear the OBS scene collection lock?",
+      ok: "Clear lock",
+    }).then(function (yes) {
+      if (!yes) return;
+      collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "PUT", { obs_scene_collection: "" });
+    });
+  });
   document.getElementById("obs-browser").addEventListener("click", function () {
     var msg = document.getElementById("obs-msg");
+    var createBtn = document.getElementById("obs-browser");
+    if (createBtn.disabled) return;
     if (attachScenesJSON() === "[]") {
       msg.textContent = "Tick at least one scene.";
       return;
     }
-    saveSettings().then(function () {
-      return fetch("/api/obs/browser-source", { method: "POST" });
-    }).then(function (r) {
-      if (r.ok) {
-        msg.textContent = "Browser Source created or updated.";
+    Promise.all([
+      fetch("/api/obs/scenes").then(function (r) { return r.json(); }),
+      fetch("/api/state").then(function (r) { return r.json(); }),
+    ]).then(function (pair) {
+      var obs = pair[0];
+      var st = pair[1];
+      if (st.overlays) obsOverlays = st.overlays;
+      if (st.collection) activeCollection = st.collection;
+      fillObsMeta(obs, st.collection);
+      var live = (obs && obs.scene_collection) || "";
+      if (!obs.connected || !live) {
+        msg.textContent = "OBS offline.";
         return;
       }
-      return r.json().then(function (e) {
-        msg.textContent = (e && e.message) || "failed";
+      var lock = (st.collection && st.collection.obs_scene_collection) || "";
+      if (lock && lock !== live) {
+        msg.textContent = "OBS scene collection mismatch.";
+        return;
+      }
+      var names = (obsOverlays.length ? obsOverlays : [{ label: "Main" }]).map(function (o) {
+        return obsSourceName(o.label);
       });
+      var scenes = tickedSceneNames();
+      var head = lock
+        ? "Write on OBS scene collection " + live + "."
+        : "This locks this collection to OBS scene collection " + live + ".";
+      return window.heshAsk({
+        title: "Create / update Browser Source",
+        message: head + " Sources: " + names.join(", ") + ". Scenes: " + scenes.join(", ") + ". Unticked scenes lose those sources.",
+        ok: "Create / update",
+      }).then(function (yes) {
+        if (!yes) return;
+        return saveSettings().then(function () {
+          return fetch("/api/obs/browser-source", { method: "POST" });
+        }).then(function (r) {
+          if (r.ok) {
+            msg.textContent = "Browser Source created or updated.";
+            if (window.heshReload) window.heshReload();
+            return;
+          }
+          return r.json().then(function (e) {
+            msg.textContent = (e && e.message) || "failed";
+          });
+        });
+      });
+    }).catch(function () {
+      msg.textContent = "Could not reach OBS.";
     });
   });
   document.addEventListener("keydown", function (e) {

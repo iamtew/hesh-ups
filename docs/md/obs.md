@@ -1,15 +1,28 @@
 # OBS
 
-OBS is optional. You can add a Browser Source by hand. Composer **Settings → OBS** can do it for you.
+OBS is optional. Overlay URLs work if you add Browser Sources by hand. Composer **Settings → OBS** can do it for you.
+
+## By hand
+
+Leave the collection **Not locked**. In OBS, add one Browser Source per overlay:
+
+- Name `Hesh Ups · {overlay}` (the overlay name in Composer, such as **Hesh Ups · Main**).
+- Address `http://127.0.0.1:18745/overlay/` for the first overlay, or `http://127.0.0.1:18745/overlay/{id}/` for the others. Copy overlay URL from Composer.
+- Size matches that overlay’s canvas. Turn on **Control audio via OBS**.
+
+Fire and Stop stay in Hesh Ups. OBS does not need a websocket password for this path.
+
+## Helper (websocket)
 
 1. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password.
 2. Paste it into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
-3. **Match OBS** if you want the Composer plot to use the same canvas size as OBS.
-4. Tick the scenes that should get the source, and **Front** or **Back** on the stack. Tick at least one scene.
-5. **Create / update Browser Source**. That creates or updates the source named `hesh-ups` on the scenes you ticked. Unticked scenes lose it. With none ticked, Hesh Ups leaves OBS alone.
+3. Confirm the **OBS scene collection** name is the set you want sources on. Hesh Ups never creates or switches OBS scene collections.
+4. **Match OBS** if you want the Composer plot to use the same canvas size as OBS.
+5. Tick the scenes that should get the sources, and **Front** or **Back** on the stack. Tick at least one scene.
+6. **Create / update Browser Source**. It asks first. That creates or updates `Hesh Ups · {overlay}` on the scenes you ticked and **locks** this collection to that OBS scene collection. Unticked scenes lose those sources. With none ticked, Hesh Ups leaves OBS alone.
 
-One source. It does not hide itself between popups. If something else is already named `hesh-ups` and it is not a Browser Source, Hesh Ups leaves it alone.
+If OBS later opens a different scene collection, the pill says **OBS mismatch**. Fire still works. Create / update stays off until you switch OBS back, or **Lock to** the live name (asks; does not write sources). **Clear lock** if you want the by-hand path again.
 
-The source address is `http://127.0.0.1:18745/overlay/`. Size matches your canvas (1920×1080 unless you changed it or used **Match OBS**). Turn on **Control audio via OBS**.
+Sources do not hide themselves between popups. If something else already uses a `Hesh Ups · …` name and it is not a Browser Source, Hesh Ups leaves it alone. Renaming an overlay does not delete the old OBS input.
 
 Fire and Stop stay in Hesh Ups. OBS does not switch scenes from this app.

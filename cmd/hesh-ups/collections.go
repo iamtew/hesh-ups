@@ -9,14 +9,15 @@ import (
 
 // Collection is one saved popup layout. Only the active one is edited, fired, and drawn.
 type Collection struct {
-	ID      string `json:"id"`
-	Label   string `json:"label"`
-	CanvasW int    `json:"canvas_w"`
-	CanvasH int    `json:"canvas_h"`
+	ID                 string `json:"id"`
+	Label              string `json:"label"`
+	CanvasW            int    `json:"canvas_w"`
+	CanvasH            int    `json:"canvas_h"`
+	OBSSceneCollection string `json:"obs_scene_collection"`
 }
 
 func (s *Server) listCollections() ([]Collection, error) {
-	rows, err := s.db.Query(`SELECT id, label, canvas_w, canvas_h FROM collections ORDER BY label COLLATE NOCASE, id`)
+	rows, err := s.db.Query(`SELECT id, label, canvas_w, canvas_h, obs_scene_collection FROM collections ORDER BY label COLLATE NOCASE, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -24,7 +25,7 @@ func (s *Server) listCollections() ([]Collection, error) {
 	var out []Collection
 	for rows.Next() {
 		var c Collection
-		if err := rows.Scan(&c.ID, &c.Label, &c.CanvasW, &c.CanvasH); err != nil {
+		if err := rows.Scan(&c.ID, &c.Label, &c.CanvasW, &c.CanvasH, &c.OBSSceneCollection); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -37,7 +38,7 @@ func (s *Server) listCollections() ([]Collection, error) {
 
 func (s *Server) getCollection(id string) (Collection, bool) {
 	var c Collection
-	err := s.db.QueryRow(`SELECT id, label, canvas_w, canvas_h FROM collections WHERE id=?`, id).Scan(&c.ID, &c.Label, &c.CanvasW, &c.CanvasH)
+	err := s.db.QueryRow(`SELECT id, label, canvas_w, canvas_h, obs_scene_collection FROM collections WHERE id=?`, id).Scan(&c.ID, &c.Label, &c.CanvasW, &c.CanvasH, &c.OBSSceneCollection)
 	if err != nil {
 		return Collection{}, false
 	}
@@ -172,7 +173,7 @@ func (s *Server) duplicateCollection(id string) (Collection, int, string, string
 		return Collection{}, 500, "error", err.Error()
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h) VALUES(?,?,?,?)`, nid, label, src.CanvasW, src.CanvasH); err != nil {
+	if _, err := tx.Exec(`INSERT INTO collections(id,label,canvas_w,canvas_h,obs_scene_collection) VALUES(?,?,?,?,?)`, nid, label, src.CanvasW, src.CanvasH, src.OBSSceneCollection); err != nil {
 		return Collection{}, 500, "error", err.Error()
 	}
 	if _, err := tx.Exec(`INSERT INTO slots(collection_id,`+slotCols+`) SELECT ?,`+slotCols+` FROM slots WHERE collection_id=?`, nid, id); err != nil {
@@ -184,7 +185,20 @@ func (s *Server) duplicateCollection(id string) (Collection, int, string, string
 	if err := tx.Commit(); err != nil {
 		return Collection{}, 500, "error", err.Error()
 	}
-	return Collection{ID: nid, Label: label, CanvasW: src.CanvasW, CanvasH: src.CanvasH}, 200, "", ""
+	return Collection{ID: nid, Label: label, CanvasW: src.CanvasW, CanvasH: src.CanvasH, OBSSceneCollection: src.OBSSceneCollection}, 200, "", ""
+}
+
+func (s *Server) setOBSSceneCollection(id, name string) (Collection, int, string, string) {
+	c, ok := s.getCollection(id)
+	if !ok {
+		return Collection{}, 404, "unknown_collection", "unknown collection"
+	}
+	name = strings.TrimSpace(name)
+	if _, err := s.db.Exec(`UPDATE collections SET obs_scene_collection=? WHERE id=?`, name, id); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
+	c.OBSSceneCollection = name
+	return c, 200, "", ""
 }
 
 // activateCollection stops whatever is on air, then the overlay and trigger URLs follow this set.
@@ -274,16 +288,34 @@ func (s *Server) handleCollections(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePutCollection(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Label string `json:"label"`
+		Label              *string `json:"label"`
+		OBSSceneCollection *string `json:"obs_scene_collection"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, 400, "invalid_collection", "invalid json")
 		return
 	}
-	c, code, key, msg := s.renameCollection(r.PathValue("id"), body.Label)
-	if code != 200 {
-		writeErr(w, code, key, msg)
+	if body.Label == nil && body.OBSSceneCollection == nil {
+		writeErr(w, 400, "invalid_collection", "invalid collection")
 		return
+	}
+	id := r.PathValue("id")
+	var c Collection
+	var code int
+	var key, msg string
+	if body.Label != nil {
+		c, code, key, msg = s.renameCollection(id, *body.Label)
+		if code != 200 {
+			writeErr(w, code, key, msg)
+			return
+		}
+	}
+	if body.OBSSceneCollection != nil {
+		c, code, key, msg = s.setOBSSceneCollection(id, *body.OBSSceneCollection)
+		if code != 200 {
+			writeErr(w, code, key, msg)
+			return
+		}
 	}
 	writeJSON(w, 200, c)
 }

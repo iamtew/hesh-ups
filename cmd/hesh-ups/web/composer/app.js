@@ -373,12 +373,8 @@
     }).catch(function () { return r.statusText || "failed"; });
   }
 
-  function setObsPill(connected) {
-    var el = document.getElementById("obs-pill");
-    el.className = connected ? "up" : "";
-    document.getElementById("obs-pill-text").textContent = connected ? "OBS connected" : "OBS offline";
-    var st = document.getElementById("obs-status");
-    if (st) st.textContent = connected ? "Connected" : "Disconnected";
+  function setObsPill(st) {
+    if (window.heshPaintObs) window.heshPaintObs(st);
   }
 
   function applyGridFlags(flags, snap) {
@@ -1491,7 +1487,7 @@
       state.overlay = { id: id };
       try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
     };
-    setObsPill(state.obs && state.obs.connected);
+    setObsPill(state);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
     document.getElementById("btn1080").className = state.canvas.w === 1920 ? "sel" : "";
     hint.style.display = state.slots.length ? "none" : "block";
@@ -3059,7 +3055,7 @@
             else if (!confettiRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startConfettiPreview(cur);
           }
         });
-        setObsPill(s.obs && s.obs.connected);
+        setObsPill(s);
       }).catch(function () {
         downBanner.hidden = false;
       });

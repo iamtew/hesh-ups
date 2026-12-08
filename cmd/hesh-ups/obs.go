@@ -15,17 +15,19 @@ import (
 )
 
 type obsClient struct {
-	s       *Server
-	mu      sync.Mutex
-	conn    *websocket.Conn
-	online  bool
-	list    []string
-	canvasW int
-	canvasH int
-	wait    map[string]chan obsResp
-	cancel  context.CancelFunc
-	kickCh  chan struct{}
-	wmu     sync.Mutex // websocket writes are not concurrent-safe
+	s         *Server
+	mu        sync.Mutex
+	conn      *websocket.Conn
+	online    bool
+	list      []string
+	canvasW   int
+	canvasH   int
+	sceneColl string
+	stubbed   bool // ponytail: tests only; reconnect loop must not clear it
+	wait      map[string]chan obsResp
+	cancel    context.CancelFunc
+	kickCh    chan struct{}
+	wmu       sync.Mutex // websocket writes are not concurrent-safe
 }
 
 type obsResp struct {
@@ -51,6 +53,7 @@ func (o *obsClient) stop() {
 		o.conn.Close(websocket.StatusNormalClosure, "")
 	}
 	o.online = false
+	o.sceneColl = ""
 	o.mu.Unlock()
 }
 
@@ -79,18 +82,59 @@ func (o *obsClient) info() (scenes []string, w, h int) {
 	return o.list, o.canvasW, o.canvasH
 }
 
+func (o *obsClient) sceneCollection() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.sceneColl
+}
+
+// stubLive is tests only: pretend OBS is up with this scene collection.
+func (o *obsClient) stubLive(coll string, scenes []string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.stubbed = true
+	o.online = true
+	o.sceneColl = coll
+	o.list = append([]string(nil), scenes...)
+}
+
+func obsSourceName(label string) string {
+	label = strings.TrimSpace(label)
+	if label == "" {
+		label = "Main"
+	}
+	return "Hesh Ups · " + label
+}
+
 func (o *obsClient) loop(ctx context.Context) {
 	backoff := time.Second
 	for {
 		if ctx.Err() != nil {
 			return
 		}
+		o.mu.Lock()
+		stub := o.stubbed
+		o.mu.Unlock()
+		if stub {
+			select {
+			case <-ctx.Done():
+				return
+			case <-o.kickCh:
+			case <-time.After(time.Second):
+			}
+			continue
+		}
 		err := o.session(ctx)
 		o.mu.Lock()
+		if o.stubbed {
+			o.mu.Unlock()
+			continue
+		}
 		o.online = false
 		o.list = nil
 		o.canvasW = 0
 		o.canvasH = 0
+		o.sceneColl = ""
 		if o.conn != nil {
 			o.conn.Close(websocket.StatusNormalClosure, "")
 			o.conn = nil
@@ -299,6 +343,12 @@ func obsAuth(password, salt, challenge string) string {
 }
 
 func (o *obsClient) refresh() error {
+	o.mu.Lock()
+	stub := o.stubbed
+	o.mu.Unlock()
+	if stub {
+		return nil
+	}
 	raw, err := o.request("GetSceneList", nil)
 	if err != nil {
 		return err
@@ -323,10 +373,20 @@ func (o *obsClient) refresh() error {
 			cw, ch = v.BaseWidth, v.BaseHeight
 		}
 	}
+	coll := ""
+	if raw, err := o.request("GetCurrentSceneCollection", nil); err == nil {
+		var sc struct {
+			CurrentSceneCollectionName string `json:"currentSceneCollectionName"`
+		}
+		if json.Unmarshal(raw, &sc) == nil {
+			coll = strings.TrimSpace(sc.CurrentSceneCollectionName)
+		}
+	}
 	o.mu.Lock()
 	o.list = names
 	o.canvasW = cw
 	o.canvasH = ch
+	o.sceneColl = coll
 	o.mu.Unlock()
 	return nil
 }
@@ -353,38 +413,9 @@ func parseAttachScenes(raw string, all []string) []string {
 	return out
 }
 
-func (o *obsClient) ensureBrowserSource() error {
-	if err := o.refresh(); err != nil {
-		return err
-	}
-	o.mu.Lock()
-	all := append([]string(nil), o.list...)
-	o.mu.Unlock()
-	if len(all) == 0 {
-		return errors.New("no_scenes")
-	}
-	want := parseAttachScenes(o.s.setting("obs_attach_scenes"), all)
-	if len(want) == 0 {
-		return errors.New("empty_attach")
-	}
-	name := o.s.setting("obs_browser_source")
-	if name == "" {
-		name = "hesh-ups"
-	}
-	in, err := o.request("GetInputList", nil)
-	if err != nil {
-		return err
-	}
-	var il struct {
-		Inputs []struct {
-			InputName string `json:"inputName"`
-			InputKind string `json:"inputKind"`
-		} `json:"inputs"`
-	}
-	_ = json.Unmarshal(in, &il)
-	cw, ch := o.s.canvasSize()
-	settings := map[string]any{
-		"url":                   o.s.overlayURL(),
+func obsBrowserSettings(url string, cw, ch int) map[string]any {
+	return map[string]any{
+		"url":                   url,
 		"width":                 cw,
 		"height":                ch,
 		"css":                   "body { background-color: rgba(0,0,0,0) !important; margin: 0; overflow: hidden; }",
@@ -395,38 +426,91 @@ func (o *obsClient) ensureBrowserSource() error {
 		"fps_custom":            false,
 		"webpage_control_level": 1,
 	}
-	exists := false
-	for _, in := range il.Inputs {
+}
+
+func (o *obsClient) ensureBrowserSource() error {
+	if err := o.refresh(); err != nil {
+		return err
+	}
+	o.mu.Lock()
+	stub := o.stubbed
+	all := append([]string(nil), o.list...)
+	o.mu.Unlock()
+	if stub {
+		return nil
+	}
+	if len(all) == 0 {
+		return errors.New("no_scenes")
+	}
+	want := parseAttachScenes(o.s.setting("obs_attach_scenes"), all)
+	if len(want) == 0 {
+		return errors.New("empty_attach")
+	}
+	ovs, err := o.s.listOverlays(o.s.activeCollection())
+	if err != nil {
+		return err
+	}
+	if len(ovs) == 0 {
+		return errors.New("no_scenes")
+	}
+	in, err := o.request("GetInputList", nil)
+	if err != nil {
+		return err
+	}
+	var il struct {
+		Inputs []obsInput `json:"inputs"`
+	}
+	_ = json.Unmarshal(in, &il)
+	firstID := ovs[0].ID
+	for _, ov := range ovs {
+		name := obsSourceName(ov.Label)
+		path := o.s.overlayPath(ov, firstID)
+		cw, ch := ov.CanvasW, ov.CanvasH
+		if cw <= 0 {
+			cw = 1920
+		}
+		if ch <= 0 {
+			ch = 1080
+		}
+		if err := o.ensureNamedBrowserSource(name, o.s.overlayListenURL(path), cw, ch, il.Inputs, want[0]); err != nil {
+			return err
+		}
+		if err := o.syncSourceOnScenes(name, all, want); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type obsInput struct {
+	InputName string `json:"inputName"`
+	InputKind string `json:"inputKind"`
+}
+
+func (o *obsClient) ensureNamedBrowserSource(name, url string, cw, ch int, inputs []obsInput, firstScene string) error {
+	settings := obsBrowserSettings(url, cw, ch)
+	for _, in := range inputs {
 		if in.InputName != name {
 			continue
 		}
 		if in.InputKind != "browser_source" {
 			return errors.New("input_wrong_kind")
 		}
-		_, err = o.request("SetInputSettings", map[string]any{
+		_, err := o.request("SetInputSettings", map[string]any{
 			"inputName":     name,
 			"overlay":       true,
 			"inputSettings": settings,
 		})
-		if err != nil {
-			return err
-		}
-		exists = true
-		break
+		return err
 	}
-	if !exists {
-		_, err = o.request("CreateInput", map[string]any{
-			"sceneName":        want[0],
-			"inputName":        name,
-			"inputKind":        "browser_source",
-			"sceneItemEnabled": true,
-			"inputSettings":    settings,
-		})
-		if err != nil {
-			return err
-		}
-	}
-	return o.syncSourceOnScenes(name, all, want)
+	_, err := o.request("CreateInput", map[string]any{
+		"sceneName":        firstScene,
+		"inputName":        name,
+		"inputKind":        "browser_source",
+		"sceneItemEnabled": true,
+		"inputSettings":    settings,
+	})
+	return err
 }
 
 func sceneHasSource(items []string, name string) bool {
