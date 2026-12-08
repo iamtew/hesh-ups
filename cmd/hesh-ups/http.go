@@ -153,6 +153,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/view/open", s.handleViewOpen)
 	mux.HandleFunc("POST /api/view/browser", s.handleViewBrowser)
 	mux.HandleFunc("POST /api/help", s.handleHelp)
+	mux.HandleFunc("GET /api/streamerbot/import", s.handleStreamerbotImport)
+	mux.HandleFunc("POST /api/streamerbot/save", s.handleStreamerbotSave)
 	mux.HandleFunc("GET /api/popup/stop_all", s.authed(s.handleStopAll))
 	mux.HandleFunc("POST /api/popup/stop_all", s.authed(s.handleStopAll))
 	mux.HandleFunc("GET /api/popup/{id}/stop", s.authed(s.handleStop))
@@ -373,6 +375,19 @@ func slotTexts(slots []Slot, id string) []string {
 // Copied fire/update query. Not the Test URL (that stays user=Ada).
 // YouTube fill keys are omitted when playlist or yt is already on the link.
 func placeholderQuery(texts []string, skipYT bool) string {
+	return placeholderPairs(texts, skipYT, func(k string) string {
+		return k + "=" + encQuery(sampleVar(k))
+	})
+}
+
+// Streamer.bot Fetch URL query. Values stay %name% (do not encode the percents).
+func placeholderSBQuery(texts []string, skipYT bool) string {
+	return placeholderPairs(texts, skipYT, func(k string) string {
+		return k + "=%" + k + "%"
+	})
+}
+
+func placeholderPairs(texts []string, skipYT bool, pair func(string) string) string {
 	seen := map[string]bool{}
 	var parts []string
 	for _, t := range texts {
@@ -382,10 +397,19 @@ func placeholderQuery(texts []string, skipYT bool) string {
 				continue
 			}
 			seen[k] = true
-			parts = append(parts, k+"="+encQuery(sampleVar(k)))
+			parts = append(parts, pair(k))
 		}
 	}
 	return strings.Join(parts, "&")
+}
+
+// Leftover Streamer.bot placeholder: %user% with no extra % inside.
+func leftoverPlaceholder(v string) bool {
+	if len(v) < 3 || v[0] != '%' || v[len(v)-1] != '%' {
+		return false
+	}
+	inner := v[1 : len(v)-1]
+	return inner != "" && !strings.Contains(inner, "%")
 }
 
 var reservedVar = map[string]bool{
@@ -631,6 +655,11 @@ func parseFire(r *http.Request) fireOpts {
 					opt.Volume = &i
 				}
 			}
+		}
+	}
+	for k, v := range opt.Vars {
+		if leftoverPlaceholder(v) {
+			delete(opt.Vars, k)
 		}
 	}
 	return opt

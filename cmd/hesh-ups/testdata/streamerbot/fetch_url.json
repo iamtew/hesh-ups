@@ -1,0 +1,7 @@
+{
+  "url": "http://127.0.0.1:18745/api/popup/%slot%",
+  "variableName": "heshUps",
+  "headers": {},
+  "parseAsJson": false,
+  "type": 1007
+}
