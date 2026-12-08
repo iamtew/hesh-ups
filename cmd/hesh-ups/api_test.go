@@ -1283,12 +1283,50 @@ func TestExclusiveKinds(t *testing.T) {
 	if res.StatusCode != 400 {
 		t.Fatal("none should 400", res.StatusCode)
 	}
-	res, _ = doJSON(t, "PUT", ts+"/api/slots/img", map[string]any{
+	res, b := doJSON(t, "PUT", ts+"/api/slots/img", map[string]any{
 		"id": "img", "label": "i", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
 		"media_kind": "image", "media_path": "", "playback": "once", "volume": 100, "enabled": true,
 	})
+	if res.StatusCode != 200 {
+		t.Fatal("image draft", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/img", nil)
 	if res.StatusCode != 400 {
-		t.Fatal("image without path", res.StatusCode)
+		t.Fatal("fire empty image", res.StatusCode, string(b))
+	}
+}
+
+func TestGroupSkipsEmptyMedia(t *testing.T) {
+	_, ts := testSrv(t)
+	doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true,
+	})
+	doJSON(t, "PUT", ts+"/api/slots/box-1", map[string]any{
+		"id": "box-1", "label": "pic", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "image", "media_path": "", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "box",
+	})
+	res, b := doJSON(t, "POST", ts+"/api/popup/box", nil)
+	if res.StatusCode != 400 {
+		t.Fatal("only empty media", res.StatusCode, string(b))
+	}
+	doJSON(t, "PUT", ts+"/api/slots/box-2", map[string]any{
+		"id": "box-2", "label": "t", "x": 10, "y": 10, "w": 80, "h": 40, "z": 1,
+		"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100,
+		"enabled": true, "parent_id": "box",
+	})
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/box", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	mem, _ := show["members"].([]any)
+	if len(mem) != 1 {
+		t.Fatalf("members %v", show["members"])
 	}
 }
 

@@ -132,10 +132,21 @@ func (s *Server) fireMedia(sl Slot, opt fireOpts, cur string) (string, int, stri
 	return path, 200, "", ""
 }
 
+func fileKind(kind string) bool {
+	switch kind {
+	case "image", "gif", "video", "audio":
+		return true
+	}
+	return false
+}
+
 func (s *Server) groupShowMembers(ctx context.Context, id string, vars map[string]string) ([]showMember, int, string, string) {
 	var members []showMember
 	for _, c := range s.childSlots(id) {
 		if !c.Enabled {
+			continue
+		}
+		if fileKind(c.MediaKind) && c.MediaPath == "" {
 			continue
 		}
 		members = append(members, s.memberPayload(ctx, c, vars))
@@ -155,6 +166,9 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	path, code, errKey, errMsg := s.fireMedia(sl, opt, sl.MediaPath)
 	if code != 200 {
 		return "", code, errKey, errMsg
+	}
+	if fileKind(sl.MediaKind) && path == "" {
+		return "", 400, "empty_slot", "empty slot"
 	}
 	vol := sl.Volume
 	if opt.Volume != nil {
@@ -480,15 +494,8 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 			return key, msg
 		}
 	}
-	switch sl.MediaKind {
-	case "text":
-		if sl.TextTemplate == "" {
-			return "empty_slot", "empty slot"
-		}
-	case "image", "gif", "video", "audio":
-		if sl.MediaPath == "" {
-			return "empty_slot", "empty slot"
-		}
+	if sl.MediaKind == "text" && sl.TextTemplate == "" {
+		return "empty_slot", "empty slot"
 	}
 	return "", ""
 }
