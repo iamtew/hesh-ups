@@ -118,6 +118,8 @@
         '<button type="button" class="icon-btn" data-act="copy-fire" title="Copy fire URL" aria-label="Copy fire URL">' + icon("link-f") + "</button>" +
         '<button type="button" class="icon-btn" data-act="copy-update" title="Copy update URL" aria-label="Copy update URL">' + icon("letter-t") + "</button>" +
         '<button type="button" class="icon-btn" data-act="copy-stop" title="Copy stop URL" aria-label="Copy stop URL">' + icon("link-s") + "</button>" +
+        '<button type="button" data-act="sb-copy">' + icon("copy") + " Copy Streamer.bot import</button>" +
+        '<button type="button" data-act="sb-save">' + icon("device-floppy") + " Save Streamer.bot import</button>" +
         "</span>";
       row.querySelector(".label").textContent = s.label || s.id;
       row.querySelector(".id").textContent = s.id;
@@ -201,9 +203,23 @@
       var abs = copied && window.heshPopupAbs(copied[key]);
       if (!abs) { setStatus("Copy failed"); return; }
       copyText(abs).then(function () { setStatus(label); }).catch(function () { setStatus("Copy failed"); });
+      return;
+    }
+    if (act === "sb-copy") {
+      if (window.heshCopySBImport) window.heshCopySBImport("slot", id);
+      return;
+    }
+    if (act === "sb-save") {
+      if (window.heshSaveSBImport) window.heshSaveSBImport("slot", id);
     }
   });
 
+  document.getElementById("btn-sb-copy").addEventListener("click", function () {
+    if (window.heshCopySBImport) window.heshCopySBImport("pack");
+  });
+  document.getElementById("btn-sb-save").addEventListener("click", function () {
+    if (window.heshSaveSBImport) window.heshSaveSBImport("pack");
+  });
   document.getElementById("btn-fire-all").addEventListener("click", function () {
     var ids = [];
     list.querySelectorAll(".row:not(.off)").forEach(function (row) {

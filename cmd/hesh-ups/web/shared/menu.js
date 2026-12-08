@@ -69,6 +69,49 @@
     }).catch(function () {});
   }
 
+  function errHTTP(r) {
+    return r.json().then(function (e) {
+      return (e && (e.message || e.error)) || r.statusText;
+    }).catch(function () {
+      return r.statusText;
+    });
+  }
+
+  window.heshCopySBImport = function (kind, id) {
+    var q = "?kind=" + encodeURIComponent(kind || "pack");
+    if (id) q += "&id=" + encodeURIComponent(id);
+    return fetch("/api/streamerbot/import" + q).then(function (r) {
+      if (!r.ok) return errHTTP(r).then(function (m) { throw new Error(m); });
+      return r.json();
+    }).then(function (d) {
+      if (!d || !d.import) throw new Error("import");
+      return copyText(d.import);
+    }).then(function () {
+      note("Copied Streamer.bot import");
+    }).catch(function (err) {
+      note((err && err.message) || "Copy failed");
+    });
+  };
+
+  window.heshSaveSBImport = function (kind, id) {
+    var body = { kind: kind || "pack" };
+    if (id) body.id = id;
+    return fetch("/api/streamerbot/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(function (r) {
+      if (!r.ok) return errHTTP(r).then(function (m) { throw new Error(m); });
+      return r.json();
+    }).then(function (d) {
+      if (d && d.cancelled) return;
+      if (d && d.ok) note("Saved Streamer.bot import");
+      else note("Save failed");
+    }).catch(function (err) {
+      note((err && err.message) || "Save failed");
+    });
+  };
+
   var copied = { composer: "Copied composer URL", triggers: "Copied triggers URL", overlay: "Copied overlay URL" };
 
   fileMenu.addEventListener("click", function (e) {
@@ -91,6 +134,16 @@
       copyText(location.origin + "/" + surface + "/").then(function () {
         note(copied[surface] || "Copied");
       }).catch(function () { note("Copy failed"); });
+      return;
+    }
+    if (btn.id === "file-sb-copy") {
+      hideMenu();
+      window.heshCopySBImport("pack");
+      return;
+    }
+    if (btn.id === "file-sb-save") {
+      hideMenu();
+      window.heshSaveSBImport("pack");
     }
   });
 
