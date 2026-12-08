@@ -1,6 +1,6 @@
 # HTTP
 
-You copy these links from [Triggers](triggers.md). You do not type them.
+You copy these links from [Triggers](triggers.md). You do not type them. Streamer.bot can also [Import](streamerbot.md) Fetch URL actions that use these same addresses.
 
 Fire a slot named `follow`, and fill `{user}` with Ada:
 
@@ -30,5 +30,9 @@ Anything after `?` can fill `{curly braces}` in the text. `{user}`, `{amount}`, 
 `{ticker}` is each `title by channel`, separated with a bullet. Composer **YouTube URL or ID** is the same thing when the link has no `playlist` or `yt`. Triggers copies that onto the fire URL. The playlist has to be public; there is no API key. If the fetch fails, the popup still shows and those words become `Could not load playlist. Is it public?` or `Could not load video`.
 
 If you set a token in Composer **Settings**, the link Triggers copies already includes it. Leave the token empty unless you want that.
+
+A leftover Streamer.bot `%name%` on the query is omitted. The overlay does not paint `%user%`.
+
+Use **Fetch URL**, not Open URL.
 
 The overlay Browser Source is optional setup. See [OBS](obs.md).
