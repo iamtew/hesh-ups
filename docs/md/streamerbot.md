@@ -2,16 +2,19 @@
 
 Hesh Ups writes a Streamer.bot **Import** for you. You do not Export from Streamer.bot, and you do not edit `data/actions.json`. The actions are **Fetch URL** (GET). Do not use **Open URL** — that opens a browser.
 
+This is only on **Triggers**. It is not in Settings (that is OBS and App). It is not in Composer. It is not on each Triggers row.
+
 **Save Streamer.bot import** is the reliable path. **Copy Streamer.bot import** is the same string for a small pack.
 
 ## Import
 
-1. In Triggers, **Streamer.bot import**. Pick **General pack** or **This slot**, then **Save Streamer.bot import** (or Copy).
-2. In Streamer.bot: **Import**. Drag the `.sb` file onto **Import String**, or paste the copied string. Update Streamer.bot first. If drag-drop does nothing, Streamer.bot may be **Run as administrator** — then open the `.sb` in Notepad, Select All, paste. Or do not run Streamer.bot as admin.
-3. Overwrite actions with the same names and ids. That **updates**. Fresh random ids would duplicate. Hesh Ups keeps the ids stable.
-4. Test Trigger on `Hesh Ups · Fire` (set `slot` first) or on that slot’s Fire action.
+1. Tray **Triggers**. On the bar, **Streamer.bot import**.
+2. Pick **General pack** (Fire, Update, Stop, Stop all) or **This slot** (that id, from the same list as the page, including dimmed rows).
+3. **Save Streamer.bot import**. Drag the `.sb` onto Streamer.bot **Import** → **Import String**. Or **Copy Streamer.bot import** and paste. Update Streamer.bot first. If drag-drop does nothing, Streamer.bot may be **Run as administrator** — then open the `.sb` in Notepad, Select All, paste. Or do not run Streamer.bot as admin.
+4. Overwrite actions with the same names and ids. That **updates**. Fresh random ids would duplicate. Hesh Ups keeps the ids stable.
+5. Test Trigger on `Hesh Ups · Fire` only after you Set Argument `slot` (the slot id). An empty `%slot%` in the path is a bad request. Or Test that slot’s Fire action from a **This slot** pack.
 
-If Import says the string is invalid, **Copy fire URL** still works. Paste that GET link into a Fetch URL you make by hand.
+If Import says the string is invalid, **Copy fire URL** on the Triggers row still works. Paste that GET link into a Fetch URL you make by hand. See [Triggers](triggers.md) and [HTTP](http.md).
 
 ## Your Follow (or bits) action
 
@@ -22,14 +25,14 @@ Keep the Twitch trigger on **your** action:
 1. Set Argument `slot` to the slot id (`follow`, …).
 2. **Run Action** `Hesh Ups · Fire`. Arguments copy into Run Action.
 
-Or import that slot’s pack and Run `Hesh Ups · follow · Fire` from your action. Still keep the Twitch trigger on your row.
+Or import **This slot** and Run `Hesh Ups · follow · Fire` from your action. Still keep the Twitch trigger on your row.
 
 Bits and donate: Set Argument `amount` from `%bits%` (or the field your platform uses). Chat text: Set Argument `message` from `%rawInput%` when you need it. `{user}` on the overlay is Streamer.bot `%user%` (display name). Login is `%userName%`.
 
 ## What the pack contains
 
-**General** (`hesh-ups.sb`): `Hesh Ups · Fire`, **Update**, **Stop**, **Stop all**. Fire and Update GET `{origin}/api/popup/%slot%` with `user`, `amount`, and `message`. Stop is token only.
+**General pack** (`hesh-ups.sb`): `Hesh Ups · Fire`, **Update**, **Stop**, **Stop all**. Fire and Update GET `{origin}/api/popup/%slot%` with `user`, `amount`, and `message`. Stop is token only.
 
-**Per-slot** (`hesh-ups-{id}.sb`): Fire / Update / Stop for that id. Query keys are only the `{placeholders}` in that slot’s text (a group includes members). A leftover `%name%` that Streamer.bot did not fill is dropped by Hesh Ups so the overlay never paints `%user%`.
+**This slot** (`hesh-ups-{id}.sb`): Fire / Update / Stop for that id. Query keys are only the `{placeholders}` in that slot’s text (a group includes members). A leftover `%name%` that Streamer.bot did not fill is dropped by Hesh Ups so the overlay never paints `%user%`.
 
 No C#, no commands, no auto-run. Fetch URL Variable Name is filled; parse JSON can stay off.

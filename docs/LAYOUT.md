@@ -155,7 +155,7 @@ docs/
 | `overview.md` | What it is, jobs, links |
 | `running.md` | Install, tray, Browser Source, OBS audio checkbox |
 | `composer.md` | Slots, templates, playback, Test |
-| `triggers.md` | Fire/stop list, copy trigger URLs |
+| `triggers.md` | Fire/stop list, copy trigger URLs, Streamer.bot import panel |
 | `streamerbot.md` | Streamer.bot Import string and `.sb` file |
 | `overlay.md` | Canvas, overlay page, WebSocket |
 | `themes.md` | Text themes, copy Base into the data folder |
