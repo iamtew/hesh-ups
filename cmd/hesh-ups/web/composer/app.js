@@ -526,6 +526,21 @@
     });
   }
 
+  function fileKind(kind) {
+    return kind === "image" || kind === "gif" || kind === "video" || kind === "audio";
+  }
+
+  function needsFile(s) {
+    return !!(s && fileKind(s.media_kind) && !s.media_path);
+  }
+
+  function addParent() {
+    var cur = slotById(sel);
+    if (cur && cur.media_kind === "group") return cur;
+    if (cur && cur.parent_id) return slotById(cur.parent_id);
+    return null;
+  }
+
   function fileDurationKind(kind) {
     return kind === "video" || kind === "audio" || kind === "gif";
   }
@@ -1440,6 +1455,7 @@
       if (s.parent_id) cls.push("child");
       if (sel && slotById(sel) && slotById(sel).parent_id === s.id) cls.push("host");
       if (!isOn(s) || (s.parent_id && !isOn(slotById(s.parent_id)))) cls.push("off");
+      if (needsFile(s)) cls.push("need-file");
       li.dataset.id = s.id;
       if (slotLive(s)) cls.push("live");
       li.className = cls.join(" ");
@@ -1455,6 +1471,7 @@
         '<span class="pip" style="background:' + esc(markOf(s)) + '"></span>' +
         icon(kindIcon(s)) + '<span class="layer-name"></span>';
       row.querySelector(".layer-name").textContent = s.label || s.id;
+      if (needsFile(s)) row.title = "Pick a file";
       row.addEventListener("click", function (e) {
         if (layerDragMoved) { layerDragMoved = false; return; }
         if (e.target.closest("[data-eye]")) {
@@ -1509,7 +1526,7 @@
     boxes.innerHTML = "";
     ordered.forEach(function (s) { addBox(s, boxes); });
     var ae = document.activeElement;
-    var typing = ae && inspector.contains(ae) && ae.id !== "f-kind" && ae.id !== "f-file" &&
+    var typing = ae && inspector.contains(ae) && ae.id !== "f-file" &&
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
     if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
     var cur = slotById(sel);
@@ -1519,11 +1536,17 @@
     document.getElementById("del-slot").disabled = !cur;
     var on = !!cur;
     var fire = on && !cur.parent_id;
-    ["f-save", "f-test", "f-update", "f-stop"].forEach(function (id) {
-      document.getElementById(id).disabled = !on;
-    });
+    var fileReady = !needsFile(cur);
+    document.getElementById("f-save").disabled = !on;
+    document.getElementById("f-stop").disabled = !on;
+    document.getElementById("f-test").disabled = !on || !fileReady;
+    document.getElementById("f-update").disabled = !on || !fileReady;
     document.getElementById("f-copy").disabled = !fire;
     document.getElementById("f-copy-update").disabled = !fire;
+    var inGroup = !!addParent();
+    document.querySelectorAll("[data-add-kind]").forEach(function (btn) {
+      btn.disabled = inGroup && btn.getAttribute("data-add-kind") === "confetti";
+    });
   }
 
   var INSP_OPEN_KEY = "hesh-ups-insp";
@@ -1793,15 +1816,12 @@
     } else if (child) {
       html += '<button type="button" class="where member" id="f-parent">In group · ' + esc((parent && (parent.label || parent.id)) || s.parent_id) + "</button>";
     }
-    var kindOpts = '<option value="text">text</option><option value="image">image</option><option value="gif">gif</option><option value="video">video</option><option value="audio">audio</option><option value="confetti">confetti</option>';
     var curMark = markOf(s);
     var sw = "";
     MARKS.forEach(function (c) {
       sw += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
     });
-    var slotInner = kind === "group" ? "" : "<label>Type <select id=\"f-kind\">" + kindOpts + "</select></label>";
     html += inspSec("slot", "Slot",
-      slotInner +
       '<label>Label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
       '<label>Id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
       '<div class="mark-row">Color <button type="button" class="insp-reset" data-reset="color" title="Reset" aria-label="Reset Color">' + icon("refresh") + "</button></div>" +
@@ -1841,7 +1861,8 @@
         '<p class="muted">Size is the max; ticker fills the box height and scrolls long lines</p>', false);
     }
     if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
-      var mediaInner = '<label class="file-drop">File <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>' +
+      var mediaInner = (needsFile(s) ? '<p class="muted">Pick a file</p>' : "") +
+        '<label class="file-drop">File <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>' +
         '<label>Existing <select id="f-media"></select></label>';
       if (kind === "video" || kind === "audio") {
         mediaInner += '<label>Playback <select id="f-play"><option>once</option><option>loop</option></select></label>' +
@@ -1906,8 +1927,6 @@
             : "Canvas pixels. A higher On top number draws in front."))) + "</p>", false);
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
-    var kindEl = document.getElementById("f-kind");
-    if (kindEl) kindEl.value = kind;
     var play = document.getElementById("f-play");
     if (play) play.value = s.playback || "once";
     var lk = s.look || {};
@@ -2015,7 +2034,7 @@
         }
       }
     }
-    var kind = val("f-kind", s.media_kind);
+    var kind = s.media_kind || "text";
     var body = {
       id: nid,
       label: label,
@@ -2185,6 +2204,7 @@
     if (!t.closest) return;
     if (!t.closest("#font-pop") && t.id !== "f-font-btn") closeFontPop();
     if (!t.closest("#color-pop") && !t.closest(".color-swatch")) closeColorPop();
+    if (!t.closest("#add-slot-menu") && t.id !== "add-slot") closeAddMenu();
   });
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== "s") return;
@@ -2267,7 +2287,7 @@
     if (e.target.id === "f-id") return;
     if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
     var field = syncSlider(e.target);
-    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-kind": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
+    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1 };
@@ -2276,17 +2296,6 @@
     if (!s) return;
     var body = readForm(s);
     if (!body) return;
-    if (field === "f-kind") {
-      if (body.media_kind === "text" && !body.text_template) body.text_template = "New slot";
-      if (body.media_kind !== "text") body.text_template = "";
-      if (body.media_kind === "text" || body.media_kind === "group") body.media_path = "";
-      var needsFile = body.media_kind === "image" || body.media_kind === "gif" || body.media_kind === "video" || body.media_kind === "audio";
-      if (needsFile && !body.media_path) {
-        s.media_kind = body.media_kind;
-        paintInspector();
-        return;
-      }
-    }
     applyInspectorPreview();
     persist(s, body).catch(function () {});
   });
@@ -2431,11 +2440,18 @@
     render();
   });
 
-  document.getElementById("add-slot").addEventListener("click", function () {
-    var cur = slotById(sel);
-    var parent = null;
-    if (cur && cur.media_kind === "group") parent = cur;
-    else if (cur && cur.parent_id) parent = slotById(cur.parent_id);
+  var addSlotBtn = document.getElementById("add-slot");
+  var addSlotMenu = document.getElementById("add-slot-menu");
+
+  function closeAddMenu() {
+    addSlotMenu.hidden = true;
+    addSlotBtn.setAttribute("aria-expanded", "false");
+  }
+
+  function addSlot(kind) {
+    closeAddMenu();
+    if (kind === "confetti" && addParent()) return;
+    var parent = kind === "confetti" ? null : addParent();
     var label = freshSlotLabel();
     var id, x, y, w, h, z, parentId, dur;
     if (parent) {
@@ -2462,8 +2478,11 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: id, label: label, x: x, y: y, w: w, h: h, z: z,
-        media_kind: "text", media_path: "", text_template: "New slot", playback: "once",
-        duration_ms: dur, volume: 100, enabled: true, parent_id: parentId, theme: "base",
+        media_kind: kind, media_path: "",
+        text_template: kind === "text" ? "New slot" : "",
+        playback: "once",
+        duration_ms: dur, volume: 100, enabled: true, parent_id: parentId,
+        theme: kind === "text" ? "base" : "plain",
         look: { mark: nextMark() },
         collection_id: state.collection && state.collection.id,
       }),
@@ -2472,7 +2491,25 @@
       sel = id;
       return load();
     });
+  }
+
+  addSlotBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var open = addSlotMenu.hidden;
+    if (open) {
+      addSlotMenu.hidden = false;
+      addSlotBtn.setAttribute("aria-expanded", "true");
+    } else {
+      closeAddMenu();
+    }
   });
+  function onAddKindClick(e) {
+    var b = e.target.closest("[data-add-kind]");
+    if (!b || b.disabled) return;
+    addSlot(b.getAttribute("data-add-kind"));
+  }
+  addSlotMenu.addEventListener("click", onAddKindClick);
+  document.getElementById("layer-add").addEventListener("click", onAddKindClick);
   document.getElementById("group-slot").addEventListener("click", groupSelected);
   document.getElementById("ungroup-slot").addEventListener("click", ungroupSelected);
   document.getElementById("dup-slot").addEventListener("click", function () {
@@ -2588,6 +2625,10 @@
     if ((fontPop && !fontPop.hidden) || (colorPop && !colorPop.hidden)) {
       closeFontPop();
       closeColorPop();
+      return;
+    }
+    if (addSlotMenu && !addSlotMenu.hidden) {
+      closeAddMenu();
       return;
     }
     if (!textOverlay.hidden) {

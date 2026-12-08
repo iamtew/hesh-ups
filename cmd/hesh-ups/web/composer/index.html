@@ -253,12 +253,40 @@
               <button type="button" id="del-slot" title="Trash" aria-label="Trash" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-trash"></use></svg>
               </button>
-              <button type="button" id="add-slot" aria-label="Add slot">
+              <button type="button" id="add-slot" aria-label="Add slot" aria-haspopup="true" aria-expanded="false" aria-controls="add-slot-menu">
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-plus"></use></svg>
               </button>
+              <div id="add-slot-menu" hidden>
+                <button type="button" data-add-kind="text"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-letter-t"></use></svg> text</button>
+                <button type="button" data-add-kind="image"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-photo"></use></svg> image</button>
+                <button type="button" data-add-kind="gif"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-gif"></use></svg> gif</button>
+                <button type="button" data-add-kind="video"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-movie"></use></svg> video</button>
+                <button type="button" data-add-kind="audio"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-volume"></use></svg> audio</button>
+                <button type="button" data-add-kind="confetti"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-confetti"></use></svg> confetti</button>
+              </div>
             </span>
           </div>
           <ul id="layer-list"></ul>
+          <div id="layer-add">
+            <button type="button" data-add-kind="text" title="text" aria-label="text">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-letter-t"></use></svg>
+            </button>
+            <button type="button" data-add-kind="image" title="image" aria-label="image">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-photo"></use></svg>
+            </button>
+            <button type="button" data-add-kind="gif" title="gif" aria-label="gif">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-gif"></use></svg>
+            </button>
+            <button type="button" data-add-kind="video" title="video" aria-label="video">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-movie"></use></svg>
+            </button>
+            <button type="button" data-add-kind="audio" title="audio" aria-label="audio">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-volume"></use></svg>
+            </button>
+            <button type="button" data-add-kind="confetti" title="confetti" aria-label="confetti">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-confetti"></use></svg>
+            </button>
+          </div>
           <div id="layer-actions">
             <div class="row">
               <button type="button" id="f-save" disabled>
