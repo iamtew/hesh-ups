@@ -500,6 +500,7 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #inspector #f-palette-add { margin: 0; padding: 4px; }
 .hint { position: absolute; color: var(--muted); display: flex; align-items: center; gap: 0.35em; }
+body.admin.grabbing, body.admin.grabbing * { cursor: grabbing !important; }
 #down-banner {
   position: fixed; inset: 0; z-index: 50;
   background: rgba(0, 0, 0, 0.5);

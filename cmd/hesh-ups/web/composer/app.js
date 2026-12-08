@@ -1490,7 +1490,7 @@
     setObsPill(state);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
     document.getElementById("btn1080").className = state.canvas.w === 1920 ? "sel" : "";
-    hint.style.display = state.slots.length ? "none" : "block";
+    hint.hidden = state.slots.length > 0;
     stage.style.setProperty("--canvas-w", String(state.canvas.w));
     stage.style.setProperty("--canvas-h", String(state.canvas.h));
     paintGrid();
@@ -2450,10 +2450,15 @@
     if (li) li.classList.add(t.after ? "drop-after" : "drop-before");
   }
 
+  function setGrab(on) {
+    document.body.classList.toggle("grabbing", !!on);
+  }
+
   function endLayerDrag(e) {
     if (!layerDrag) return;
     var job = layerDrag;
     layerDrag = null;
+    setGrab(false);
     var t = job.on ? dropTarget(e.clientY, job.id) : null;
     clearDropMarks();
     if (t) moveLayer(job.id, t.parentId, t.index);
@@ -2479,6 +2484,7 @@
       if (Math.abs(e.clientX - layerDrag.x) < 4 && Math.abs(e.clientY - layerDrag.y) < 4) return;
       layerDrag.on = true;
       layerDragMoved = true;
+      setGrab(true);
     }
     showDrop(layerDrag.id, dropTarget(e.clientY, layerDrag.id));
   });
@@ -2486,6 +2492,7 @@
   list.addEventListener("pointercancel", function () {
     layerDrag = null;
     layerDragMoved = false;
+    setGrab(false);
     clearDropMarks();
     render();
   });
@@ -2586,6 +2593,10 @@
   }
 
   addSlotBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    openAdd();
+  });
+  hint.addEventListener("click", function (e) {
     e.stopPropagation();
     openAdd();
   });
@@ -2875,6 +2886,7 @@
       drag.fixed = handle === "edge-a" ? normDeg(lk.aim + lk.spread / 2) : normDeg(lk.aim - lk.spread / 2);
     }
     box.setPointerCapture(ev.pointerId);
+    setGrab(handle === "move");
     render();
     var again = boxes.querySelector('.box[data-id="' + sel + '"]');
     if (again) again.setPointerCapture(ev.pointerId);
@@ -2986,7 +2998,12 @@
       }
     }
   });
+  boxes.addEventListener("pointercancel", function () {
+    setGrab(false);
+    drag = null;
+  });
   boxes.addEventListener("pointerup", function () {
+    setGrab(false);
     if (!drag) return;
     var s = slotById(sel);
     drag = null;
