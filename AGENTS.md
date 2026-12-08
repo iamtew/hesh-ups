@@ -26,3 +26,5 @@ A live check is only the tray already on `http://127.0.0.1:18745`. Health up →
 No `internal/` until a second binary exists. Overlay/composer/triggers stay embedded (`//go:embed all:web`). Text themes may also be read from the data dir `themes\` folder. Pages stay `docs/` on `master`.
 
 Where work runs: [docs/SPEC.md](docs/SPEC.md). Product rules stay in Go. Pages paint and take input.
+
+Streamer.bot **Import** is generated over HTTP (`/api/streamerbot/import`, `/api/streamerbot/save`). Not a plugin. Do not write Streamer.bot `data/actions.json`. Encode is `SBAE` + gzip(JSON) + Base64; Fetch URL only; stable GUIDs. Do not exec Streamer.bot in `go test`.

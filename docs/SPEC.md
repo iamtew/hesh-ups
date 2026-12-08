@@ -26,7 +26,7 @@ hesh-ups is a **named, laid-out overlay**. Streamer.bot (or anything that can hi
 | Who | Job |
 | --- | --- |
 | Operator | Lay out a 1080 (or custom) overlay once in the composer **plot**: drag named boxes, pick a **type**, pick files or write a text template and theme, group media with text in a container, set play-once or loop, optional max duration. Boxes are outlines until selected (**preview**, sample fill) or fired (**program**, olive live mark). |
-| Operator | Open tray **Triggers** to fire/stop every top-level slot and copy its trigger URLs into Streamer.bot / Stream Deck HTTP / a browser. Group members are not fireable. |
+| Operator | Open tray **Triggers** to fire/stop every top-level slot, copy its trigger URLs, and **Copy** / **Save Streamer.bot import** (general pack or that slot). Group members are not fireable. |
 | Operator | Open tray **Overlay preview** to see program (empty until fire). OBS stays transparent; the tray/browser window uses a dim studio navy so the popup is visible. |
 | Operator | Test-fire a slot from the composer (same URL as production), including sample `{user}` text. |
 | Operator | Add **one** transparent Browser Source the size of the canvas (Composer **Create / update Browser Source**, or by hand in OBS) and be done. Audio is routed into OBS (`reroute_audio`). Optional: **Match OBS** so the plot uses OBS canvas pixels; pick which scenes get the source and **Front** / **Back** on the stack. |
@@ -41,7 +41,7 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 ## Out of product (different apps)
 
 - Linux / macOS.
-- Twitch, Stream Deck, or Streamer.bot **plugins** (HTTP URLs are the integration).
+- Twitch, Stream Deck, or Streamer.bot **plugins**. HTTP URLs and a generated Streamer.bot **Import** (string / `.sb` file) are the integration. Do not write Streamer.bot’s `data` folder. Do not emit C# sub-actions.
 - Parsing chat, TTS, donations, goals, chat boxes.
 - Driving OBS Media Sources (sound/video play in the HTML overlay).
 - OBS hotkeys / vendor requests to fire popups.
@@ -56,7 +56,7 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 | Systray | Exit; **Composer**, **Triggers**, and **Overlay preview** each open that WebView; OBS connected/disconnected. Menu items use vendored Tabler icons (`.ico`). |
 | Overlay page | `GET /overlay/` — SPA, 100% canvas, **embedded in the exe**. Transparent in OBS; studio navy in tray/browser preview. |
 | Composer | `GET /composer/` — plot stage + OBS. Same embed. |
-| Triggers | `GET /triggers/` — fire/stop/copy-URL list of top-level slots. Same embed. `/board/` 301s here. |
+| Triggers | `GET /triggers/` — fire/stop/copy-URL list of top-level slots, plus Copy / Save Streamer.bot import. Same embed. `/board/` 301s here. |
 | HTTP API | Fire/stop, state, health, OBS source helper. Bind `127.0.0.1`. |
 | Overlay WebSocket | `GET /ws` (upgrade) — server pushes events to overlay clients. |
 | obs-websocket client | JSON to local OBS. |
@@ -67,7 +67,7 @@ A tray click is **Open window** (WebView). **Open in browser** is in the Compose
 
 The Go server is the product. Composer, Triggers, and Overlay are the desk: they paint and take input. They do not own a second copy of a rule.
 
-A rule that must match for Streamer.bot, the overlay, and both windows lives in Go. The page reads the result (`/api/state`, fire, save). That includes slot checks, template fill, YouTube classification, durations, and the trigger URLs the operator copies.
+A rule that must match for Streamer.bot, the overlay, and both windows lives in Go. The page reads the result (`/api/state`, fire, save, Streamer.bot import). That includes slot checks, template fill, YouTube classification, durations, trigger URLs, and Import payloads.
 
 A page keeps what only a browser can do: drag and snap, measured text fit and ticker, theme pixels, video and audio playback and ended, telling OBS Browser Source from a tray preview, clipboard.
 
@@ -335,7 +335,9 @@ All JSON responses are objects. Unknown slot → `404` `{"error":"unknown_slot",
 
 If `token` is non-empty, fire/update/stop/stop_all require `Authorization: Bearer <token>` **or** query `?token=`. That is the URL you paste into other software. Health, state, slot CRUD, collection CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not (bind is localhost; WebView is not an auth client). Empty token = all open on localhost.
 
-GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot “open URL” works.
+GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot **Fetch URL** (GET) works. Do not tell operators to use Open URL (that opens a browser).
+
+A fire/update query or JSON value that is a leftover Streamer.bot placeholder (`%name%` with no extra `%` inside) is omitted. It does not fill the overlay.
 
 ### Health and state
 
@@ -428,6 +430,31 @@ Fire responses: `{"ok": true, "id": "follow", "visible": true, "text": "Thanks A
 
 Example: `GET /api/popup/follow?user=Ada&amount=1` with template `Thanks {user}!` → overlay text `Thanks Ada!`.  
 Update that graphic: `GET /api/popup/follow/update?user=Bea`.
+
+### Streamer.bot Import
+
+Generated on demand. Not stored. Not on `/api/state`. **Fetch URL** GET only (type `1007`). No C#, commands, timers, websocket clients, or triggers on the imported actions. `autoRunAction` is null. Group name `Hesh Ups`. Filenames `hesh-ups.sb` and `hesh-ups-{id}.sb`.
+
+Encode: ASCII `SBAE` + gzip of pretty JSON (`\r\n`, `"weight": 0.0`) + standard Base64. Envelope `version` 10, `exportedFrom` `0.2.4`, `minimumVersion` `0.2.4`. Action and sub-action ids are **stable** (SHA-1 UUID v5 from a fixed namespace): re-import overwrites, it does not duplicate. Per-slot ids include the slot id. Do not mint a new GUID on each Copy.
+
+`GET /api/streamerbot/import?kind=pack|slot&id=` → `{"filename","import"}`. `kind=slot` needs `id` (top-level fireable). Member or unknown → `404` `unknown_slot`. Missing `kind` → `400`.
+
+`POST /api/streamerbot/save` JSON `{"kind":"pack"}` or `{"kind":"slot","id":"follow"}` → Windows Save As (`*.sb`). Wrote → `{"ok":true}`. Cancel → `{"ok":false,"cancelled":true}`. Same 400/404 as GET.
+
+**General pack** (Copy/Save with no slot):
+
+| Action | Fetch URL |
+|---|---|
+| `Hesh Ups · Fire` | `{origin}/api/popup/%slot%?user=%user%&amount=%amount%&message=%message%` plus `token` when set |
+| `Hesh Ups · Update` | `.../api/popup/%slot%/update` same query |
+| `Hesh Ups · Stop` | `.../api/popup/%slot%/stop` token only |
+| `Hesh Ups · Stop all` | `{origin}/api/popup/stop_all` token only |
+
+**Per-slot pack:** `Hesh Ups · {id} · Fire` / `Update` / `Stop`. Path uses that id (no `%slot%`). Fire/update query lists `{placeholders}` from that slot’s text (group: parent then members by id), mapped `{user}`→`%user%`, `{amount}`→`%amount%`, `{message}`→`%message%`, other `{name}`→`%name%`. Skip YouTube fill names when `playlist`/`yt` is on the link. Token first when set.
+
+Do not attach Twitch/Kick/Deck **triggers** to these imported actions if the operator will re-import (overwrite clears those triggers). Their Follow action: Set Argument `slot` → Run Action `Hesh Ups · Fire`.
+
+Implementer: freeze Fetch URL field names in `cmd/hesh-ups/testdata/streamerbot/`. If a Streamer.bot major rejects Import, update that shape. Copy fire URL stays the fallback. Do not exec Streamer.bot in `go test`. Do not write `data/actions.json`.
 
 ### Composer CRUD
 
@@ -571,7 +598,7 @@ Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`, plus
 
 List **top-level** slots only (a group is one row; members are not fireable). Disabled slots stay on the list, dimmed; Fire still 404s.
 
-Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Copy fire and Copy stop are link icons marked **F** and **S**. Labels do not swap. Fire, Update, and Stop POST that row’s `links.fire`, `links.update`, and `links.stop`. Copy uses `links.copy_fire`, `links.copy_update`, and `links.copy_stop`. Header **Fire all** POSTs each enabled row’s `links.fire`. **Stop all** POSTs state `stop_all`. They are two buttons, not a toggle. No Update all. Status line for copy/fire/update/stop/errors. Poll `/api/state` (~2s). Composer Layers Test / Update / Stop / copy stays.
+Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**, **Copy Streamer.bot import**, **Save Streamer.bot import**. Copy fire and Copy stop are link icons marked **F** and **S**. Labels do not swap. Fire, Update, and Stop POST that row’s `links.fire`, `links.update`, and `links.stop`. Copy uses `links.copy_fire`, `links.copy_update`, and `links.copy_stop`. Row Streamer.bot buttons GET/POST that slot pack. Header **Fire all** POSTs each enabled row’s `links.fire`. **Stop all** POSTs state `stop_all`. Header **Copy Streamer.bot import** / **Save Streamer.bot import** are the general pack. They are not a toggle. No Update all. Status line for copy/fire/update/stop/errors (`Copied Streamer.bot import` / `Saved Streamer.bot import`). Poll `/api/state` (~2s). Composer Layers Test / Update / Stop / copy stays; selected top-level slot also has Copy/Save Streamer.bot import. File menu on Composer and Triggers: general pack Copy/Save.
 
 If polling fails, a full-window down banner: application not running.
 

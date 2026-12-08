@@ -133,6 +133,7 @@ docs/
     triggers.md
     overlay.md
     http.md
+    streamerbot.md
     obs.md
     credits.md            # vendored third-party notices (Pages)
   vendor/                 # marked + tabler subset + fonts; MUST NOT be CDN-only
@@ -155,6 +156,7 @@ docs/
 | `running.md` | Install, tray, Browser Source, OBS audio checkbox |
 | `composer.md` | Slots, templates, playback, Test |
 | `triggers.md` | Fire/stop list, copy trigger URLs |
+| `streamerbot.md` | Streamer.bot Import string and `.sb` file |
 | `overlay.md` | Canvas, overlay page, WebSocket |
 | `themes.md` | Text themes, copy Base into the data folder |
 | `http.md` | Trigger URLs, token, hide |
@@ -178,8 +180,11 @@ cmd/hesh-ups/
   tray.go
   hub.go
   slots.go
+  streamerbot.go          # Streamer.bot Import encode + pack
+  streamerbot_save_windows.go
   *_test.go
   testdata/
+    streamerbot/          # Fetch URL shape freeze
   icon.ico                  # derived: just icon-app
   rsrc_windows_amd64.syso   # derived: exe PE icon
   icons/                    # Tabler tray .ico (subset; see docs/md/credits.md)
