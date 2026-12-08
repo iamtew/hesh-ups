@@ -260,6 +260,13 @@
       sbSlot.disabled = sbKind() !== "slot" || sbRows.length === 0;
     });
   });
+  document.getElementById("empty-composer").addEventListener("click", function () {
+    fetch("/api/view/open", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ surface: "composer" }),
+    }).catch(function () {});
+  });
   document.getElementById("btn-sb").addEventListener("click", openSB);
   document.getElementById("sb-close").addEventListener("click", closeSB);
   sbOverlay.addEventListener("click", function (e) {
