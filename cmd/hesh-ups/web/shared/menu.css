@@ -80,3 +80,22 @@
 #obs-scenes label { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
 .settings-actions { display: flex; gap: 8px; margin: 12px 0; }
 .settings-actions button { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; }
+.settings-foot {
+  flex: none; display: flex; justify-content: flex-end; gap: 8px;
+  padding: 10px 14px; border-top: 1px solid var(--line);
+}
+.settings-foot button { width: auto; margin: 0; padding: 8px 16px; }
+#settings-ok { color: var(--accent); border-color: var(--accent); }
+#ask-overlay { z-index: 46; padding: 24px; }
+#ask-panel {
+  width: min(420px, 100%);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 12px 40px #000a;
+}
+.ask-body { padding: 16px 18px 18px; }
+#ask-field { display: block; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+#ask-input {
+  width: 100%; margin-top: 6px; background: #222; color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; font: inherit;
+}
+#ask-overlay .settings-actions { justify-content: flex-end; margin-bottom: 0; }

@@ -282,14 +282,22 @@
     list.querySelectorAll(".row:not(.off)").forEach(function (row) {
       ids.push(row.dataset.id);
     });
-    Promise.all(ids.map(function (id) {
-      var links = linksOf(id);
-      if (!links || !links.fire) return Promise.reject(new Error("links"));
-      return window.heshPopupPost(links.fire);
-    })).then(function () {
-      setStatus(ids.length ? "Fired all" : "Nothing to fire");
-      return load();
-    }).catch(function () { setStatus("Fire all failed"); });
+    if (!ids.length) { setStatus("Nothing to fire"); return; }
+    window.heshAsk({
+      title: "Fire all",
+      message: "Fire all? Every slot that is on will show.",
+      ok: "Fire all",
+    }).then(function (yes) {
+      if (!yes) return;
+      Promise.all(ids.map(function (id) {
+        var links = linksOf(id);
+        if (!links || !links.fire) return Promise.reject(new Error("links"));
+        return window.heshPopupPost(links.fire);
+      })).then(function () {
+        setStatus("Fired all");
+        return load();
+      }).catch(function () { setStatus("Fire all failed"); });
+    });
   });
 
   document.getElementById("btn-stop-all").addEventListener("click", function () {

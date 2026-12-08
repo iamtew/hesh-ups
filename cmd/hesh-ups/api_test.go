@@ -2244,6 +2244,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(menu, "heshCopySBImport") {
 		t.Fatal("desk must GET Streamer.bot import")
 	}
+	if strings.Contains(menu, "window.confirm") || strings.Contains(menu, "window.prompt") || !strings.Contains(menu, "heshAsk") {
+		t.Fatal("name and delete use the in-app dialog")
+	}
+	if !strings.Contains(html, `id="settings-ok"`) || !strings.Contains(html, `id="settings-cancel"`) || !strings.Contains(trig, `id="settings-ok"`) {
+		t.Fatal("settings OK commits and Cancel discards")
+	}
+	if !strings.Contains(menu, "discardSettings") || strings.Contains(menu, "function closeSettings") {
+		t.Fatal("settings Cancel must not save")
+	}
+	if !strings.Contains(trigJS, "Fire all? Every slot that is on will show.") {
+		t.Fatal("Fire all asks first")
+	}
 	if !strings.Contains(html, `id="dup-slot"`) || !strings.Contains(html, `id="del-slot"`) {
 		t.Fatal("Duplicate and Trash live on Layers")
 	}

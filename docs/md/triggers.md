@@ -4,14 +4,14 @@ Open it from the tray while you are live: click **Triggers**. The brand menu is 
 
 This is the list of every top-level slot in the collection that is on. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here. Open **Streamer.bot import** on this bar so Streamer.bot can Fire and Stop. See [Streamer.bot](streamerbot.md). **Copy fire URL** is the fallback.
 
-**Collection** on the bar is that set. Picking another name runs **Stop all**, then this list is the other set. If a popup is on air, it asks first. The same trigger name can exist in two collections; Fire hits the one that is on. The brand menu matches Composer: **New collection**, **Duplicate collection**, **Rename collection**, **Delete collection**. New and Duplicate do not switch. Delete of the one that is on switches to another collection. The last one stays.
+**Collection** on the bar is that set. Picking another name runs **Stop all**, then this list is the other set. If a popup is on air, it asks in the app first. Delete collection asks too. The same trigger name can exist in two collections; Fire hits the one that is on. The brand menu matches Composer: **New collection**, **Duplicate collection**, **Rename collection**, **Delete collection**. New and Duplicate do not switch. Delete of the one that is on switches to another collection. The last one stays.
 
 | Control | What it does |
 | --- | --- |
 | **Fire** | Shows that slot, with the sample name Ada (same as Composer **Fire**). Fire it again while it is up and it starts over. It does not toggle off. A banner (blank duration in Composer) uses this same button. |
 | **Update** | Changes the words (Ada sample) without taking it off. Does nothing useful if it is not already up (the app says it is not visible). |
 | **Stop** | Takes that slot down, including a banner that would otherwise stay. The buttons stay Fire, Update, and Stop. They do not swap. |
-| **Fire all** | Fires every slot that is turned on, with Ada. |
+| **Fire all** | Asks first, then fires every slot that is turned on, with Ada. |
 | **Stop all** | Clears everything. Two buttons, not one toggle. No Update all. |
 | **Streamer.bot import** | The operator path. Opens a panel. **General pack** is Fire, Update, Stop, and Stop all. **This slot** bakes in that id (the same list as this page). Then **Copy Streamer.bot import** or **Save Streamer.bot import**. Save writes a `.sb` to drag onto Streamer.bot Import. See [Streamer.bot](streamerbot.md). |
 | **Copy fire URL** / **Copy update URL** / **Copy stop URL** | Fallback for Stream Deck, Mix It Up, or if Import fails. Fire is the link icon marked **F**. Stop is the same icon marked **S**. If you set a token in Settings, the link already includes it. Fire and update include a sample for each `{name}` in the text (a group includes its members): `user` is Ada, `amount` is 500, `message` is hello-there, and any other name is a stable two-word sample. Replace those with what the bot should send. Stop does not include them. The Fire button still uses Ada only. If the slot has a YouTube URL or ID, the paste includes `playlist` or `yt`, and does not also fill the words that fetch provides. |

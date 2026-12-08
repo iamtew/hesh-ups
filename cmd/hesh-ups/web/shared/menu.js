@@ -24,6 +24,69 @@
   var settingsOverlay = document.getElementById("settings-overlay");
   if (!fileMenu || !btnFile) return;
 
+  // Name and confirm stay in the app. WebView prompt/confirm shows the localhost URL.
+  var askOverlay = document.createElement("div");
+  askOverlay.id = "ask-overlay";
+  askOverlay.className = "blur-overlay";
+  askOverlay.hidden = true;
+  askOverlay.innerHTML =
+    '<div id="ask-panel" role="dialog" aria-modal="true" aria-labelledby="ask-title">' +
+      '<div class="settings-head"><span id="ask-title"></span>' +
+      '<button type="button" id="ask-x" aria-label="Cancel">' +
+      '<svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-x"></use></svg></button></div>' +
+      '<div class="ask-body"><p id="ask-msg" class="settings-hint"></p>' +
+      '<label id="ask-field">Name <input id="ask-input" type="text" spellcheck="false" autocomplete="off" /></label>' +
+      '<div class="settings-actions"><button type="button" id="ask-cancel">Cancel</button>' +
+      '<button type="button" id="ask-ok">OK</button></div></div></div>';
+  document.body.appendChild(askOverlay);
+
+  function finishAsk(val) {
+    var done = askOverlay._finish;
+    askOverlay._finish = null;
+    askOverlay.hidden = true;
+    if (done) done(val);
+  }
+
+  window.heshAsk = function (opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      if (askOverlay._finish) finishAsk(null);
+      document.getElementById("ask-title").textContent = opts.title || "";
+      var msg = document.getElementById("ask-msg");
+      msg.textContent = opts.message || "";
+      msg.hidden = !opts.message;
+      var field = document.getElementById("ask-field");
+      var input = document.getElementById("ask-input");
+      field.hidden = !opts.field;
+      input.value = opts.field ? (opts.value || "") : "";
+      document.getElementById("ask-ok").textContent = opts.ok || "OK";
+      askOverlay._finish = resolve;
+      askOverlay.hidden = false;
+      if (opts.field) {
+        input.focus();
+        input.select();
+      } else {
+        document.getElementById("ask-ok").focus();
+      }
+    });
+  };
+
+  document.getElementById("ask-ok").addEventListener("click", function () {
+    var field = document.getElementById("ask-field");
+    if (!field.hidden) finishAsk(document.getElementById("ask-input").value);
+    else finishAsk(true);
+  });
+  document.getElementById("ask-cancel").addEventListener("click", function () { finishAsk(null); });
+  document.getElementById("ask-x").addEventListener("click", function () { finishAsk(null); });
+  askOverlay.addEventListener("click", function (e) {
+    if (e.target === askOverlay) finishAsk(null);
+  });
+  document.getElementById("ask-input").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    document.getElementById("ask-ok").click();
+  });
+
   function note(msg) {
     if (window.heshStatus) window.heshStatus(msg);
   }
@@ -224,27 +287,44 @@
       var prev = activeCollection.id;
       if (!next || next === prev) return;
       var label = colSel.options[colSel.selectedIndex] ? colSel.options[colSel.selectedIndex].textContent : next;
-      if (collectionLive && !window.confirm("Switch to " + label + "? Popups on air will stop.")) {
-        colSel.value = prev;
+      if (!collectionLive) {
+        collectionCall("/api/collections/" + encodeURIComponent(next) + "/activate", "POST");
         return;
       }
-      collectionCall("/api/collections/" + encodeURIComponent(next) + "/activate", "POST");
+      window.heshAsk({
+        title: "Switch collection",
+        message: "Switch to " + label + "? Popups on air will stop.",
+        ok: "Switch",
+      }).then(function (yes) {
+        if (!yes) {
+          colSel.value = prev;
+          return;
+        }
+        collectionCall("/api/collections/" + encodeURIComponent(next) + "/activate", "POST");
+      });
     });
   }
   document.getElementById("file-col-new").addEventListener("click", function () {
     hideMenu();
-    var label = window.prompt("Collection name");
-    if (label == null || !String(label).trim()) return;
-    collectionCall("/api/collections", "POST", { label: String(label).trim() });
+    window.heshAsk({ title: "New collection", field: true, ok: "Create" }).then(function (label) {
+      if (label == null || !String(label).trim()) return;
+      collectionCall("/api/collections", "POST", { label: String(label).trim() });
+    });
   });
   document.getElementById("file-col-dup").addEventListener("click", function () {
     collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id) + "/duplicate", "POST");
   });
   document.getElementById("file-col-rename").addEventListener("click", function () {
     hideMenu();
-    var label = window.prompt("Collection name", activeCollection.label || "");
-    if (label == null || !String(label).trim()) return;
-    collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "PUT", { label: String(label).trim() });
+    window.heshAsk({
+      title: "Rename collection",
+      field: true,
+      value: activeCollection.label || "",
+      ok: "Rename",
+    }).then(function (label) {
+      if (label == null || !String(label).trim()) return;
+      collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "PUT", { label: String(label).trim() });
+    });
   });
   function currentOverlayID() {
     if (window.heshOverlayID) {
@@ -260,7 +340,7 @@
   if (ovNew) {
     ovNew.addEventListener("click", function () {
       hideMenu();
-      var label = window.prompt("Overlay name");
+      window.heshAsk({ title: "New overlay", field: true, ok: "Create" }).then(function (label) {
       if (label == null || !String(label).trim()) return;
       var body = { label: String(label).trim() };
       if (window.heshOverlayID) body.overlay_id = window.heshOverlayID();
@@ -275,21 +355,31 @@
         if (o && o.id && window.heshUseOverlay) window.heshUseOverlay(o.id);
         if (window.heshReload) return window.heshReload();
       }).catch(function (err) { note(err.message || "Overlay failed"); });
+      });
     });
     document.getElementById("file-ov-rename").addEventListener("click", function () {
       hideMenu();
       currentOverlayID().then(function (id) {
         if (!id) return;
         var cur = (window.heshOverlayID && stateLabel()) || "";
-        var label = window.prompt("Overlay name", cur);
-        if (label == null || !String(label).trim()) return;
-        collectionCall("/api/overlays/" + encodeURIComponent(id), "PUT", { label: String(label).trim() });
+        window.heshAsk({ title: "Rename overlay", field: true, value: cur, ok: "Rename" }).then(function (label) {
+          if (label == null || !String(label).trim()) return;
+          collectionCall("/api/overlays/" + encodeURIComponent(id), "PUT", { label: String(label).trim() });
+        });
       }).catch(function () { note("Overlay failed"); });
     });
     document.getElementById("file-ov-delete").addEventListener("click", function () {
       currentOverlayID().then(function (id) {
         if (!id) return;
-        collectionCall("/api/overlays/" + encodeURIComponent(id), "DELETE");
+        var name = stateLabel() || "this overlay";
+        window.heshAsk({
+          title: "Delete overlay",
+          message: "Delete overlay " + name + "? Places on it are removed. A slot that is only here is deleted. Media files stay.",
+          ok: "Delete",
+        }).then(function (yes) {
+          if (!yes) return;
+          collectionCall("/api/overlays/" + encodeURIComponent(id), "DELETE");
+        });
       }).catch(function () { note("Overlay failed"); });
     });
   }
@@ -307,8 +397,14 @@
       return;
     }
     var name = activeCollection.label || "this collection";
-    if (!window.confirm("Delete collection " + name + "? Its popups are removed. Another collection is switched on, and popups on air will stop. Media files stay.")) return;
-    collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "DELETE");
+    window.heshAsk({
+      title: "Delete collection",
+      message: "Delete collection " + name + "? Its popups are removed. Another collection is switched on, and popups on air will stop. Media files stay.",
+      ok: "Delete",
+    }).then(function (yes) {
+      if (!yes) return;
+      collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "DELETE");
+    });
   });
 
   fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
@@ -431,8 +527,13 @@
     });
   }
 
-  function closeSettings() {
-    if (settingsOverlay.hidden) return;
+  function discardSettings() {
+    if (!settingsOverlay || settingsOverlay.hidden) return;
+    settingsOverlay.hidden = true;
+  }
+
+  function commitSettings() {
+    if (!settingsOverlay || settingsOverlay.hidden) return;
     saveSettings().then(function () {
       if (window.heshSetToken) window.heshSetToken(document.getElementById("app-token").value);
       settingsOverlay.hidden = true;
@@ -446,9 +547,11 @@
   document.querySelectorAll(".settings-nav button").forEach(function (b) {
     b.addEventListener("click", function () { showSettingsPage(b.dataset.set); });
   });
-  document.getElementById("settings-close").addEventListener("click", closeSettings);
+  document.getElementById("settings-close").addEventListener("click", discardSettings);
+  document.getElementById("settings-cancel").addEventListener("click", discardSettings);
+  document.getElementById("settings-ok").addEventListener("click", commitSettings);
   settingsOverlay.addEventListener("click", function (e) {
-    if (e.target === settingsOverlay) closeSettings();
+    if (e.target === settingsOverlay) discardSettings();
   });
   document.getElementById("obs-match").addEventListener("click", function () {
     var btn = document.getElementById("obs-match");
@@ -483,6 +586,11 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
+    if (!askOverlay.hidden) {
+      finishAsk(null);
+      e.stopImmediatePropagation();
+      return;
+    }
     var sb = document.getElementById("sb-overlay");
     if (sb && !sb.hidden) return;
     var text = document.getElementById("text-overlay");
@@ -490,6 +598,6 @@
     var fontPop = document.getElementById("font-pop");
     var colorPop = document.getElementById("color-pop");
     if ((fontPop && !fontPop.hidden) || (colorPop && !colorPop.hidden)) return;
-    closeSettings();
+    discardSettings();
   });
 })();
