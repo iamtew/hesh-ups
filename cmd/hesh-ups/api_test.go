@@ -2251,7 +2251,13 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 		t.Fatal("Duplicate and Trash must not sit on Properties")
 	}
 	if !strings.Contains(html, `id="layer-actions"`) || strings.Contains(html, `id="inspector-actions"`) {
-		t.Fatal("Save Test Update Stop copy sit on Layers")
+		t.Fatal("Save Fire Update Stop copy sit on Layers")
+	}
+	if !strings.Contains(html, "> Fire") || strings.Contains(html, "> Test") {
+		t.Fatal("composer on-air button is Fire")
+	}
+	if !strings.Contains(html, "> Exit") || strings.Contains(html, "> Quit") || !strings.Contains(trig, "> Exit") {
+		t.Fatal("file menu Exit matches the tray")
 	}
 	if strings.Contains(html, `id="layer-actions" hidden`) || strings.Contains(comp, "layerActions.hidden") {
 		t.Fatal("Layers action strip stays visible")

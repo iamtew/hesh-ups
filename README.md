@@ -19,7 +19,7 @@ Windows tray app. One operator, one box. Streamer.bot is the brain.
 1. Open **Hesh Ups** from the Start Menu. You get a tray icon, no black window.
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Paste the password into Composer **Settings → OBS**.
 3. **Create / update Browser Source** in Composer Settings, or add it by hand. Tick which scenes get it.
-4. In Composer: **+** a slot, then **Test**. Overlay preview and OBS should show it.
+4. In Composer: **+** a slot, then **Fire**. Overlay preview and OBS should show it.
 5. Tray **Triggers**: **Streamer.bot import**, then **Save Streamer.bot import**. **Copy fire URL** is the fallback.
 
 Running (Windows warning, tray menu): [site](https://iamtew.github.io/hesh-ups/docs.html#running) · [file](docs/md/running.md)

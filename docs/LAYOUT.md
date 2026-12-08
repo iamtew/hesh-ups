@@ -154,7 +154,7 @@ docs/
 | --- | --- |
 | `overview.md` | What it is, jobs, links |
 | `running.md` | Install, tray, Browser Source, OBS audio checkbox |
-| `composer.md` | Slots, templates, playback, Test |
+| `composer.md` | Slots, templates, playback, Fire |
 | `triggers.md` | Streamer.bot import panel, fire/stop list, copy trigger URLs as fallback |
 | `streamerbot.md` | Streamer.bot Import string and `.sb` file |
 | `overlay.md` | Canvas, overlay page, WebSocket |
@@ -207,7 +207,7 @@ cmd/hesh-ups/
       fonts.css             # @font-face for overlay/composer text slots
       fonts/<id>/           # OFL woff2 + LICENSE (inter, oswald, montserrat, rubik, playfair, jetbrains, outfit)
       look.js               # text fit / type knobs on overlay + composer
-      confetti.js           # confetti pieces on overlay + composer Test preview
+      confetti.js           # confetti pieces on overlay + composer Fire preview
       themes/<id>/theme.css + theme.js + theme.json + example.html
       vendor/pixi/          # PixiJS MIT pin + LICENSE
       vendor/iro/           # iro.js MPL-2.0 pin + LICENSE (composer Look fill/stroke)

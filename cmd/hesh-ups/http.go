@@ -487,7 +487,7 @@ func slotTexts(slots []Slot, id string) []string {
 	return texts
 }
 
-// Copied fire/update query. Not the Test URL (that stays user=Ada).
+// Copied fire/update query. Not the Fire button (that stays user=Ada).
 // YouTube fill keys are omitted when playlist or yt is already on the link.
 func placeholderQuery(texts []string, skipYT bool) string {
 	return placeholderPairs(texts, skipYT, func(k string) string {
