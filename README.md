@@ -11,7 +11,7 @@ Windows tray app. One operator, one box, localhost HTTP.
 ## Jobs
 
 - **Place** boxes in Composer. Text, image, gif, video, audio, or a group.
-- **Fire** and **Stop** from Triggers. **Save Streamer.bot import** for Streamer.bot; **Copy fire URL** still works.
+- **Fire** and **Stop** from Triggers. **Streamer.bot import** on that bar; **Copy fire URL** still works.
 - **One** see-through Browser Source in OBS. Sound is included.
 
 ## First stream
@@ -20,7 +20,7 @@ Windows tray app. One operator, one box, localhost HTTP.
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Paste the password into Composer **Settings → OBS**.
 3. **Create / update Browser Source** in Composer Settings, or add it by hand. Tick which scenes get it.
 4. In Composer: **+** a slot, then **Test**. Overlay preview and OBS should show it.
-5. Tray **Triggers**: **Save Streamer.bot import** into Streamer.bot, or **Copy fire URL**.
+5. Tray **Triggers**: **Streamer.bot import**, then **Save Streamer.bot import**, or **Copy fire URL**.
 
 Running (Windows warning, tray menu): [site](https://iamtew.github.io/hesh-ups/docs.html#running) · [file](docs/md/running.md)
 

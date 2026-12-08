@@ -2189,15 +2189,21 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, "Copy update URL") || !strings.Contains(comp, `"f-update"`) {
 		t.Fatal("Layers strip must Update and copy the update URL")
 	}
-	if !strings.Contains(html, "Copy Streamer.bot import") || !strings.Contains(html, "Save Streamer.bot import") {
-		t.Fatal("Composer must Copy and Save Streamer.bot import")
+	if strings.Contains(html, "Copy Streamer.bot import") || strings.Contains(html, "Save Streamer.bot import") || strings.Contains(html, `id="f-sb-copy"`) {
+		t.Fatal("Composer must not Copy or Save Streamer.bot import")
 	}
 	trig := mustRead(t, "web/triggers/index.html")
 	trigJS := mustRead(t, "web/triggers/app.js")
-	if !strings.Contains(trig, "Copy Streamer.bot import") || !strings.Contains(trig, "Save Streamer.bot import") {
-		t.Fatal("Triggers must Copy and Save Streamer.bot import")
+	if !strings.Contains(trig, `id="btn-sb"`) || !strings.Contains(trig, `id="sb-overlay"`) {
+		t.Fatal("Triggers bar opens Streamer.bot import")
 	}
-	if !strings.Contains(trigJS, "sb-copy") || !strings.Contains(menu, "heshCopySBImport") {
+	if !strings.Contains(trig, "Copy Streamer.bot import") || !strings.Contains(trig, "Save Streamer.bot import") || !strings.Contains(trig, "General pack") || !strings.Contains(trig, "This slot") {
+		t.Fatal("Triggers panel must Copy and Save Streamer.bot import")
+	}
+	if strings.Contains(trigJS, `data-act="sb-copy"`) || strings.Contains(menu, "file-sb-copy") {
+		t.Fatal("Streamer.bot import is not on rows or the file menu")
+	}
+	if !strings.Contains(menu, "heshCopySBImport") {
 		t.Fatal("desk must GET Streamer.bot import")
 	}
 	if !strings.Contains(html, `id="dup-slot"`) || !strings.Contains(html, `id="del-slot"`) {

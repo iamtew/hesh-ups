@@ -26,7 +26,7 @@ hesh-ups is a **named, laid-out overlay**. Streamer.bot (or anything that can hi
 | Who | Job |
 | --- | --- |
 | Operator | Lay out a 1080 (or custom) overlay once in the composer **plot**: drag named boxes, pick a **type**, pick files or write a text template and theme, group media with text in a container, set play-once or loop, optional max duration. Boxes are outlines until selected (**preview**, sample fill) or fired (**program**, olive live mark). |
-| Operator | Open tray **Triggers** to fire/stop every top-level slot, copy its trigger URLs, and **Copy** / **Save Streamer.bot import** (general pack or that slot). Group members are not fireable. |
+| Operator | Open tray **Triggers** to fire/stop every top-level slot, copy its trigger URLs, and **Streamer.bot import** (general pack or this slot, then Copy or Save). Group members are not fireable. |
 | Operator | Open tray **Overlay preview** to see program (empty until fire). OBS stays transparent; the tray/browser window uses a dim studio navy so the popup is visible. |
 | Operator | Test-fire a slot from the composer (same URL as production), including sample `{user}` text. |
 | Operator | Add **one** transparent Browser Source the size of the canvas (Composer **Create / update Browser Source**, or by hand in OBS) and be done. Audio is routed into OBS (`reroute_audio`). Optional: **Match OBS** so the plot uses OBS canvas pixels; pick which scenes get the source and **Front** / **Back** on the stack. |
@@ -56,7 +56,7 @@ Not a job: parse Twitch, TTS, goals, chat boxes. Those stay in the brain.
 | Systray | Exit; **Composer**, **Triggers**, and **Overlay preview** each open that WebView; OBS connected/disconnected. Menu items use vendored Tabler icons (`.ico`). |
 | Overlay page | `GET /overlay/` — SPA, 100% canvas, **embedded in the exe**. Transparent in OBS; studio navy in tray/browser preview. |
 | Composer | `GET /composer/` — plot stage + OBS. Same embed. |
-| Triggers | `GET /triggers/` — fire/stop/copy-URL list of top-level slots, plus Copy / Save Streamer.bot import. Same embed. `/board/` 301s here. |
+| Triggers | `GET /triggers/` — fire/stop/copy-URL list of top-level slots, plus **Streamer.bot import** (panel: general pack or this slot). Same embed. `/board/` 301s here. |
 | HTTP API | Fire/stop, state, health, OBS source helper. Bind `127.0.0.1`. |
 | Overlay WebSocket | `GET /ws` (upgrade) — server pushes events to overlay clients. |
 | obs-websocket client | JSON to local OBS. |
@@ -598,7 +598,7 @@ Page `/triggers/`. Files: `web/triggers/index.html`, `style.css`, `app.js`, plus
 
 List **top-level** slots only (a group is one row; members are not fireable). Disabled slots stay on the list, dimmed; Fire still 404s.
 
-Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**, **Copy Streamer.bot import**, **Save Streamer.bot import**. Copy fire and Copy stop are link icons marked **F** and **S**. Labels do not swap. Fire, Update, and Stop POST that row’s `links.fire`, `links.update`, and `links.stop`. Copy uses `links.copy_fire`, `links.copy_update`, and `links.copy_stop`. Row Streamer.bot buttons GET/POST that slot pack. Header **Fire all** POSTs each enabled row’s `links.fire`. **Stop all** POSTs state `stop_all`. Header **Copy Streamer.bot import** / **Save Streamer.bot import** are the general pack. They are not a toggle. No Update all. Status line for copy/fire/update/stop/errors (`Copied Streamer.bot import` / `Saved Streamer.bot import`). Poll `/api/state` (~2s). Composer Layers Test / Update / Stop / copy stays; selected top-level slot also has Copy/Save Streamer.bot import. File menu on Composer and Triggers: general pack Copy/Save.
+Each row: label + id, live mark from `/api/state` `visible`, **Fire**, **Update**, **Stop**, **Copy fire URL**, **Copy update URL**, **Copy stop URL**. Copy fire and Copy stop are link icons marked **F** and **S**. Labels do not swap. Fire, Update, and Stop POST that row’s `links.fire`, `links.update`, and `links.stop`. Copy uses `links.copy_fire`, `links.copy_update`, and `links.copy_stop`. Header **Fire all** POSTs each enabled row’s `links.fire`. **Stop all** POSTs state `stop_all`. Header **Streamer.bot import** opens a panel (not Settings): **General pack** or **This slot** (top-level list, including dimmed), then **Copy Streamer.bot import** / **Save Streamer.bot import**. They are not a toggle. No Update all. Status line for copy/fire/update/stop/errors (`Copied Streamer.bot import` / `Saved Streamer.bot import`). Poll `/api/state` (~2s). Composer Layers Test / Update / Stop / copy stays. Composer and the file menu do not Copy or Save Streamer.bot import.
 
 If polling fails, a full-window down banner: application not running.
 

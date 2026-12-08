@@ -118,8 +118,6 @@
         '<button type="button" class="icon-btn" data-act="copy-fire" title="Copy fire URL" aria-label="Copy fire URL">' + icon("link-f") + "</button>" +
         '<button type="button" class="icon-btn" data-act="copy-update" title="Copy update URL" aria-label="Copy update URL">' + icon("letter-t") + "</button>" +
         '<button type="button" class="icon-btn" data-act="copy-stop" title="Copy stop URL" aria-label="Copy stop URL">' + icon("link-s") + "</button>" +
-        '<button type="button" data-act="sb-copy">' + icon("copy") + " Copy Streamer.bot import</button>" +
-        '<button type="button" data-act="sb-save">' + icon("device-floppy") + " Save Streamer.bot import</button>" +
         "</span>";
       row.querySelector(".label").textContent = s.label || s.id;
       row.querySelector(".id").textContent = s.id;
@@ -139,6 +137,7 @@
       var rows = topSlots(s.slots);
       byId = {};
       rows.forEach(function (row) { byId[row.id] = row; });
+      paintSBSlots(rows);
       var key = ((s.collection && s.collection.id) || "") + "\n" + layoutKey(rows);
       if (key !== lastKey) {
         lastKey = key;
@@ -203,22 +202,79 @@
       var abs = copied && window.heshPopupAbs(copied[key]);
       if (!abs) { setStatus("Copy failed"); return; }
       copyText(abs).then(function () { setStatus(label); }).catch(function () { setStatus("Copy failed"); });
-      return;
-    }
-    if (act === "sb-copy") {
-      if (window.heshCopySBImport) window.heshCopySBImport("slot", id);
-      return;
-    }
-    if (act === "sb-save") {
-      if (window.heshSaveSBImport) window.heshSaveSBImport("slot", id);
     }
   });
 
-  document.getElementById("btn-sb-copy").addEventListener("click", function () {
-    if (window.heshCopySBImport) window.heshCopySBImport("pack");
+  var sbOverlay = document.getElementById("sb-overlay");
+  var sbSlot = document.getElementById("sb-slot");
+  var sbKindSlot = document.getElementById("sb-kind-slot");
+  var sbRows = [];
+
+  function paintSBSlots(rows) {
+    sbRows = rows || [];
+    var keep = sbSlot.value;
+    sbSlot.innerHTML = "";
+    sbRows.forEach(function (s) {
+      var o = document.createElement("option");
+      o.value = s.id;
+      o.textContent = (s.label || s.id) + " (" + s.id + ")";
+      sbSlot.appendChild(o);
+    });
+    if (keep && sbRows.some(function (s) { return s.id === keep; })) sbSlot.value = keep;
+    var empty = sbRows.length === 0;
+    sbKindSlot.disabled = empty;
+    sbSlot.disabled = empty || document.querySelector('input[name="sb-kind"]:checked').value !== "slot";
+    if (empty && document.querySelector('input[name="sb-kind"]:checked').value === "slot") {
+      document.querySelector('input[name="sb-kind"][value="pack"]').checked = true;
+    }
+  }
+
+  function sbKind() {
+    var el = document.querySelector('input[name="sb-kind"]:checked');
+    return el ? el.value : "pack";
+  }
+
+  function sbPick() {
+    var kind = sbKind();
+    if (kind !== "slot") return { kind: "pack" };
+    if (!sbSlot.value) {
+      setStatus("No fireable slots");
+      return null;
+    }
+    return { kind: "slot", id: sbSlot.value };
+  }
+
+  function openSB() {
+    paintSBSlots(sbRows);
+    sbOverlay.hidden = false;
+  }
+
+  function closeSB() {
+    sbOverlay.hidden = true;
+  }
+
+  document.querySelectorAll('input[name="sb-kind"]').forEach(function (el) {
+    el.addEventListener("change", function () {
+      sbSlot.disabled = sbKind() !== "slot" || sbRows.length === 0;
+    });
   });
-  document.getElementById("btn-sb-save").addEventListener("click", function () {
-    if (window.heshSaveSBImport) window.heshSaveSBImport("pack");
+  document.getElementById("btn-sb").addEventListener("click", openSB);
+  document.getElementById("sb-close").addEventListener("click", closeSB);
+  sbOverlay.addEventListener("click", function (e) {
+    if (e.target === sbOverlay) closeSB();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !sbOverlay.hidden) closeSB();
+  });
+  document.getElementById("sb-copy").addEventListener("click", function () {
+    var pick = sbPick();
+    if (!pick) return;
+    if (window.heshCopySBImport) window.heshCopySBImport(pick.kind, pick.id);
+  });
+  document.getElementById("sb-save").addEventListener("click", function () {
+    var pick = sbPick();
+    if (!pick) return;
+    if (window.heshSaveSBImport) window.heshSaveSBImport(pick.kind, pick.id);
   });
   document.getElementById("btn-fire-all").addEventListener("click", function () {
     var ids = [];

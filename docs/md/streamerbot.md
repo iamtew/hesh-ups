@@ -6,7 +6,7 @@ Hesh Ups writes a Streamer.bot **Import** for you. You do not Export from Stream
 
 ## Import
 
-1. In Triggers, **Save Streamer.bot import** for the general pack, or that button on a row for one slot. Composer Layers and the brand menu use the same names.
+1. In Triggers, **Streamer.bot import**. Pick **General pack** or **This slot**, then **Save Streamer.bot import** (or Copy).
 2. In Streamer.bot: **Import**. Drag the `.sb` file onto **Import String**, or paste the copied string. Update Streamer.bot first. If drag-drop does nothing, Streamer.bot may be **Run as administrator** — then open the `.sb` in Notepad, Select All, paste. Or do not run Streamer.bot as admin.
 3. Overwrite actions with the same names and ids. That **updates**. Fresh random ids would duplicate. Hesh Ups keeps the ids stable.
 4. Test Trigger on `Hesh Ups · Fire` (set `slot` first) or on that slot’s Fire action.

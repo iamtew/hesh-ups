@@ -1519,8 +1519,6 @@
     });
     document.getElementById("f-copy").disabled = !fire;
     document.getElementById("f-copy-update").disabled = !fire;
-    document.getElementById("f-sb-copy").disabled = !fire;
-    document.getElementById("f-sb-save").disabled = !fire;
   }
 
   var INSP_OPEN_KEY = "hesh-ups-insp";
@@ -2171,16 +2169,6 @@
       var updAbs = updLinks && window.heshPopupAbs(updLinks.copy_update);
       if (!updAbs) { setStatus("Copy failed"); return; }
       copyText(updAbs).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
-    }
-    if (id === "f-sb-copy") {
-      var sid = fireId(s);
-      if (!sid) { setStatus("Copy failed"); return; }
-      if (window.heshCopySBImport) window.heshCopySBImport("slot", sid);
-    }
-    if (id === "f-sb-save") {
-      var saveId = fireId(s);
-      if (!saveId) { setStatus("Save failed"); return; }
-      if (window.heshSaveSBImport) window.heshSaveSBImport("slot", saveId);
     }
   });
   document.getElementById("font-pop").addEventListener("click", function (e) {

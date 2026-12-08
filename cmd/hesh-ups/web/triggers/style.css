@@ -112,6 +112,25 @@ body.admin .btn-fire {
   color: var(--accent); border-color: var(--accent);
   font-weight: 600; background: #102828;
 }
+#sb-overlay { padding: 24px; }
+#sb-panel {
+  width: 100%; max-width: 420px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 12px 40px #000a;
+}
+.sb-body { padding: 16px 18px 18px; }
+.sb-body label {
+  display: flex; align-items: center; gap: 8px;
+  margin: 6px 0; color: var(--text); font-size: 13px;
+}
+.sb-body input[type="radio"] { width: auto; margin: 0; }
+#sb-slot {
+  width: 100%; margin: 4px 0 10px; padding: 6px 8px;
+  background: #222; color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r); font: inherit;
+}
+#sb-slot:disabled { opacity: 0.5; }
+.sb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #down-banner {
   position: fixed; inset: 0; z-index: 50;
   background: rgba(0, 0, 0, 0.5);

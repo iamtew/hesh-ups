@@ -71,6 +71,32 @@
         </div>
       </div>
     </div>
+    <div id="sb-overlay" class="blur-overlay" hidden>
+      <div id="sb-panel" role="dialog" aria-modal="true" aria-labelledby="sb-title">
+        <div class="settings-head">
+          <span id="sb-title">Streamer.bot import</span>
+          <button type="button" id="sb-close" aria-label="Close Streamer.bot import">
+            <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-x"></use></svg>
+          </button>
+        </div>
+        <div class="sb-body">
+          <label><input type="radio" name="sb-kind" value="pack" checked /> General pack</label>
+          <label><input type="radio" name="sb-kind" value="slot" id="sb-kind-slot" /> This slot</label>
+          <select id="sb-slot" aria-label="This slot"></select>
+          <p class="settings-hint">General pack is Fire, Update, Stop, and Stop all. This slot bakes in that id. Save, then drag the .sb onto Streamer.bot Import.</p>
+          <div class="sb-acts">
+            <button type="button" id="sb-copy">
+              <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
+              Copy Streamer.bot import
+            </button>
+            <button type="button" id="sb-save">
+              <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-device-floppy"></use></svg>
+              Save Streamer.bot import
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
     <header id="bar">
       <div class="bar-brand-wrap">
         <button type="button" id="btn-file" aria-haspopup="true" aria-expanded="false" aria-controls="file-menu">
@@ -129,14 +155,6 @@
             </button>
           </div>
           <div class="file-sep">
-            <button type="button" id="file-sb-copy">
-              <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg> Copy Streamer.bot import
-            </button>
-            <button type="button" id="file-sb-save">
-              <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-device-floppy"></use></svg> Save Streamer.bot import
-            </button>
-          </div>
-          <div class="file-sep">
             <button type="button" id="file-settings">
               <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-settings"></use></svg> Settings
             </button>
@@ -163,13 +181,9 @@
         <select id="collection"></select>
       </label>
       <span id="bar-status" role="status"></span>
-      <button type="button" id="btn-sb-copy">
+      <button type="button" id="btn-sb">
         <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
-        Copy Streamer.bot import
-      </button>
-      <button type="button" id="btn-sb-save">
-        <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-device-floppy"></use></svg>
-        Save Streamer.bot import
+        Streamer.bot import
       </button>
       <button type="button" id="btn-fire-all">
         <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-player-play"></use></svg>

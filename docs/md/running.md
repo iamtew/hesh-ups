@@ -20,12 +20,12 @@ If it does:
 2. In OBS: Tools → WebSocket Server Settings → turn it on. Copy the password into Composer **Settings → OBS**. If it still says **OBS offline**, the password is wrong.
 3. **Create / update Browser Source** in Composer Settings, or add a Browser Source by hand. Tick which scenes get it. **Match OBS** if the plot should match the OBS canvas.
 4. In Composer: **+** a slot, then **Test**. Tray **Overlay preview** and the OBS source should show it.
-5. Tray **Triggers**: **Save Streamer.bot import** and drag the `.sb` onto Streamer.bot Import. See [Streamer.bot](streamerbot.md). **Copy fire URL** (the link marked **F**) is the fallback. Leave the token in Settings empty unless you set one on purpose.
+5. Tray **Triggers**: **Streamer.bot import**, pick the pack, **Save Streamer.bot import**, drag the `.sb` onto Streamer.bot Import. See [Streamer.bot](streamerbot.md). **Copy fire URL** (the link marked **F**) is the fallback. Leave the token in Settings empty unless you set one on purpose.
 
 ## Tray
 
 - Composer — place the boxes. Opens at start. Click the tray item if you closed it. Bar **Triggers** / **Overlay preview** open those windows. The brand menu name opens that window; the icons **Open in browser** or copy the URL.
-- Triggers — Fire, Stop, copy the links, and Copy / Save Streamer.bot import. Click the tray item. Same brand menu as Composer.
+- Triggers — Fire, Stop, copy the links, and **Streamer.bot import**. Click the tray item. Same brand menu as Composer.
 - Overlay preview — what OBS shows. Empty until something fires. Click the tray item.
 - OBS connected / disconnected
 - Run at login

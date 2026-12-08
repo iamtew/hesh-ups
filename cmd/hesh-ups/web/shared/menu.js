@@ -144,15 +144,6 @@
       }).catch(function () { note("Copy failed"); });
       return;
     }
-    if (btn.id === "file-sb-copy") {
-      hideMenu();
-      window.heshCopySBImport("pack");
-      return;
-    }
-    if (btn.id === "file-sb-save") {
-      hideMenu();
-      window.heshSaveSBImport("pack");
-    }
   });
 
   btnFile.addEventListener("click", function (e) {
@@ -432,6 +423,8 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
+    var sb = document.getElementById("sb-overlay");
+    if (sb && !sb.hidden) return;
     var text = document.getElementById("text-overlay");
     if (text && !text.hidden) return;
     var fontPop = document.getElementById("font-pop");

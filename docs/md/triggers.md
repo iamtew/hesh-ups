@@ -2,7 +2,7 @@
 
 Open it from the tray while you are live: click **Triggers**. The brand menu is the same as Composer: the name opens that window, and the icons are **Open in browser** and copy URL. **Settings** is in that menu. Paste **Copy triggers URL** into OBS **Docks → Custom Browser Docks** if you want the list as a dock.
 
-This is the list of every top-level slot in the collection that is on. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here. For Streamer.bot, prefer [Streamer.bot](streamerbot.md) **Save Streamer.bot import**. **Copy fire URL** is the fallback.
+This is the list of every top-level slot in the collection that is on. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here. For Streamer.bot, open **Streamer.bot import** on this bar. See [Streamer.bot](streamerbot.md). **Copy fire URL** is the fallback.
 
 **Collection** on the bar is that set. Picking another name runs **Stop all**, then this list is the other set. If a popup is on air, it asks first. The same trigger name can exist in two collections; Fire hits the one that is on. The brand menu matches Composer: **New collection**, **Duplicate collection**, **Rename collection**, **Delete collection**. New and Duplicate do not switch. Delete of the one that is on switches to another collection. The last one stays.
 
@@ -14,7 +14,7 @@ This is the list of every top-level slot in the collection that is on. A group i
 | **Fire all** | Fires every slot that is turned on, with Ada. |
 | **Stop all** | Clears everything. Two buttons, not one toggle. No Update all. |
 | **Copy fire URL** / **Copy update URL** / **Copy stop URL** | The link you paste into Streamer.bot or Stream Deck. Fire is the link icon marked **F**. Stop is the same icon marked **S**. If you set a token in Settings, the link already includes it. Fire and update include a sample for each `{name}` in the text (a group includes its members): `user` is Ada, `amount` is 500, `message` is hello-there, and any other name is a stable two-word sample. Replace those with what the bot should send. Stop does not include them. The Fire button still uses Ada only. If the slot has a YouTube URL or ID, the paste includes `playlist` or `yt`, and does not also fill the words that fetch provides. |
-| **Copy Streamer.bot import** / **Save Streamer.bot import** | Header = general pack. Row = that slot. Save writes a `.sb` file to drag onto Streamer.bot Import. Copy puts the same string on the clipboard. See [Streamer.bot](streamerbot.md). |
+| **Streamer.bot import** | Opens a panel. **General pack** is Fire, Update, Stop, and Stop all. **This slot** bakes in that id (the same list as this page). Then **Copy Streamer.bot import** or **Save Streamer.bot import**. Save writes a `.sb` to drag onto Streamer.bot Import. See [Streamer.bot](streamerbot.md). |
 
 Paste **Copy fire URL** and **Copy stop URL** as two Stream Deck actions, or if Import fails. There is no extra banner path.
 
