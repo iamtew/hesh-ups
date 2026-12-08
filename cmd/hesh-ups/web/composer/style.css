@@ -39,6 +39,13 @@ body.admin button, body.admin #bar a {
   font: inherit;
 }
 body.admin button:hover, body.admin #bar a:hover { border-color: var(--accent); }
+body.admin button:focus-visible,
+body.admin input:focus-visible,
+body.admin select:focus-visible,
+body.admin textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 body.admin button.sel { color: var(--accent); border-color: var(--accent); }
 body.admin input, body.admin select, body.admin textarea {
   width: 100%; background: #222; color: var(--text);
@@ -46,8 +53,16 @@ body.admin input, body.admin select, body.admin textarea {
 }
 body.admin input[type="checkbox"] { width: auto; }
 #bar {
+  display: flex; flex-direction: column; flex: none;
+  border-bottom: 1px solid var(--line); font-size: 13px;
+}
+.bar-row {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; flex: none; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 13px;
+  gap: 8px; padding: 6px 10px;
+}
+.bar-canvas {
+  justify-content: flex-start; padding-top: 0;
+  border-top: 1px solid var(--line);
 }
 .bar-brand { white-space: nowrap; font-weight: 700; }
 .bar-brand .hesh { color: var(--accent); }

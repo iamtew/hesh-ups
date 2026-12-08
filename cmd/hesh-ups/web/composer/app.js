@@ -2736,23 +2736,126 @@
   inspector.addEventListener("focusin", function (e) {
     if (e.target.id === "f-text") openTextEditor();
   });
+  function deskDialogOpen() {
+    var ids = ["ask-overlay", "settings-overlay", "text-overlay", "add-overlay", "font-pop", "color-pop"];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && !el.hidden) return true;
+    }
+    return false;
+  }
+
+  function typingTarget(e) {
+    var t = e.target;
+    if (!t || !t.tagName) return false;
+    var tag = t.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable;
+  }
+
+  function paintNudge(s) {
+    var fx = document.getElementById("f-x");
+    if (fx) fx.value = s.x;
+    var fy = document.getElementById("f-y");
+    if (fy) fy.value = s.y;
+    if (s.parent_id) placeGroup(s.parent_id);
+    else if (s.media_kind === "group") placeGroup(s.id);
+    else {
+      var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
+      if (el) placeBox(el, s);
+    }
+  }
+
+  function nudgeSelected(key, shift) {
+    var s = slotById(sel);
+    if (!s) return;
+    var step = shift ? 10 : 1;
+    var dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
+    var dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
+    if (!dx && !dy) return;
+    if (s.media_kind === "confetti") {
+      var pt = clampPoint(s.x + dx, s.y + dy);
+      s.x = Math.round(pt.x);
+      s.y = Math.round(pt.y);
+    } else if (s.parent_id) {
+      var par = slotById(s.parent_id);
+      var ax = (par ? par.x : 0) + s.x + dx;
+      var ay = (par ? par.y : 0) + s.y + dy;
+      var inner = clampCanvas(ax, ay, s.w, s.h);
+      s.x = Math.round(inner.x - (par ? par.x : 0));
+      s.y = Math.round(inner.y - (par ? par.y : 0));
+      refitGroup(s.parent_id);
+    } else {
+      var box = clampCanvas(s.x + dx, s.y + dy, s.w, s.h);
+      s.x = box.x;
+      s.y = box.y;
+    }
+    paintNudge(s);
+  }
+
+  function saveNudge() {
+    var s = slotById(sel);
+    if (!s) return;
+    if (s.parent_id) {
+      refitGroup(s.parent_id);
+      var batch = [s];
+      var g = slotById(s.parent_id);
+      if (g && batch.indexOf(g) < 0) batch.push(g);
+      membersOf(s.parent_id).forEach(function (c) {
+        if (batch.indexOf(c) < 0) batch.push(c);
+      });
+      putChain(batch);
+      return;
+    }
+    saveSlot(s);
+  }
+
+  var nudgeHeld = {};
+  var nudgeDirty = false;
+
   document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return;
-    var fontPop = document.getElementById("font-pop");
-    var colorPop = document.getElementById("color-pop");
-    if ((fontPop && !fontPop.hidden) || (colorPop && !colorPop.hidden)) {
-      closeFontPop();
-      closeColorPop();
+    if (e.key === "Escape") {
+      var fontPop = document.getElementById("font-pop");
+      var colorPop = document.getElementById("color-pop");
+      if ((fontPop && !fontPop.hidden) || (colorPop && !colorPop.hidden)) {
+        closeFontPop();
+        closeColorPop();
+        return;
+      }
+      if (addDialog && !addDialog.hidden) {
+        closeAdd();
+        return;
+      }
+      if (!textOverlay.hidden) {
+        cancelTextEditor();
+        return;
+      }
+      if (deskDialogOpen() || typingTarget(e)) return;
+      if (!sel) return;
+      sel = null;
+      render();
       return;
     }
-    if (addDialog && !addDialog.hidden) {
-      closeAdd();
+    if (typingTarget(e) || deskDialogOpen()) return;
+    if ((e.key === "Delete" || e.key === "Backspace") && !e.repeat) {
+      var del = document.getElementById("del-slot");
+      if (!del || del.disabled) return;
+      e.preventDefault();
+      del.click();
       return;
     }
-    if (!textOverlay.hidden) {
-      cancelTextEditor();
-      return;
-    }
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    if (!slotById(sel) || drag) return;
+    e.preventDefault();
+    nudgeHeld[e.key] = true;
+    nudgeDirty = true;
+    nudgeSelected(e.key, e.shiftKey);
+  });
+  document.addEventListener("keyup", function (e) {
+    if (!nudgeHeld[e.key]) return;
+    delete nudgeHeld[e.key];
+    if (Object.keys(nudgeHeld).length || !nudgeDirty) return;
+    nudgeDirty = false;
+    saveNudge();
   });
 
   boxes.addEventListener("pointerdown", function (ev) {

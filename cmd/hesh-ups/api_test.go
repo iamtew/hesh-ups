@@ -2265,6 +2265,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `id="layer-actions"`) || strings.Contains(html, `id="inspector-actions"`) {
 		t.Fatal("Save Fire Update Stop copy sit on Layers")
 	}
+	if !strings.Contains(html, `class="bar-row bar-canvas"`) || !strings.Contains(comp, "function nudgeSelected") {
+		t.Fatal("canvas tools sit on their own row and arrows nudge")
+	}
 	if !strings.Contains(html, "> Fire") || strings.Contains(html, "> Test") {
 		t.Fatal("composer on-air button is Fire")
 	}

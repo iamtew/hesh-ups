@@ -118,6 +118,7 @@
     </div>
     <div id="shell">
       <div id="bar">
+        <div class="bar-row">
         <div class="bar-left">
           <div class="bar-brand-wrap">
             <button type="button" id="btn-file" aria-haspopup="true" aria-expanded="false" aria-controls="file-menu">
@@ -208,19 +209,6 @@
           <label class="collection-pick">Collection
             <select id="collection"></select>
           </label>
-          <button type="button" id="btn720">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-tv"></use></svg> 720p
-          </button>
-          <button type="button" id="btn1080">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-desktop"></use></svg> 1080p
-          </button>
-          <div id="grid-toggles">
-            <span>Grid:</span>
-            <label><input type="checkbox" id="grid-thirds" /> thirds</label>
-            <label><input type="checkbox" id="grid-center" /> center</label>
-            <label><input type="checkbox" id="grid-safe" /> safe</label>
-            <label><input type="checkbox" id="snap" /> Snap</label>
-          </div>
         </div>
         <div class="bar-overlay">
           <span id="bar-status" class="muted"></span>
@@ -247,6 +235,22 @@
             <span class="dot" aria-hidden="true"></span>
             <span id="obs-pill-text">OBS offline</span>
           </button>
+        </div>
+        </div>
+        <div class="bar-row bar-canvas">
+          <button type="button" id="btn720">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-tv"></use></svg> 720p
+          </button>
+          <button type="button" id="btn1080">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-desktop"></use></svg> 1080p
+          </button>
+          <div id="grid-toggles">
+            <span>Grid:</span>
+            <label><input type="checkbox" id="grid-thirds" /> thirds</label>
+            <label><input type="checkbox" id="grid-center" /> center</label>
+            <label><input type="checkbox" id="grid-safe" /> safe</label>
+            <label><input type="checkbox" id="snap" /> Snap</label>
+          </div>
         </div>
       </div>
       <div id="wrap">

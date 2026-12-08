@@ -1,4 +1,4 @@
-// Cannon pieces. Overlay and the composer Test preview share this.
+// Cannon pieces. Overlay and the composer Fire preview share this.
 // ponytail: life is 1.6s and gravity is 1600px/s^2. Add knobs if a real canvas needs a different arc.
 (function () {
   var COLORS = ["#ee6b6b", "#e09a4a", "#b4c84a", "#4ec99a", "#5aa8e8", "#7a8cf0", "#b67ae8", "#e87ab0"];
