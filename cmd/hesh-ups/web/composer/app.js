@@ -438,8 +438,16 @@
     return base + " " + n;
   }
 
+  function stateURL() {
+    var id = (state.overlay && state.overlay.id) || "";
+    try {
+      if (!id) id = sessionStorage.getItem("hesh-ups-overlay") || "";
+    } catch (e) { /* private mode */ }
+    return "/api/state?overlay=" + encodeURIComponent(id);
+  }
+
   function load() {
-    return fetch("/api/state").then(function (r) {
+    return fetch(stateURL()).then(function (r) {
       if (!r.ok) throw new Error("down");
       downBanner.hidden = true;
       return r.json();
@@ -460,6 +468,9 @@
         if (sel && !(s.slots || []).some(function (sl) { return sl.id === sel; })) sel = null;
       }
       state = s;
+      if (s.overlay && s.overlay.id) {
+        try { sessionStorage.setItem("hesh-ups-overlay", s.overlay.id); } catch (e) { /* private mode */ }
+      }
       if (draft != null && sel) {
         var sl = slotById(sel);
         if (sl) sl.text_template = draft;
@@ -477,8 +488,16 @@
     return "?collection=" + encodeURIComponent(state.collection.id);
   }
 
+  function overlayQuery() {
+    var q = [];
+    if (state.collection && state.collection.id) q.push("collection=" + encodeURIComponent(state.collection.id));
+    if (state.overlay && state.overlay.id) q.push("overlay=" + encodeURIComponent(state.overlay.id));
+    return q.length ? "?" + q.join("&") : "";
+  }
+
   function putSlot(slot) {
     if (state.collection && state.collection.id) slot.collection_id = state.collection.id;
+    if (state.overlay && state.overlay.id) slot.overlay_id = state.overlay.id;
     return fetch("/api/slots/" + encodeURIComponent(slot.id), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -1430,7 +1449,7 @@
         chain = chain.then(function () { return putSlot(sl); });
       });
       return chain.then(function () {
-        return fetch("/api/slots/" + encodeURIComponent(g.id) + collectionQuery(), { method: "DELETE" });
+        return fetch("/api/slots/" + encodeURIComponent(g.id) + overlayQuery(), { method: "DELETE" });
       }).then(function () {
         sel = nextSel;
         return load();
@@ -1438,8 +1457,40 @@
     }).catch(function () { return load(); });
   }
 
+  function paintOverlay() {
+    var selEl = document.getElementById("overlay");
+    if (!selEl) return;
+    var ovs = state.overlays || [];
+    var cur = (state.overlay && state.overlay.id) || "";
+    var same = selEl.options.length === ovs.length;
+    for (var i = 0; same && i < ovs.length; i++) {
+      if (selEl.options[i].value !== ovs[i].id || selEl.options[i].textContent !== ovs[i].label) same = false;
+    }
+    if (!same) {
+      selEl.innerHTML = "";
+      ovs.forEach(function (o) {
+        var opt = document.createElement("option");
+        opt.value = o.id;
+        opt.textContent = o.label;
+        selEl.appendChild(opt);
+      });
+    }
+    if (cur) selEl.value = cur;
+  }
+
+  function overlayPath() {
+    return (state.overlay && state.overlay.url) || "/overlay/";
+  }
+
   function render() {
     if (window.heshPaintCollection) window.heshPaintCollection(state);
+    paintOverlay();
+    window.heshOverlayPath = overlayPath;
+    window.heshOverlayID = function () { return (state.overlay && state.overlay.id) || ""; };
+    window.heshUseOverlay = function (id) {
+      state.overlay = { id: id };
+      try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
+    };
     setObsPill(state.obs && state.obs.connected);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
     document.getElementById("btn1080").className = state.canvas.w === 1920 ? "sel" : "";
@@ -1815,6 +1866,9 @@
       html += '<div class="where">Group</div>';
     } else if (child) {
       html += '<button type="button" class="where member" id="f-parent">In group · ' + esc((parent && (parent.label || parent.id)) || s.parent_id) + "</button>";
+    }
+    if (s.also_on && s.also_on.length) {
+      html += '<div class="where">Also on ' + esc(s.also_on.join(", ")) + "</div>";
     }
     var curMark = markOf(s);
     var sw = "";
@@ -2204,7 +2258,7 @@
     if (!t.closest) return;
     if (!t.closest("#font-pop") && t.id !== "f-font-btn") closeFontPop();
     if (!t.closest("#color-pop") && !t.closest(".color-swatch")) closeColorPop();
-    if (!t.closest("#add-slot-menu") && t.id !== "add-slot") closeAddMenu();
+    if (!t.closest("#add-overlay") && t.id !== "add-slot") closeAdd();
   });
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== "s") return;
@@ -2441,15 +2495,57 @@
   });
 
   var addSlotBtn = document.getElementById("add-slot");
-  var addSlotMenu = document.getElementById("add-slot-menu");
+  var addDialog = document.getElementById("add-overlay");
 
-  function closeAddMenu() {
-    addSlotMenu.hidden = true;
-    addSlotBtn.setAttribute("aria-expanded", "false");
+  function closeAdd() {
+    if (addDialog) addDialog.hidden = true;
+  }
+
+  function kindIcon(kind) {
+    return { text: "letter-t", image: "photo", gif: "gif", video: "movie", audio: "volume", confetti: "confetti", group: "folder" }[kind] || "box";
+  }
+
+  function openAdd() {
+    var box = document.getElementById("add-existing");
+    var lib = state.library || [];
+    var blocked = !!addParent();
+    document.querySelectorAll("#add-new [data-add-kind='confetti']").forEach(function (b) { b.disabled = blocked; });
+    if (!lib.length) {
+      box.innerHTML = '<p class="muted">Every slot is already on this overlay.</p>';
+    } else {
+      box.innerHTML = lib.map(function (row) {
+        var on = (row.on || []).join(", ");
+        return '<button type="button" class="add-row" data-place="' + esc(row.id) + '" data-kind="' + esc(row.media_kind || "") + '">' +
+          icon(kindIcon(row.media_kind)) +
+          '<span>' + esc(row.label || row.id) + '</span>' +
+          (on ? '<span class="on">' + esc(on) + '</span>' : '') +
+          '</button>';
+      }).join("");
+    }
+    addDialog.hidden = false;
+  }
+
+  function placeExisting(id, kind) {
+    closeAdd();
+    var parent = addParent();
+    if (kind === "confetti" || kind === "group") parent = null;
+    var body = { overlay_id: state.overlay && state.overlay.id };
+    if (parent) body.parent_id = parent.id;
+    fetch("/api/slots/" + encodeURIComponent(id) + "/place", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(function (r) {
+      if (!r.ok) return errMsg(r).then(setStatus);
+      return r.json().then(function (sl) {
+        sel = sl.id;
+        return load();
+      });
+    }).catch(function () { setStatus("Add failed"); });
   }
 
   function addSlot(kind) {
-    closeAddMenu();
+    closeAdd();
     if (kind === "confetti" && addParent()) return;
     var parent = kind === "confetti" ? null : addParent();
     var label = freshSlotLabel();
@@ -2495,27 +2591,38 @@
 
   addSlotBtn.addEventListener("click", function (e) {
     e.stopPropagation();
-    var open = addSlotMenu.hidden;
-    if (open) {
-      addSlotMenu.hidden = false;
-      addSlotBtn.setAttribute("aria-expanded", "true");
-    } else {
-      closeAddMenu();
-    }
+    openAdd();
+  });
+  document.getElementById("add-close").addEventListener("click", closeAdd);
+  addDialog.addEventListener("click", function (e) {
+    if (e.target === addDialog) closeAdd();
   });
   function onAddKindClick(e) {
     var b = e.target.closest("[data-add-kind]");
     if (!b || b.disabled) return;
     addSlot(b.getAttribute("data-add-kind"));
   }
-  addSlotMenu.addEventListener("click", onAddKindClick);
+  document.getElementById("add-new").addEventListener("click", onAddKindClick);
+  document.getElementById("add-existing").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-place]");
+    if (!b) return;
+    placeExisting(b.getAttribute("data-place"), b.getAttribute("data-kind"));
+  });
   document.getElementById("layer-add").addEventListener("click", onAddKindClick);
+  document.getElementById("overlay").addEventListener("change", function () {
+    var id = document.getElementById("overlay").value;
+    if (!id || (state.overlay && state.overlay.id === id)) return;
+    state.overlay = { id: id };
+    try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
+    sel = null;
+    load();
+  });
   document.getElementById("group-slot").addEventListener("click", groupSelected);
   document.getElementById("ungroup-slot").addEventListener("click", ungroupSelected);
   document.getElementById("dup-slot").addEventListener("click", function () {
     var s = slotById(sel);
     if (!s || s.parent_id) return;
-    fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate" + collectionQuery(), { method: "POST" }).then(function (r) {
+    fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate" + overlayQuery(), { method: "POST" }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       return r.json().then(function (sl) {
         sel = sl.id;
@@ -2527,14 +2634,25 @@
   document.getElementById("del-slot").addEventListener("click", function () {
     var s = slotById(sel);
     if (!s) return;
-    fetch("/api/slots/" + encodeURIComponent(s.id) + collectionQuery(), { method: "DELETE" }).then(function () { sel = null; return load(); });
+    fetch("/api/slots/" + encodeURIComponent(s.id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
+      return r.json().then(function (body) {
+        sel = null;
+        if (body && body.also_on && body.also_on.length) {
+          var label = (state.overlay && state.overlay.label) || "this overlay";
+          setStatus("Removed from " + label + ". Still on " + body.also_on.join(", "));
+        }
+        return load();
+      });
+    });
   });
 
   function openSurface(surface) {
+    var body = { surface: surface };
+    if (surface === "overlay") body.path = overlayPath();
     fetch("/api/view/open", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ surface: surface }),
+      body: JSON.stringify(body),
     }).catch(function () {});
   }
   document.getElementById("btn-triggers").addEventListener("click", function () { openSurface("triggers"); });
@@ -2543,7 +2661,7 @@
     copyText(origin() + "/triggers/").then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
   });
   document.getElementById("copy-overlay").addEventListener("click", function () {
-    copyText(origin() + "/overlay/").then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
+    copyText(origin() + overlayPath()).then(function () { setStatus("Copied"); }).catch(function () { setStatus("Copy failed"); });
   });
   document.getElementById("stop-all").addEventListener("click", function () {
     if (!state.stop_all) { setStatus("Stop all failed"); return; }
@@ -2559,10 +2677,10 @@
     }).catch(function () { setStatus("Stop all failed"); });
   });
   document.getElementById("btn720").addEventListener("click", function () {
-    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1280", canvas_h: "720" }) }).then(load);
+    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1280", canvas_h: "720", overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
   });
   document.getElementById("btn1080").addEventListener("click", function () {
-    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1920", canvas_h: "1080" }) }).then(load);
+    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1920", canvas_h: "1080", overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
   });
   ["grid-thirds", "grid-center", "grid-safe", "snap"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", function () {
@@ -2627,8 +2745,8 @@
       closeColorPop();
       return;
     }
-    if (addSlotMenu && !addSlotMenu.hidden) {
-      closeAddMenu();
+    if (addDialog && !addDialog.hidden) {
+      closeAdd();
       return;
     }
     if (!textOverlay.hidden) {

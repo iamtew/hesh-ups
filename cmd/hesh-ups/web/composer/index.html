@@ -172,6 +172,17 @@
                 </button>
               </div>
               <div class="file-sep">
+                <button type="button" id="file-ov-new">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-plus"></use></svg> New overlay
+                </button>
+                <button type="button" id="file-ov-rename">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-letter-t"></use></svg> Rename overlay
+                </button>
+                <button type="button" id="file-ov-delete">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-trash"></use></svg> Delete overlay
+                </button>
+              </div>
+              <div class="file-sep">
                 <button type="button" id="file-settings">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-settings"></use></svg> Settings
                 </button>
@@ -253,19 +264,14 @@
               <button type="button" id="del-slot" title="Trash" aria-label="Trash" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-trash"></use></svg>
               </button>
-              <button type="button" id="add-slot" aria-label="Add slot" aria-haspopup="true" aria-expanded="false" aria-controls="add-slot-menu">
+              <button type="button" id="add-slot" aria-label="Add slot" aria-haspopup="dialog" aria-controls="add-overlay">
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-plus"></use></svg>
               </button>
-              <div id="add-slot-menu" hidden>
-                <button type="button" data-add-kind="text"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-letter-t"></use></svg> text</button>
-                <button type="button" data-add-kind="image"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-photo"></use></svg> image</button>
-                <button type="button" data-add-kind="gif"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-gif"></use></svg> gif</button>
-                <button type="button" data-add-kind="video"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-movie"></use></svg> video</button>
-                <button type="button" data-add-kind="audio"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-volume"></use></svg> audio</button>
-                <button type="button" data-add-kind="confetti"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-confetti"></use></svg> confetti</button>
-              </div>
             </span>
           </div>
+          <label class="overlay-pick">Overlay
+            <select id="overlay"></select>
+          </label>
           <ul id="layer-list"></ul>
           <div id="layer-add">
             <button type="button" data-add-kind="text" title="text" aria-label="text">
@@ -327,6 +333,29 @@
             <p class="muted">Select a slot</p>
           </div>
         </aside>
+      </div>
+    </div>
+    <div id="add-overlay" class="blur-overlay" hidden>
+      <div id="add-panel" role="dialog" aria-modal="true" aria-labelledby="add-title">
+        <div class="settings-head">
+          <span id="add-title">Add slot</span>
+          <button type="button" id="add-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-x"></use></svg>
+          </button>
+        </div>
+        <div class="add-body">
+          <p class="add-label">New</p>
+          <div id="add-new" class="add-kinds">
+            <button type="button" data-add-kind="text"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-letter-t"></use></svg> text</span><span class="kind-hint">Words and {placeholders}</span></button>
+            <button type="button" data-add-kind="image"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-photo"></use></svg> image</span><span class="kind-hint">A still</span></button>
+            <button type="button" data-add-kind="gif"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-gif"></use></svg> gif</span><span class="kind-hint">An animation</span></button>
+            <button type="button" data-add-kind="video"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-movie"></use></svg> video</span><span class="kind-hint">A clip</span></button>
+            <button type="button" data-add-kind="audio"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-volume"></use></svg> audio</span><span class="kind-hint">Sound only</span></button>
+            <button type="button" data-add-kind="confetti"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-confetti"></use></svg> confetti</span><span class="kind-hint">A burst</span></button>
+          </div>
+          <p class="add-label">Add existing</p>
+          <div id="add-existing"></div>
+        </div>
       </div>
     </div>
     <div id="font-pop" hidden role="listbox"></div>

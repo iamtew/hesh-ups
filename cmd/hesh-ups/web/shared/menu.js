@@ -62,10 +62,12 @@
   }
 
   function postView(path, surface) {
+    var body = { surface: surface };
+    if (surface === "overlay" && window.heshOverlayPath) body.path = window.heshOverlayPath();
     fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ surface: surface }),
+      body: JSON.stringify(body),
     }).catch(function () {});
   }
 
@@ -139,7 +141,9 @@
       return;
     }
     if (surface && act === "copy") {
-      copyText(location.origin + "/" + surface + "/").then(function () {
+      var url = location.origin + "/" + surface + "/";
+      if (surface === "overlay" && window.heshOverlayPath) url = location.origin + window.heshOverlayPath();
+      copyText(url).then(function () {
         note(copied[surface] || "Copied");
       }).catch(function () { note("Copy failed"); });
       return;
@@ -242,6 +246,60 @@
     if (label == null || !String(label).trim()) return;
     collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id), "PUT", { label: String(label).trim() });
   });
+  function currentOverlayID() {
+    if (window.heshOverlayID) {
+      var id = window.heshOverlayID();
+      if (id) return Promise.resolve(id);
+    }
+    return fetch("/api/state").then(function (r) { return r.json(); }).then(function (s) {
+      return (s.overlay && s.overlay.id) || "";
+    });
+  }
+
+  var ovNew = document.getElementById("file-ov-new");
+  if (ovNew) {
+    ovNew.addEventListener("click", function () {
+      hideMenu();
+      var label = window.prompt("Overlay name");
+      if (label == null || !String(label).trim()) return;
+      var body = { label: String(label).trim() };
+      if (window.heshOverlayID) body.overlay_id = window.heshOverlayID();
+      fetch("/api/overlays", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(function (r) {
+        if (!r.ok) return r.json().then(function (e) { throw new Error((e && e.message) || "Overlay failed"); });
+        return r.json();
+      }).then(function (o) {
+        if (o && o.id && window.heshUseOverlay) window.heshUseOverlay(o.id);
+        if (window.heshReload) return window.heshReload();
+      }).catch(function (err) { note(err.message || "Overlay failed"); });
+    });
+    document.getElementById("file-ov-rename").addEventListener("click", function () {
+      hideMenu();
+      currentOverlayID().then(function (id) {
+        if (!id) return;
+        var cur = (window.heshOverlayID && stateLabel()) || "";
+        var label = window.prompt("Overlay name", cur);
+        if (label == null || !String(label).trim()) return;
+        collectionCall("/api/overlays/" + encodeURIComponent(id), "PUT", { label: String(label).trim() });
+      }).catch(function () { note("Overlay failed"); });
+    });
+    document.getElementById("file-ov-delete").addEventListener("click", function () {
+      currentOverlayID().then(function (id) {
+        if (!id) return;
+        collectionCall("/api/overlays/" + encodeURIComponent(id), "DELETE");
+      }).catch(function () { note("Overlay failed"); });
+    });
+  }
+
+  function stateLabel() {
+    var sel = document.getElementById("overlay");
+    if (!sel || sel.selectedIndex < 0) return "";
+    return sel.options[sel.selectedIndex].textContent || "";
+  }
+
   document.getElementById("file-col-delete").addEventListener("click", function () {
     hideMenu();
     if (collectionCount < 2) {
@@ -395,10 +453,12 @@
   document.getElementById("obs-match").addEventListener("click", function () {
     var btn = document.getElementById("obs-match");
     if (!btn.dataset.w || !btn.dataset.h) return;
+    var canvasBody = { canvas_w: btn.dataset.w, canvas_h: btn.dataset.h };
+    if (window.heshOverlayID) canvasBody.overlay_id = window.heshOverlayID();
     fetch("/api/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ canvas_w: btn.dataset.w, canvas_h: btn.dataset.h }),
+      body: JSON.stringify(canvasBody),
     }).then(function () {
       if (window.heshReload) window.heshReload();
     });

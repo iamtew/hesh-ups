@@ -83,15 +83,36 @@ body.admin input[type="checkbox"] { width: auto; }
 .layers-tools { position: relative; display: flex; align-items: center; gap: 4px; }
 .layers-tools button { width: auto; min-width: 28px; min-height: 28px; padding: 4px; }
 .layers-tools button:disabled { opacity: 0.4; cursor: default; }
-#add-slot-menu {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10em;
-  padding: 6px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: var(--r); box-shadow: 0 8px 24px #0008;
+.overlay-pick {
+  display: flex; align-items: center; gap: 6px; padding: 0 10px 8px;
+  font-size: 12px; color: var(--muted);
 }
-#add-slot-menu button {
-  display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; padding: 6px 8px; text-align: left;
+.overlay-pick select {
+  flex: 1; min-width: 0; padding: 3px 6px;
+  background: var(--lift); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r); font: inherit;
 }
-#add-slot-menu button:last-child { margin-bottom: 0; }
+#add-panel {
+  width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; min-height: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px #000a;
+}
+.add-body { overflow: auto; padding: 12px 16px 16px; }
+.add-label {
+  margin: 12px 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent);
+}
+.add-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.add-kinds button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: auto; height: auto; margin: 0; padding: 10px; text-align: left;
+}
+.add-kinds .kind-name { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text); }
+.add-kinds .kind-hint { color: var(--muted); font-size: 12px; }
+.add-kinds button:disabled { opacity: 0.4; }
+#add-existing button.add-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 6px; padding: 8px; text-align: left;
+}
+#add-existing .on { margin-left: auto; color: var(--muted); font-size: 12px; }
 #layer-add {
   flex: none;
   display: flex;
