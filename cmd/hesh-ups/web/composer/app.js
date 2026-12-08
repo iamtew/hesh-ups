@@ -2843,6 +2843,13 @@
       return;
     }
     if (typingTarget(e) || deskDialogOpen()) return;
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "d" && !e.repeat) {
+      var dup = document.getElementById("dup-slot");
+      if (!dup || dup.disabled) return;
+      e.preventDefault();
+      dup.click();
+      return;
+    }
     if ((e.key === "Delete" || e.key === "Backspace") && !e.repeat) {
       var del = document.getElementById("del-slot");
       if (!del || del.disabled) return;
