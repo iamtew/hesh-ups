@@ -22,7 +22,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Test or the lin
 
 ## Add a slot
 
-**+** adds a text slot and gives the row a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). If a group or a member is selected, the new slot goes inside that group and the link stays the group's. Rename the **Label** in **Slot** and a top-level link changes; the old one stops working. The **Id** is not typed. **Type** and **Color** are in **Slot**. A group has no **Type**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Theme** / **Media** for the kind, then **Font** (text), **Motion**, and **Transform** (Left, Top, Width, Height, On top). **Text** and **Theme** start open. **Font**, **Motion**, and **Transform** start closed. A higher **On top** number draws in front. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, center, safe area) are only in Composer.
+**+** opens a type menu. The same types sit as icon buttons under the layer list, above Save / Test. Pick **text**, **image**, **gif**, **video**, **audio**, or **confetti**. The row gets a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). If a group or a member is selected, the new slot goes inside that group and the link stays the group's. **confetti** stays top-level: those add buttons grey out inside a group. Image, gif, video, and audio can exist with no file yet: the row dims, Media says **Pick a file**, and Test / Update stay grey until you pick or drop a file. Rename the **Label** in **Slot** and a top-level link changes; the old one stops working. The **Id** is not typed. **Color** is in **Slot**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Theme** / **Media** for the kind, then **Font** (text), **Motion**, and **Transform** (Left, Top, Width, Height, On top). **Text** and **Theme** start open. **Font**, **Motion**, and **Transform** start closed. A higher **On top** number draws in front. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, center, safe area) are only in Composer.
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
@@ -30,7 +30,7 @@ The Layers header **Group** wraps the selected top-level slot. **Ungroup** lifts
 
 ## Types
 
-Each slot is one kind. The panel only shows the controls for that kind.
+Each slot is one kind, chosen when you add it. The panel only shows the controls for that kind. You cannot change Type later.
 
 | Kind | What you set |
 | --- | --- |
