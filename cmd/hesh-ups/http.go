@@ -570,8 +570,20 @@ func (s *Server) handleDuplicateSlot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, sl)
 }
 
-func (s *Server) handleFire(w http.ResponseWriter, r *http.Request) {
+func popupPathID(r *http.Request) (string, bool) {
 	id := r.PathValue("id")
+	if leftoverPlaceholder(id) {
+		return "", false
+	}
+	return id, true
+}
+
+func (s *Server) handleFire(w http.ResponseWriter, r *http.Request) {
+	id, ok := popupPathID(r)
+	if !ok {
+		writeErr(w, 404, "unknown_slot", "unknown slot")
+		return
+	}
 	opt := parseFire(r)
 	text, code, key, msg := s.fire(id, opt.Vars, opt)
 	if code != 200 {
@@ -582,7 +594,11 @@ func (s *Server) handleFire(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id, ok := popupPathID(r)
+	if !ok {
+		writeErr(w, 404, "unknown_slot", "unknown slot")
+		return
+	}
 	opt := parseFire(r)
 	text, code, key, msg := s.update(id, opt.Vars, opt)
 	if code != 200 {
@@ -593,7 +609,11 @@ func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id, ok := popupPathID(r)
+	if !ok {
+		writeErr(w, 404, "unknown_slot", "unknown slot")
+		return
+	}
 	s.hide(id, "")
 	writeJSON(w, 200, map[string]any{"ok": true, "id": id, "visible": false})
 }
@@ -607,7 +627,7 @@ func parseFire(r *http.Request) fireOpts {
 	opt := fireOpts{Vars: map[string]string{}}
 	q := r.URL.Query()
 	for k, vs := range q {
-		if k == "token" || k == "vars" {
+		if k == "token" || k == "vars" || len(vs) == 0 || leftoverPlaceholder(vs[0]) {
 			continue
 		}
 		if k == "duration_ms" {
@@ -631,11 +651,19 @@ func parseFire(r *http.Request) fireOpts {
 				if k == "token" || k == "vars" || k == "duration_ms" || k == "media" || k == "volume" {
 					continue
 				}
-				opt.Vars[k] = stringify(v)
+				s := stringify(v)
+				if leftoverPlaceholder(s) {
+					continue
+				}
+				opt.Vars[k] = s
 			}
 			if raw, ok := body["vars"].(map[string]any); ok {
 				for k, v := range raw {
-					opt.Vars[k] = stringify(v)
+					s := stringify(v)
+					if leftoverPlaceholder(s) {
+						continue
+					}
+					opt.Vars[k] = s
 				}
 			}
 			if v, ok := body["duration_ms"]; ok {
@@ -645,7 +673,7 @@ func parseFire(r *http.Request) fireOpts {
 					opt.Dur = &i
 				}
 			}
-			if v, ok := body["media"].(string); ok {
+			if v, ok := body["media"].(string); ok && !leftoverPlaceholder(v) {
 				opt.Media = v
 			}
 			if v, ok := body["volume"]; ok {

@@ -160,6 +160,56 @@ func TestSBImportHTTP(t *testing.T) {
 	_ = s
 }
 
+func TestSBLeftoverPathAndBusySave(t *testing.T) {
+	_, ts := testSrv(t)
+	doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "media_kind": "text", "text_template": "Thanks {user}!",
+		"x": 0, "y": 0, "w": 200, "h": 80, "z": 1, "enabled": true,
+	})
+	res, b := doJSON(t, "POST", ts+"/api/popup/%25slot%25", nil)
+	if res.StatusCode != 404 {
+		t.Fatalf("encoded leftover path %d %s", res.StatusCode, b)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/%25slot%25/stop", nil)
+	if res.StatusCode != 404 {
+		t.Fatalf("encoded leftover stop %d %s", res.StatusCode, b)
+	}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	saveSBFile = func(string, string) (bool, bool, error) {
+		close(started)
+		<-release
+		return true, false, nil
+	}
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+		saveSBFile = windowsSaveSB
+	})
+	done := make(chan int, 1)
+	go func() {
+		res, err := http.Post(ts+"/api/streamerbot/save", "application/json", strings.NewReader(`{"kind":"pack"}`))
+		if err != nil {
+			done <- 0
+			return
+		}
+		res.Body.Close()
+		done <- res.StatusCode
+	}()
+	<-started
+	res, b = doJSON(t, "POST", ts+"/api/streamerbot/save", map[string]any{"kind": "pack"})
+	if res.StatusCode != 409 {
+		t.Fatalf("second Save As %d %s", res.StatusCode, b)
+	}
+	close(release)
+	if <-done != 200 {
+		t.Fatal("first Save As")
+	}
+}
+
 func TestSBLeftoverPercent(t *testing.T) {
 	_, ts := testSrv(t)
 	doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{

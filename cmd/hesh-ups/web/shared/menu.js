@@ -93,7 +93,13 @@
     });
   };
 
+  var sbSaveBusy = false;
   window.heshSaveSBImport = function (kind, id) {
+    if (sbSaveBusy) {
+      note("Save As is already open");
+      return Promise.resolve();
+    }
+    sbSaveBusy = true;
     var body = { kind: kind || "pack" };
     if (id) body.id = id;
     return fetch("/api/streamerbot/save", {
@@ -109,6 +115,8 @@
       else note("Save failed");
     }).catch(function (err) {
       note((err && err.message) || "Save failed");
+    }).finally(function () {
+      sbSaveBusy = false;
     });
   };
 

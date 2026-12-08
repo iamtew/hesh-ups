@@ -11,7 +11,10 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 )
+
+var saveSBMu sync.Mutex
 
 // Streamer.bot Import wrapper (docs say UUEncode): ASCII SBAE + gzip(JSON) + Base64.
 const sbMagic = "SBAE"
@@ -177,6 +180,8 @@ func popupQ(origin, path, extra, token string) string {
 }
 
 func generalPack(origin, token string) (filename, body string, err error) {
+	// Path is %slot% so Streamer.bot can substitute. Unfilled, Go's HTTP parser 400s
+	// (invalid percent-encoding). Set Argument slot before Test Trigger.
 	common := "user=%user%&amount=%amount%&message=%message%"
 	fire := popupQ(origin, "/api/popup/%slot%", common, token)
 	upd := popupQ(origin, "/api/popup/%slot%/update", common, token)
@@ -212,6 +217,9 @@ func slotPack(origin, token, id, youtube string, texts []string) (filename, body
 
 func (s *Server) buildImport(kind, id string) (filename, body string, code int, key, msg string) {
 	origin := s.linkOrigin()
+	if origin == "" {
+		return "", "", 503, "error", "not listening"
+	}
 	token := s.setting("token")
 	var err error
 	switch kind {
@@ -253,7 +261,7 @@ func (s *Server) handleStreamerbotSave(w http.ResponseWriter, r *http.Request) {
 		Kind string `json:"kind"`
 		ID   string `json:"id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
 		writeErr(w, 400, "invalid_slot", "invalid json")
 		return
 	}
@@ -262,6 +270,11 @@ func (s *Server) handleStreamerbotSave(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, code, key, msg)
 		return
 	}
+	if !saveSBMu.TryLock() {
+		writeErr(w, 409, "busy", "Save As is already open")
+		return
+	}
+	defer saveSBMu.Unlock()
 	ok, cancelled, err := saveSBFile(fn, body)
 	if err != nil {
 		writeErr(w, 500, "error", err.Error())

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"os"
+	"runtime"
 	"syscall"
 	"unsafe"
 )
@@ -10,11 +12,11 @@ import (
 var saveSBFile = windowsSaveSB
 
 const (
-	ofnExplorer         = 0x00080000
-	ofnPathMustExist    = 0x00000800
-	ofnOverwritePrompt  = 0x00000002
-	ofnNoChangeDir      = 0x00000008
-	ofnHidereadonly     = 0x00000004
+	ofnExplorer        = 0x00080000
+	ofnPathMustExist   = 0x00000800
+	ofnOverwritePrompt = 0x00000002
+	ofnNoChangeDir     = 0x00000008
+	ofnHidereadonly    = 0x00000004
 )
 
 type openfilenameW struct {
@@ -53,7 +55,6 @@ func windowsSaveSB(filename, body string) (ok, cancelled bool, err error) {
 		return false, false, err
 	}
 	filter := append(append(a, b...), 0)
-	filterPtr := &filter[0]
 	title, err := syscall.UTF16PtrFromString("Save Streamer.bot import")
 	if err != nil {
 		return false, false, err
@@ -62,30 +63,43 @@ func windowsSaveSB(filename, body string) (ok, cancelled bool, err error) {
 	if err != nil {
 		return false, false, err
 	}
-	buf := make([]uint16, 1024)
+	buf := make([]uint16, 32768)
 	src, err := syscall.UTF16FromString(filename)
 	if err != nil {
 		return false, false, err
 	}
+	if len(src) >= len(buf) {
+		return false, false, fmt.Errorf("name too long")
+	}
 	copy(buf, src)
+	hwnd, _, _ := syscall.NewLazyDLL("user32.dll").NewProc("GetForegroundWindow").Call()
 	var ofn openfilenameW
 	ofn.lStructSize = uint32(unsafe.Sizeof(ofn))
-	ofn.lpstrFilter = filterPtr
+	ofn.hwndOwner = hwnd
+	ofn.lpstrFilter = &filter[0]
 	ofn.nFilterIndex = 1
 	ofn.lpstrFile = &buf[0]
 	ofn.nMaxFile = uint32(len(buf))
 	ofn.lpstrTitle = title
 	ofn.lpstrDefExt = ext
 	ofn.flags = ofnExplorer | ofnPathMustExist | ofnOverwritePrompt | ofnNoChangeDir | ofnHidereadonly
-	r, _, callErr := syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW").Call(uintptr(unsafe.Pointer(&ofn)))
+	r, _, _ := syscall.NewLazyDLL("comdlg32.dll").NewProc("GetSaveFileNameW").Call(uintptr(unsafe.Pointer(&ofn)))
+	runtime.KeepAlive(filter)
+	runtime.KeepAlive(buf)
 	if r == 0 {
-		// Cancel is not a Windows error. Other failures still look like cancel here.
-		_ = callErr
-		return false, true, nil
+		extErr, _, _ := syscall.NewLazyDLL("comdlg32.dll").NewProc("CommDlgExtendedError").Call()
+		if extErr == 0 {
+			return false, true, nil
+		}
+		return false, false, fmt.Errorf("save as failed (%d)", extErr)
 	}
 	path := syscall.UTF16ToString(buf)
 	if path == "" {
 		return false, true, nil
+	}
+	st, statErr := os.Stat(path)
+	if statErr == nil && st.IsDir() {
+		return false, false, fmt.Errorf("not a file")
 	}
 	if err := os.WriteFile(path, []byte(body), 0644); err != nil {
 		return false, false, err
