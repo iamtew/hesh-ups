@@ -1835,12 +1835,12 @@
       ? '<button type="button" class="insp-reset" data-reset="' + opt.reset + '" title="Reset" aria-label="Reset ' + label + '">' + icon("refresh") + "</button>"
       : "";
     var defAttr = opt.themeDefault ? ' data-theme-default="' + esc(opt.themeDefault) + '"' : "";
-    return '<label class="span">' + label +
-      '<span class="color-fields">' +
+    return fieldRow(label,
+      '<span class="prop-track color-fields">' +
       '<button type="button" class="color-swatch" id="' + id + '-swatch" data-color-for="' + id + '" style="background:' + esc(hex) + '" aria-label="' + label + ' color"></button>' +
       '<input id="' + id + '" type="text" spellcheck="false" autocomplete="off" value="' + esc(hex) + '"' + defAttr + '>' +
       resetBtn +
-      "</span></label>";
+      "</span>");
   }
 
   // Empty when the field still shows the theme CSS default, so a theme change does not freeze that hex.
@@ -1859,9 +1859,10 @@
   function fontPickerHtml(cur) {
     var id = cur || "inter";
     var meta = fontMeta(id);
-    return '<label>Font <input type="hidden" id="f-font" value="' + esc(id) + '">' +
+    return fieldRow("Font",
+      '<span class="prop-track menu"><input type="hidden" id="f-font" value="' + esc(id) + '">' +
       '<button type="button" id="f-font-btn" class="font-pick-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="font-pop" style="font-family:' + fontFamily(id) + '">' +
-      esc(meta.name) + "</button></label>";
+      esc(meta.name) + "</button></span>");
   }
 
   function placePop(el, anchor) {
@@ -1996,15 +1997,76 @@
     return Math.round(p * 1000) / 10;
   }
 
+  function fieldRow(label, control, extra) {
+    var tag = extra === "wrap" ? "div" : "label";
+    return "<" + tag + ' class="prop' + (extra ? " " + extra : "") + '"><span class="prop-name">' + label + "</span>" + control + "</" + tag + ">";
+  }
+
+  function textRow(id, label, value, opt) {
+    opt = opt || {};
+    return fieldRow(label, '<span class="prop-track"><input id="' + id + '" type="text" value="' + esc(value || "") + '"' +
+      (opt.readonly ? " readonly" : "") + "></span>");
+  }
+
+  function numRow(id, label, value, opt) {
+    opt = opt || {};
+    var shown = value == null || value === "" ? "" : String(value);
+    var attrs = ' id="' + id + '" type="number" value="' + esc(shown) + '"';
+    if (opt.min != null) attrs += ' min="' + opt.min + '"';
+    if (opt.placeholder) attrs += ' placeholder="' + esc(opt.placeholder) + '"';
+    if (opt.readonly) attrs += " readonly";
+    return fieldRow(label, '<span class="prop-track"><input' + attrs + "></span>");
+  }
+
+  function menuRow(id, label, optionsHtml) {
+    return fieldRow(label, '<span class="prop-track menu"><select id="' + id + '">' + optionsHtml + "</select></span>");
+  }
+
+  function choiceRow(id, label, options, current) {
+    var btns = "";
+    options.forEach(function (o) {
+      var on = String(o.value) === String(current);
+      btns += '<button type="button" data-choice="' + esc(o.value) + '" aria-pressed="' + (on ? "true" : "false") + '">' + esc(o.label) + "</button>";
+    });
+    return '<div class="prop"><span class="prop-name">' + label + "</span>" +
+      '<span class="choice" role="group" aria-label="' + esc(label) + '">' +
+      '<input type="hidden" id="' + id + '" value="' + esc(current == null ? "" : current) + '">' +
+      btns + "</span></div>";
+  }
+
+  function checkRow(id, label, on) {
+    return '<label class="prop check"><span class="prop-name">' + label + "</span>" +
+      '<span class="prop-track"><input type="checkbox" id="' + id + '"' + (on ? " checked" : "") + "></span></label>";
+  }
+
+  function fileRow(kind, path) {
+    var input = '<input id="f-file" type="file" accept="' + fileAccept(kind) + '">';
+    if (!path) return '<label class="file-drop empty">' + input + "<span>Pick a file</span></label>";
+    return fieldRow("File", '<span class="prop-track">' + input + '<span class="file-name">' + esc(path) + "</span></span>", "file-drop");
+  }
+
   function sliderRow(id, label, value, min, max, unitHtml) {
-    return '<label class="span slider" style="--p:' + sliderPct(value, min, max) + '%">' +
-      '<span class="slider-name">' + label + "</span>" +
+    return '<label class="prop slider" style="--p:' + sliderPct(value, min, max) + '%">' +
+      '<span class="prop-name">' + label + "</span>" +
       '<span class="slider-track">' +
       '<input id="' + id + '" type="number" min="' + min + '" max="' + max + '" step="1" value="' + value + '">' +
       (unitHtml || "") +
       '<input id="' + id + '-range" type="range" tabindex="-1" min="' + min + '" max="' + max + '" step="1" value="' + value + '" data-for="' + id + '" aria-hidden="true">' +
       "</span></label>";
   }
+
+  var MOTION_TYPES = [
+    { value: "fade", label: "fade" },
+    { value: "slide", label: "slide" },
+    { value: "scale", label: "scale" },
+    { value: "pop", label: "pop" },
+  ];
+  var MOTION_EDGES = [
+    { value: "top", label: "top" },
+    { value: "bottom", label: "bottom" },
+    { value: "left", label: "left" },
+    { value: "right", label: "right" },
+  ];
 
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
@@ -2013,14 +2075,6 @@
       ? '<button type="button" class="insp-reset" data-reset="' + id + '" title="Reset" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
-  }
-
-  function motionTypeOpts() {
-    return '<option value="fade">fade</option><option value="slide">slide</option><option value="scale">scale</option><option value="pop">pop</option>';
-  }
-
-  function motionEdgeOpts() {
-    return '<option value="top">top</option><option value="bottom">bottom</option><option value="left">left</option><option value="right">right</option>';
   }
 
   function paintInspector() {
@@ -2054,10 +2108,12 @@
       sw += '<button type="button" class="swatch" data-mark="' + c + '" title="' + c + '" aria-label="Color ' + c + '" aria-pressed="' + (c === curMark ? "true" : "false") + '" style="background:' + c + '"></button>';
     });
     html += inspSec("slot", "Slot",
-      '<label>Label <input id="f-label" value="' + esc(s.label || "") + '"></label>' +
-      '<label>Id <input id="f-id" value="' + esc(s.id) + '" readonly></label>' +
-      '<div class="mark-row">Color <button type="button" class="insp-reset" data-reset="color" title="Reset" aria-label="Reset Color">' + icon("refresh") + "</button></div>" +
-      '<div class="swatches">' + sw + "</div>", true);
+      textRow("f-label", "Label", s.label || "") +
+      textRow("f-id", "Id", s.id, { readonly: true }) +
+      (kind === "group" ? "" : fieldRow("Color",
+        '<span class="mark-controls"><span class="swatches">' + sw + "</span>" +
+        '<button type="button" class="insp-reset" data-reset="color" title="Reset" aria-label="Reset Color">' + icon("refresh") + "</button></span>",
+        "wrap")), true);
     if (kind === "text") {
       var lk = s.look || {};
       var themeOpts = "";
@@ -2073,32 +2129,40 @@
           colorRow("f-accent", "Accent", lk.accent || defs.accent || "#ffffff", { reset: "accent", themeDefault: defs.accent || "" });
       }
       html += inspSec("text", "Text",
-        '<label>Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
-        '<label>YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>', true);
+        '<label class="stack">Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
+        '<label class="stack">YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>', true);
       html += inspSec("theme", "Theme",
-        "<label>Theme <select id=\"f-theme\">" + themeOpts + "</select></label>" +
+        menuRow("f-theme", "Theme", themeOpts) +
         themeColors, true);
       html += inspSec("font", "Font",
         fontPickerHtml(lk.font || "inter") +
-        '<div class="geom">' +
         sliderRow("f-font-size", "Size", lk.font_size || 24, 8, 400, '<span class="unit">pt</span>') +
-        '<label>Weight <select id="f-font-weight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select></label>' +
+        menuRow("f-font-weight", "Weight", '<option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option>') +
         colorRow("f-fill", "Fill", lk.fill || "#ffffff") +
         colorRow("f-stroke", "Stroke", lk.stroke || "#111111") +
-        sliderRow("f-stroke-w", "Stroke w", lk.stroke_w != null ? lk.stroke_w : 3, 0, 20) +
-        '<label>Align <select id="f-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>' +
-        '<label>V align <select id="f-v-align"><option value="top">top</option><option value="middle">middle</option><option value="bottom">bottom</option></select></label>' +
-        '<label class="span">Fit <select id="f-fit"><option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option></select></label>' +
-        "</div>" +
+        sliderRow("f-stroke-w", "Stroke w", lk.stroke_w != null ? lk.stroke_w : 3, 0, 20, '<span class="unit">px</span>') +
+        choiceRow("f-align", "Align", [
+          { value: "left", label: "left" },
+          { value: "center", label: "center" },
+          { value: "right", label: "right" },
+        ], lk.align || "center") +
+        choiceRow("f-v-align", "V align", [
+          { value: "top", label: "top" },
+          { value: "middle", label: "middle" },
+          { value: "bottom", label: "bottom" },
+        ], lk.v_align || "middle") +
+        menuRow("f-fit", "Fit", '<option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option>') +
         '<p class="muted">Size is the max; ticker fills the box height and scrolls long lines</p>', false);
     }
     if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
-      var mediaInner = (needsFile(s) ? '<p class="muted">Pick a file</p>' : "") +
-        '<label class="file-drop">File <input id="f-file" type="file" accept="' + fileAccept(kind) + '"></label>' +
-        '<label>Existing <select id="f-media"></select></label>';
+      var mediaInner = fileRow(kind, s.media_path) +
+        menuRow("f-media", "Existing", "");
       if (kind === "video" || kind === "audio") {
-        mediaInner += '<label>Playback <select id="f-play"><option>once</option><option>loop</option></select></label>' +
-          sliderRow("f-vol", "Volume", s.volume, 0, 100);
+        mediaInner += choiceRow("f-play", "Playback", [
+          { value: "once", label: "once" },
+          { value: "loop", label: "loop" },
+        ], s.playback || "once") +
+          sliderRow("f-vol", "Volume", s.volume, 0, 100, '<span class="unit">%</span>');
       }
       html += inspSec("media", "Media", mediaInner, true);
     }
@@ -2114,25 +2178,32 @@
       });
       if (ck.colors.length < 8) chips += '<button type="button" id="f-palette-add" aria-label="Add color">' + icon("plus") + "</button>";
       html += inspSec("confetti", "Confetti",
-        '<div class="mark-row">Palette</div><div class="palette">' + chips + "</div>" +
-        '<div class="geom">' +
+        fieldRow("Palette", '<div class="palette">' + chips + "</div>", "wrap") +
         sliderRow("f-density", "Density", ck.density, 1, 400) +
         sliderRow("f-spread", "Spread", ck.spread, 1, 180, '<span class="unit">°</span>') +
         sliderRow("f-aim", "Aim", ck.aim, 0, 359, '<span class="unit">°</span>') +
         sliderRow("f-speed", "Speed", ck.speed, 100, 3000, '<span class="unit">px/s</span>') +
         sliderRow("f-size", "Size", ck.size, 4, 32, '<span class="unit">px</span>') +
-        '<label class="span">Playback <select id="f-play"><option value="once">once</option><option value="loop">loop</option></select></label>' +
-        "</div>" +
+        choiceRow("f-play", "Playback", [
+          { value: "once", label: "once" },
+          { value: "loop", label: "loop" },
+        ], s.playback || "once") +
         '<p class="muted">0° points right, clockwise. A new cannon starts at 270°, 12 o\'clock. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
     }
     if (kind === "emote") {
       var ek = emoteLook(s.look);
       html += inspSec("emote", "Emote",
-        '<label>Style <select id="f-style"><option value="rain">Rain</option><option value="burst">Burst</option></select></label>' +
-        '<label>Emotes <select id="f-faces"><option value="one">One</option><option value="these">These</option><option value="all">All on</option></select></label>' +
-        '<label><input type="checkbox" id="f-linger"' + (ek.linger ? " checked" : "") + "> Linger</label>" +
+        choiceRow("f-style", "Style", [
+          { value: "rain", label: "Rain" },
+          { value: "burst", label: "Burst" },
+        ], ek.style) +
+        choiceRow("f-faces", "Emotes", [
+          { value: "one", label: "One" },
+          { value: "these", label: "These" },
+          { value: "all", label: "All on" },
+        ], ek.faces) +
+        checkRow("f-linger", "Linger", ek.linger) +
         '<div id="emote-pick" class="emote-grid"></div>' +
-        '<div class="geom">' +
         sliderRow("f-density", "Density", ek.density, 1, 400) +
         (ek.style === "burst"
           ? sliderRow("f-spread", "Spread", ek.spread, 1, 180, '<span class="unit">°</span>') +
@@ -2140,35 +2211,41 @@
           : "") +
         sliderRow("f-speed", "Speed", ek.speed, 100, 3000, '<span class="unit">px/s</span>') +
         sliderRow("f-size", "Size", ek.size, 24, 256, '<span class="unit">px</span>') +
-        '<label class="span">Playback <select id="f-play"><option value="once">once</option><option value="loop">loop</option></select></label>' +
-        "</div>" +
+        choiceRow("f-play", "Playback", [
+          { value: "once", label: "once" },
+          { value: "loop", label: "loop" },
+        ], s.playback || "once") +
         '<p class="muted">One is a single emote. These is the ones you turn on here. All on uses every emote left on in Settings. Density is pictures in one shot, or pictures per second while it stays up. Linger bounces them until they rest on the floor.</p>', true);
     }
     if (!child) {
       var lookNow = s.look || {};
       var inn = lookNow.motion || "fade";
       var out = lookNow.motion_out || inn;
+      var dur = numRow("f-dur", "Duration", s.duration_ms == null ? "" : s.duration_ms, {
+        min: 0,
+        placeholder: (kind === "confetti" || kind === "emote") ? "blank = one shot" : "blank = sticky",
+      });
       var motionInner = (kind === "confetti" || kind === "emote")
-        ? '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = one shot" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
+        ? dur +
           '<p class="muted">' + (kind === "emote"
             ? "Blank and once ends when the pictures are gone. Linger keeps that shot until Stop. A number keeps spraying that many milliseconds, then clears. Loop stays until Stop."
             : "Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.") + "</p>"
-        : '<label>In <select id="f-motion">' + motionTypeOpts() + "</select></label>" +
-          (inn === "slide" ? '<label>From <select id="f-motion-from">' + motionEdgeOpts() + "</select></label>" : "") +
-          '<label>Out <select id="f-motion-out">' + motionTypeOpts() + "</select></label>" +
-          (out === "slide" ? '<label>To <select id="f-motion-to">' + motionEdgeOpts() + "</select></label>" : "") +
+        : choiceRow("f-motion", "In", MOTION_TYPES, inn) +
+          (inn === "slide" ? choiceRow("f-motion-from", "From", MOTION_EDGES, lookNow.motion_from || "bottom") : "") +
+          choiceRow("f-motion-out", "Out", MOTION_TYPES, out) +
+          (out === "slide" ? choiceRow("f-motion-to", "To", MOTION_EDGES, lookNow.motion_to || "bottom") : "") +
           sliderRow("f-motion-ms", "Time", lookNow.motion_ms != null ? lookNow.motion_ms : 200, 0, 2000, '<span class="unit">ms</span>') +
-          '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = sticky" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
+          dur +
           '<p class="muted">In and Out run for Time. Slide uses From and To. Video, audio, and a group that contains them show at full size with no motion. Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>';
       html += inspSec("motion", "Motion", motionInner, false);
     }
     html += inspSec("transform", "Transform",
       '<div class="geom">' +
-      '<label>Left <input id="f-x" type="number" value="' + s.x + '"></label>' +
-      '<label>Top <input id="f-y" type="number" value="' + s.y + '"></label>' +
+      numRow("f-x", "Left", s.x) +
+      numRow("f-y", "Top", s.y) +
       (burstSlot(s) ? "" :
-        '<label>Width <input id="f-w" type="number" value="' + s.w + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
-        '<label>Height <input id="f-h" type="number" value="' + s.h + '"' + (kind === "group" ? " readonly" : "") + '></label>') +
+        numRow("f-w", "Width", s.w, { readonly: kind === "group" }) +
+        numRow("f-h", "Height", s.h, { readonly: kind === "group" })) +
       "</div>" +
       '<p class="muted">' + (burstSlot(s)
         ? "The dot is Left and Top, in canvas pixels."
@@ -2513,6 +2590,18 @@
     }
     var body = readForm(s);
     if (body) persist(s, body).catch(function () {});
+  });
+  inspector.addEventListener("click", function (e) {
+    var choice = e.target.closest && e.target.closest("[data-choice]");
+    if (!choice || !inspector.contains(choice)) return;
+    var group = choice.closest(".choice");
+    var input = group && group.querySelector("input");
+    if (!input) return;
+    input.value = choice.getAttribute("data-choice");
+    group.querySelectorAll("[data-choice]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === choice ? "true" : "false");
+    });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
   });
   inspector.addEventListener("click", function (e) {
     var btn = e.target.closest && e.target.closest(".insp-reset");

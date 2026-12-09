@@ -2364,15 +2364,16 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if tr < 0 || mo < 0 || tr < mo {
 		t.Fatal("Transform sits after Motion")
 	}
-	if !strings.Contains(comp, ">In <") || !strings.Contains(comp, ">Out <") || !strings.Contains(comp, ">From <") || !strings.Contains(comp, ">To <") ||
-		!strings.Contains(comp, `sliderRow("f-motion-ms", "Time"`) || !strings.Contains(comp, `value="pop"`) {
+	if !strings.Contains(comp, `choiceRow("f-motion", "In"`) || !strings.Contains(comp, `choiceRow("f-motion-out", "Out"`) ||
+		!strings.Contains(comp, `choiceRow("f-motion-from", "From"`) || !strings.Contains(comp, `choiceRow("f-motion-to", "To"`) ||
+		!strings.Contains(comp, `sliderRow("f-motion-ms", "Time"`) || !strings.Contains(comp, `"pop"`) {
 		t.Fatal("Motion is In, Out, Time, and slide From / To")
 	}
 	chunk := comp[tr:]
 	if end := strings.Index(chunk, "inspector.innerHTML"); end > 0 {
 		chunk = chunk[:end]
 	}
-	for _, label := range []string{">Left <", ">Top <", ">Width <", ">Height <"} {
+	for _, label := range []string{`numRow("f-x", "Left"`, `numRow("f-y", "Top"`, `numRow("f-w", "Width"`, `numRow("f-h", "Height"`} {
 		if !strings.Contains(chunk, label) {
 			t.Fatal("Transform fields must be Left Top Width Height")
 		}

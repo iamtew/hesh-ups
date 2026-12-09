@@ -180,14 +180,92 @@ body.admin input[type="checkbox"] { width: auto; }
   vertical-align: 2px;
 }
 #inspector .insp-body { padding: 0 10px 10px; }
+#inspector .insp-body .muted { font-size: 12px; margin: 8px 0 0; }
 #inspector .insp-body > label:first-child,
+#inspector .insp-body > .prop:first-child,
 #inspector .insp-body > .geom:first-child,
 #inspector .insp-body > p:first-child,
 #inspector .insp-body > ul:first-child { margin-top: 0; }
-#inspector .mark-row {
-  display: flex; align-items: center; margin-top: 6px;
-  font-size: 12px; color: var(--muted);
+#inspector .prop {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
 }
+#inspector .prop > :last-child { min-width: 0; }
+#inspector .prop .prop-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#inspector .prop.wrap { align-items: start; }
+#inspector .prop.wrap .prop-name { padding-top: 4px; }
+#inspector .prop-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 6px;
+  background: #1a1a1a;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+#inspector .prop-track:focus-within { border-color: var(--accent); }
+#inspector .prop-track input:not([type="file"]):not([type="checkbox"]):not([type="hidden"]) {
+  width: 100%; min-width: 0; margin: 0; padding: 0;
+  border: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
+}
+#inspector .prop-track input[type="number"] { text-align: right; }
+#inspector .prop-track input[type="text"] { text-align: left; }
+#inspector .prop-track input[readonly] { color: var(--muted); }
+#inspector .prop-track input:focus-visible { outline: none; }
+#inspector .prop-track input[type="number"]::-webkit-inner-spin-button,
+#inspector .prop-track input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+#inspector .prop-track.menu::after {
+  content: "";
+  position: absolute; right: 8px; top: 50%;
+  border-style: solid;
+  border-width: 4px 3px 0 3px;
+  border-color: var(--muted) transparent transparent transparent;
+  pointer-events: none;
+}
+#inspector .prop-track.menu select {
+  width: 100%; height: 100%; margin: 0; padding: 0 16px 0 0;
+  border: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: 12px;
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+#inspector .prop-track.menu select:focus-visible { outline: none; }
+#inspector .choice {
+  display: flex; align-items: stretch; height: 26px; padding: 2px; gap: 2px;
+  background: #1a1a1a; border: 1px solid var(--line); border-radius: var(--r);
+}
+#inspector .choice:focus-within { border-color: var(--accent); }
+#inspector .choice button {
+  flex: 1; min-width: 0; margin: 0; padding: 0 2px;
+  border: 0; background: transparent; color: var(--muted);
+  font-size: 11px; border-radius: 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#inspector .choice button[aria-pressed="true"] { background: var(--lift); color: var(--accent); }
+#inspector .choice button:hover { border-color: transparent; }
+#inspector .choice button:focus-visible { outline: none; }
+#inspector label.check .prop-track {
+  justify-content: flex-end; background: transparent; border: 0; padding: 0;
+}
+#inspector label.check .prop-track:focus-within { border-color: transparent; }
+#inspector label.check input { width: auto; margin: 0; }
+#inspector .mark-controls { display: flex; align-items: center; gap: 4px; min-height: 26px; }
+#inspector .mark-controls .swatches { flex: 1; margin: 0; }
+#inspector label.stack input,
+#inspector textarea { background: #1a1a1a; }
+#inspector label.stack input { height: 26px; padding: 4px 8px; }
+#inspector label.stack input:focus-visible,
+#inspector textarea:focus-visible { outline: none; border-color: var(--accent); }
 #layer-actions {
   flex: none;
   display: grid;
@@ -209,16 +287,9 @@ body.admin input[type="checkbox"] { width: auto; }
   grid-template-columns: 1fr 1fr;
   gap: 0 8px;
 }
-#inspector .geom .span { grid-column: 1 / -1; }
+#inspector .geom .prop { grid-template-columns: 3.6rem 1fr; gap: 4px; }
 /* One row: name, then a track. Fill is --p of the way from min to max. Number and unit sit on the track. */
-#inspector label.slider {
-  --p: 0%;
-  display: grid;
-  grid-template-columns: 4.5rem 1fr;
-  align-items: center;
-  gap: 8px;
-}
-#inspector label.slider .slider-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#inspector label.slider { --p: 0%; }
 #inspector label.slider .slider-track {
   position: relative;
   display: flex;
@@ -258,13 +329,24 @@ body.admin input[type="checkbox"] { width: auto; }
   position: relative; z-index: 2; pointer-events: none;
   color: var(--muted); font-size: 12px; white-space: nowrap;
 }
-#inspector .color-fields { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+#inspector .color-fields { gap: 6px; padding: 0 4px 0 2px; }
 #inspector .color-swatch {
-  width: 32px; height: 32px; margin: 0; padding: 0; flex: none;
+  width: 22px; height: 22px; margin: 0; padding: 0; flex: none;
   border: 1px solid var(--line); border-radius: var(--r);
 }
-#inspector .color-fields input { flex: 1; min-width: 0; width: auto; font-family: Consolas, "JetBrains Mono", monospace; }
-#inspector .font-pick-btn { width: 100%; margin: 4px 0 0; justify-content: flex-start; text-align: left; }
+#inspector .color-fields input {
+  flex: 1; min-width: 0; width: auto;
+  font-family: Consolas, "JetBrains Mono", monospace;
+}
+#inspector .color-fields .insp-reset { margin-left: auto; }
+#inspector .font-pick-btn {
+  width: 100%; height: 100%; margin: 0; padding: 0 16px 0 0;
+  border: 0; background: transparent; border-radius: 0;
+  justify-content: flex-start; text-align: left; font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#inspector .font-pick-btn:hover,
+#inspector .font-pick-btn:focus-visible { border-color: transparent; outline: none; }
 #font-pop, #color-pop {
   position: fixed; z-index: 40;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
@@ -338,7 +420,7 @@ body.admin input[type="checkbox"] { width: auto; }
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #layer-list [data-eye] { width: auto; min-width: 28px; min-height: 28px; padding: 4px; flex: none; }
-.swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .swatch {
   width: 22px; height: 22px; padding: 0; border-radius: 50%;
   border: 2px solid transparent;
@@ -360,12 +442,23 @@ body.admin input[type="checkbox"] { width: auto; }
 #layer-list button { width: auto; padding: 4px; }
 .win-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 16px; }
 #inspector label { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
-#inspector .file-drop {
-  padding: 8px;
-  border: 1px dashed var(--line);
-  border-radius: var(--r);
+#inspector .file-drop { position: relative; cursor: pointer; }
+#inspector .file-drop input[type="file"] {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
-#inspector .file-drop.over {
+#inspector .file-drop.empty {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 52px; padding: 8px;
+  border: 1px dashed var(--line); border-radius: var(--r);
+  color: var(--muted); font-size: 12px;
+}
+#inspector .file-drop .file-name {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px;
+}
+#inspector .file-drop.empty.over,
+#inspector label.file-drop.over .prop-track {
   border-color: var(--accent);
   background: rgba(0, 128, 128, 0.08);
 }
@@ -522,7 +615,7 @@ body.admin input[type="checkbox"] { width: auto; }
   transform: translateX(-50%);
   max-width: 14em;
 }
-#inspector .palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+#inspector .palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
 #inspector .palette-chip { position: relative; display: inline-flex; }
 #inspector .palette-x {
   position: absolute; top: -4px; right: -4px; margin: 0; padding: 0;
