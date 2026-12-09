@@ -1988,15 +1988,24 @@
     persistLookNow();
   }
 
+  // Where the value sits between min and max. The track fill reads this as --p.
+  function sliderPct(value, min, max) {
+    var span = Number(max) - Number(min);
+    if (!span) return 0;
+    var p = (Number(value) - Number(min)) / span;
+    if (p < 0) p = 0;
+    if (p > 1) p = 1;
+    return Math.round(p * 1000) / 10;
+  }
+
   function sliderRow(id, label, value, min, max, unitHtml) {
-    return '<label class="span slider">' +
-      '<span class="slider-top"><span>' + label + "</span>" +
-      '<span class="num-unit">' +
+    return '<label class="span slider" style="--p:' + sliderPct(value, min, max) + '%">' +
+      '<span class="slider-name">' + label + "</span>" +
+      '<span class="slider-track">' +
       '<input id="' + id + '" type="number" min="' + min + '" max="' + max + '" step="1" value="' + value + '">' +
-      (unitHtml || '<span class="unit"></span>') +
-      "</span></span>" +
-      '<input id="' + id + '-range" type="range" min="' + min + '" max="' + max + '" step="1" value="' + value + '" data-for="' + id + '">' +
-      "</label>";
+      (unitHtml || "") +
+      '<input id="' + id + '-range" type="range" tabindex="-1" min="' + min + '" max="' + max + '" step="1" value="' + value + '" data-for="' + id + '" aria-hidden="true">' +
+      "</span></label>";
   }
 
   function inspSec(id, title, inner, openDefault) {
@@ -2531,18 +2540,26 @@
     inspOpen[id] = el.open;
     saveInspOpen();
   }, true);
+  function paintSlider(num) {
+    if (!num) return;
+    var range = document.getElementById(num.id + "-range");
+    if (range) range.value = num.value;
+    var row = num.closest && num.closest("label.slider");
+    if (row) row.style.setProperty("--p", sliderPct(num.value, num.min, num.max) + "%");
+  }
+
   function syncSlider(el) {
     var forId = el.getAttribute && el.getAttribute("data-for");
+    var num = null;
     if (forId) {
-      var num = document.getElementById(forId);
+      num = document.getElementById(forId);
       if (num) num.value = el.value;
-      return forId;
+    } else if (el.id && el.type === "number") {
+      num = el;
+      forId = el.id;
     }
-    if (el.id) {
-      var range = document.getElementById(el.id + "-range");
-      if (range && el.type === "number") range.value = el.value;
-    }
-    return el.id;
+    if (num) paintSlider(num);
+    return forId || el.id;
   }
 
   inspector.addEventListener("input", function (e) {
@@ -3170,9 +3187,9 @@
         if (elc) fillBox(elc, s);
       }
       var fa = document.getElementById("f-aim");
-      if (fa) fa.value = s.look.aim || 0;
+      if (fa) { fa.value = s.look.aim || 0; paintSlider(fa); }
       var fsp = document.getElementById("f-spread");
-      if (fsp) fsp.value = s.look.spread || 50;
+      if (fsp) { fsp.value = s.look.spread || 50; paintSlider(fsp); }
       var fx = document.getElementById("f-x");
       if (fx) fx.value = s.x;
       var fy = document.getElementById("f-y");

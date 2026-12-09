@@ -91,7 +91,7 @@ body.admin input[type="checkbox"] { width: auto; }
 #obs-pill.up .dot { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
 #sidebar { width: 240px; border-right: 1px solid var(--line); }
 #inspector-pane {
-  width: 280px; flex: none; min-width: 0; min-height: 0; overflow: hidden;
+  width: clamp(260px, 20vw, 340px); flex: none; min-width: 0; min-height: 0; overflow: hidden;
   border-left: 1px solid var(--line);
 }
 .layers-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px 10px; }
@@ -209,27 +209,53 @@ body.admin input[type="checkbox"] { width: auto; }
   gap: 0 8px;
 }
 #inspector .geom .span { grid-column: 1 / -1; }
-#inspector label.slider .slider-top {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+/* One row: name, then a track. Fill is --p of the way from min to max. Number and unit sit on the track. */
+#inspector label.slider {
+  --p: 0%;
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  gap: 8px;
 }
-/* Number and unit are fixed columns so °, px/s, and a blank unit share one right edge. */
-#inspector label.slider .num-unit {
-  display: grid; grid-template-columns: 5em 3.4em; align-items: center; column-gap: 6px; flex: none;
+#inspector label.slider .slider-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#inspector label.slider .slider-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 26px;
+  padding: 0 6px;
+  background-color: #1a1a1a;
+  background-image: linear-gradient(color-mix(in srgb, var(--accent) 45%, transparent), color-mix(in srgb, var(--accent) 45%, transparent));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: var(--p) 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
 }
+#inspector label.slider .slider-track:focus-within { border-color: var(--accent); }
 #inspector label.slider input[type="number"] {
-  width: 100%; min-width: 0; margin: 0; padding: 4px 6px; text-align: right;
-  font-variant-numeric: tabular-nums;
+  position: relative; z-index: 2;
+  width: 4.2ch; min-width: 0; margin: 0; padding: 0;
+  border: 0; background: transparent; color: var(--text);
+  text-align: right; font-variant-numeric: tabular-nums; font-size: 12px;
 }
+#inspector label.slider input[type="number"]:focus-visible { outline: none; }
 #inspector label.slider input[type="number"]::-webkit-inner-spin-button,
 #inspector label.slider input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none; margin: 0;
 }
 #inspector label.slider input[type="range"] {
-  display: block; width: 100%; height: 16px; margin: 2px 0 0; padding: 0;
-  background: transparent; border: none; accent-color: var(--accent);
+  position: absolute; inset: 0; z-index: 1;
+  width: 100%; height: 100%; margin: 0; padding: 0;
+  opacity: 0; border: none; background: transparent; cursor: ew-resize;
 }
+#inspector label.slider input[type="range"]:focus,
+#inspector label.slider input[type="range"]:focus-visible { outline: none; }
 #inspector label.slider .unit {
-  min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap;
+  position: relative; z-index: 2; pointer-events: none;
+  color: var(--muted); font-size: 12px; white-space: nowrap;
 }
 #inspector .color-fields { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 #inspector .color-swatch {
