@@ -531,6 +531,7 @@
   function applyGridFlags(flags, snap) {
     var g = flags || "";
     document.getElementById("grid-thirds").checked = g.indexOf("thirds") >= 0;
+    document.getElementById("grid-fifths").checked = g.indexOf("fifths") >= 0;
     document.getElementById("grid-center").checked = g.indexOf("center") >= 0;
     document.getElementById("grid-safe").checked = g.indexOf("safe") >= 0;
     document.getElementById("snap").checked = snap === "1";
@@ -977,15 +978,20 @@
     grid.setAttribute("viewBox", "0 0 " + w + " " + h);
     var lines = [];
     var flags = (document.getElementById("grid-thirds").checked ? "thirds," : "") +
+      (document.getElementById("grid-fifths").checked ? "fifths," : "") +
       (document.getElementById("grid-center").checked ? "center," : "") +
       (document.getElementById("grid-safe").checked ? "safe" : "");
     function line(x1, y1, x2, y2) {
       lines.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="rgba(0,128,128,0.45)" stroke-width="2"/>');
     }
-    if (flags.indexOf("thirds") >= 0) {
-      line(w / 3, 0, w / 3, h); line((2 * w) / 3, 0, (2 * w) / 3, h);
-      line(0, h / 3, w, h / 3); line(0, (2 * h) / 3, w, (2 * h) / 3);
+    function splits(n) {
+      for (var i = 1; i < n; i++) {
+        line((i * w) / n, 0, (i * w) / n, h);
+        line(0, (i * h) / n, w, (i * h) / n);
+      }
     }
+    if (flags.indexOf("thirds") >= 0) splits(3);
+    if (flags.indexOf("fifths") >= 0) splits(5);
     if (flags.indexOf("center") >= 0) {
       line(w / 2, 0, w / 2, h); line(0, h / 2, w, h / 2);
     }
@@ -999,10 +1005,12 @@
   function axisGuides(horizontal, skipId) {
     var w = state.canvas.w, h = state.canvas.h;
     var g = horizontal ? [0, w, w / 2] : [0, h, h / 2];
-    if (document.getElementById("grid-thirds").checked) {
-      if (horizontal) g.push(w / 3, (2 * w) / 3);
-      else g.push(h / 3, (2 * h) / 3);
+    function splits(n) {
+      var span = horizontal ? w : h;
+      for (var i = 1; i < n; i++) g.push((i * span) / n);
     }
+    if (document.getElementById("grid-thirds").checked) splits(3);
+    if (document.getElementById("grid-fifths").checked) splits(5);
     if (document.getElementById("grid-safe").checked) {
       var m = Math.round(h * 0.05);
       if (horizontal) g.push(m, w - m);
@@ -2923,10 +2931,11 @@
   document.getElementById("btn1080").addEventListener("click", function () {
     fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1920", canvas_h: "1080", overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
   });
-  ["grid-thirds", "grid-center", "grid-safe", "snap"].forEach(function (id) {
+  ["grid-thirds", "grid-fifths", "grid-center", "grid-safe", "snap"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", function () {
       var g = [];
       if (document.getElementById("grid-thirds").checked) g.push("thirds");
+      if (document.getElementById("grid-fifths").checked) g.push("fifths");
       if (document.getElementById("grid-center").checked) g.push("center");
       if (document.getElementById("grid-safe").checked) g.push("safe");
       fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
