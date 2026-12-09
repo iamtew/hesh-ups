@@ -279,12 +279,11 @@ body.admin input[type="checkbox"] { width: auto; }
 #color-pop { padding: 10px; }
 #layer-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; user-select: none; }
 #layer-list li { padding: 0; }
-#layer-list .chev {
+#layer-list button.chev {
   width: 16px; min-width: 16px; height: 16px; min-height: 16px;
-  padding: 0; margin: 0; flex: none; position: relative;
+  padding: 0; margin: 0 0 0 auto; flex: none; position: relative;
   background: transparent; border: none;
 }
-#layer-list span.chev { pointer-events: none; }
 #layer-list button.chev::before {
   content: "";
   position: absolute; left: 4px; top: 4px;
