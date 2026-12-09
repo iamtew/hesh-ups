@@ -1688,8 +1688,8 @@
         : "";
       row.innerHTML =
         '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
-        '<span class="pip" style="background:' + esc(markOf(s)) + '"></span>' +
-        icon(kindIcon(s)) + '<span class="layer-name"></span>' + chev;
+        '<span class="kind" style="background:' + esc(markOf(s)) + '">' + icon(kindIcon(s)) + "</span>" +
+        '<span class="layer-name"></span>' + chev;
       row.querySelector(".layer-name").textContent = s.label || s.id;
       if (needsFile(s)) row.title = "Pick a file";
       row.addEventListener("click", function (e) {

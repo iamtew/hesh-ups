@@ -328,8 +328,10 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #layer-list li.drop-into > .row { outline: 1px solid var(--accent); background-color: rgba(0, 128, 128, 0.22); }
 #layer-list .row.dragging { opacity: 0.45; }
-#layer-list .pip {
-  width: 8px; height: 8px; border-radius: 50%; flex: none;
+#layer-list .kind {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; min-height: 28px; padding: 4px; flex: none;
+  color: #111; border: 1px solid var(--line); border-radius: var(--r);
 }
 #layer-list .layer-name {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
