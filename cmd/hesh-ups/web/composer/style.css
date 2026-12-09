@@ -221,15 +221,25 @@ body.admin input[type="checkbox"] { width: auto; }
 #inspector label.slider .slider-top {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
+/* Number and unit are fixed columns so °, px/s, and a blank unit share one right edge. */
 #inspector label.slider .num-unit {
-  display: grid; grid-template-columns: 4.8em 3em; align-items: center; gap: 4px; flex: none;
+  display: grid; grid-template-columns: 5em 3.4em; align-items: center; column-gap: 6px; flex: none;
 }
-#inspector label.slider input[type="number"] { width: 100%; margin: 0; text-align: right; }
+#inspector label.slider input[type="number"] {
+  width: 100%; min-width: 0; margin: 0; padding: 4px 6px; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#inspector label.slider input[type="number"]::-webkit-inner-spin-button,
+#inspector label.slider input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
 #inspector label.slider input[type="range"] {
   display: block; width: 100%; height: 16px; margin: 2px 0 0; padding: 0;
   background: transparent; border: none; accent-color: var(--accent);
 }
-#inspector label.slider .unit { color: var(--muted); font-size: 12px; }
+#inspector label.slider .unit {
+  min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap;
+}
 #inspector .color-fields { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 #inspector .color-swatch {
   width: 32px; height: 32px; margin: 0; padding: 0; flex: none;
