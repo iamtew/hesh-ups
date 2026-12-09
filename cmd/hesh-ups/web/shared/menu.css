@@ -30,15 +30,75 @@
 #file-menu .file-sep, #file-version { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 #file-menu .file-sep button:last-child { margin-bottom: 0; }
 #file-version { color: var(--muted); font-size: 11px; }
-#bar .collection-pick {
-  display: flex; align-items: center; gap: 6px; flex: none;
-  font-size: 13px; white-space: nowrap;
+#bar .collection-pick,
+#bar .overlay-pick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25em auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  flex: none;
+  margin: 0;
+  padding: 3px 8px 3px 0;
+  background: var(--lift);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  white-space: nowrap;
+  cursor: pointer;
 }
-#bar .collection-pick select {
-  width: auto; max-width: 14em; padding: 3px 6px;
-  background: var(--lift); color: var(--text);
-  border: 1px solid var(--line); border-radius: var(--r);
-  font: inherit; font-size: 13px;
+#bar .collection-pick:hover,
+#bar .overlay-pick:hover,
+#bar .collection-pick:focus-within,
+#bar .overlay-pick:focus-within {
+  border-color: var(--accent);
+}
+#bar .collection-pick::before,
+#bar .overlay-pick::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2.25em;
+  border-left: 1px solid var(--line);
+}
+#bar .collection-pick > .icon,
+#bar .overlay-pick > .icon {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  justify-self: center;
+  align-self: center;
+}
+#bar .collection-pick > .icon { color: var(--accent); }
+#bar .overlay-pick > .icon { color: var(--accent2); }
+#bar .pick-name {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+#bar .collection-pick select,
+#bar .overlay-pick select {
+  grid-column: 2;
+  grid-row: 2;
+  width: auto;
+  max-width: 14em;
+  min-width: 7em;
+  margin: 0;
+  padding: 0 14px 0 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
 }
 .blur-overlay {
   position: fixed; inset: 0; z-index: 45;

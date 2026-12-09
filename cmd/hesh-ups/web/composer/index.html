@@ -228,8 +228,15 @@
               <div id="file-version"></div>
             </div>
           </div>
-          <label class="collection-pick">Collection
+          <label class="collection-pick">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-folder"></use></svg>
+            <span class="pick-name">Collection</span>
             <select id="collection"></select>
+          </label>
+          <label class="overlay-pick">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-stack-2"></use></svg>
+            <span class="pick-name">Overlay</span>
+            <select id="overlay"></select>
           </label>
         </div>
         <div class="bar-overlay">
@@ -299,9 +306,6 @@
               </button>
             </span>
           </div>
-          <label class="overlay-pick">Overlay
-            <select id="overlay"></select>
-          </label>
           <ul id="layer-list"></ul>
           <div id="layer-add">
             <button type="button" data-add-kind="text" title="text" aria-label="text">
