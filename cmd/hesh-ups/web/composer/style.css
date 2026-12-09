@@ -85,7 +85,8 @@ body.admin input[type="checkbox"] { width: auto; }
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px;
   padding-left: 12px; border-left: 1px solid var(--line); color: var(--muted);
 }
-#grid-toggles label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+#grid-toggles label, #grid-toggles .grid-label { display: flex; align-items: center; gap: 6px; margin: 0; }
+#grid-toggles label { cursor: pointer; }
 #obs-pill { border-radius: 999px; }
 #obs-pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 6px #e5484d; }
 #obs-pill.up .dot { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
