@@ -2372,10 +2372,13 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if end := strings.Index(chunk, "inspector.innerHTML"); end > 0 {
 		chunk = chunk[:end]
 	}
-	for _, label := range []string{">Left <", ">Top <", ">Width <", ">Height <", ">On top <"} {
+	for _, label := range []string{">Left <", ">Top <", ">Width <", ">Height <"} {
 		if !strings.Contains(chunk, label) {
-			t.Fatal("Transform fields must be Left Top Width Height On top")
+			t.Fatal("Transform fields must be Left Top Width Height")
 		}
+	}
+	if strings.Contains(chunk, "On top") {
+		t.Fatal("Transform must not show On top; the layer list is the stack")
 	}
 	if !strings.Contains(chunk, ", false);") || strings.Contains(chunk, ", true);") {
 		t.Fatal("Transform starts closed")

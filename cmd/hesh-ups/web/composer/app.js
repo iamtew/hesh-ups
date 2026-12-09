@@ -1369,7 +1369,6 @@
       var sy = document.getElementById("f-y");
       if (sx && String(sx.value) !== String(s.x)) sx.value = s.x;
       if (sy && String(sy.value) !== String(s.y)) sy.value = s.y;
-      s.z = Math.round(+document.getElementById("f-z").value || 0);
       var typedC = document.getElementById("f-label").value;
       if (!s.parent_id) {
         var idC = document.getElementById("f-id");
@@ -1398,7 +1397,6 @@
     s.w = Math.round(box.w);
     s.h = Math.round(box.h);
     if (s.parent_id) refitGroup(s.parent_id);
-    s.z = Math.round(+document.getElementById("f-z").value || 0);
     function setNum(id, n) {
       var el = document.getElementById(id);
       if (el && String(el.value) !== String(n)) el.value = n;
@@ -2171,15 +2169,14 @@
       (burstSlot(s) ? "" :
         '<label>Width <input id="f-w" type="number" value="' + s.w + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
         '<label>Height <input id="f-h" type="number" value="' + s.h + '"' + (kind === "group" ? " readonly" : "") + '></label>') +
-      '<label class="span">On top <input id="f-z" type="number" value="' + s.z + '"></label>' +
       "</div>" +
       '<p class="muted">' + (burstSlot(s)
-        ? "The dot is Left and Top, in canvas pixels. A higher On top number draws in front."
+        ? "The dot is Left and Top, in canvas pixels."
         : (child
-          ? "Pixels inside the group. The group box is the union of its members. A higher On top number draws in front."
+          ? "Pixels inside the group. The group box is the union of its members."
           : (kind === "group"
             ? "Canvas pixels. Width and height are the union of the members."
-            : "Canvas pixels. A higher On top number draws in front."))) + "</p>", false);
+            : "Canvas pixels."))) + "</p>", false);
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
     var play = document.getElementById("f-play");
@@ -2321,7 +2318,7 @@
       y: +document.getElementById("f-y").value,
       w: document.getElementById("f-w") ? +document.getElementById("f-w").value : s.w,
       h: document.getElementById("f-h") ? +document.getElementById("f-h").value : s.h,
-      z: +document.getElementById("f-z").value,
+      z: s.z,
       media_kind: kind,
       media_path: val("f-media", s.media_path || "") || s.media_path || "",
       text_template: val("f-text", s.text_template || ""),
@@ -2570,7 +2567,7 @@
       applyInspectorPreview();
       return;
     }
-    if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-z" || id === "f-label" || id === "f-text" || id === "f-theme" ||
+    if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-label" || id === "f-text" || id === "f-theme" ||
         id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size") {
       applyInspectorPreview();
@@ -2592,7 +2589,7 @@
     if (e.target.id === "f-id") return;
     if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
     var field = syncSlider(e.target);
-    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
+    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-label": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
