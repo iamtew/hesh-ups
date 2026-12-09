@@ -27,6 +27,9 @@
             <button type="button" data-set="app">
               <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-settings"></use></svg> App
             </button>
+            <button type="button" data-set="emotes">
+              <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-mood-smile"></use></svg> Emotes
+            </button>
           </nav>
           <div class="settings-main">
             <section id="set-obs">
@@ -70,6 +73,21 @@
               <label><input type="checkbox" id="open-overlay" /> Overlay preview</label>
               <p class="settings-hint">Fire, update, and stop URLs use the token when it is set. Empty means localhost is open.</p>
               <label>Token <input id="app-token" type="password" autocomplete="off" spellcheck="false" /></label>
+            </section>
+            <section id="set-emotes" hidden>
+              <p class="settings-hint">Twitch emotes for Emote slots. Sync emotes saves the channel and the three boxes, then downloads the pictures. On or off is saved with OK.</p>
+              <label>Channel <input id="emote-channel" type="text" autocomplete="off" spellcheck="false" /></label>
+              <label><input type="checkbox" id="emote-channel-on" /> Channel</label>
+              <label><input type="checkbox" id="emote-global-on" /> Global</label>
+              <label><input type="checkbox" id="emote-animated" /> Animated</label>
+              <div class="settings-actions">
+                <button type="button" id="emote-sync">
+                  <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-refresh"></use></svg> Sync emotes
+                </button>
+              </div>
+              <p id="emote-msg" class="settings-hint"></p>
+              <label>Find <input id="emote-find" type="text" autocomplete="off" spellcheck="false" /></label>
+              <div id="emote-grid" class="emote-grid"></div>
             </section>
           </div>
         </div>

@@ -30,6 +30,9 @@
             <button type="button" data-set="app">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-settings"></use></svg> App
             </button>
+            <button type="button" data-set="emotes">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-mood-smile"></use></svg> Emotes
+            </button>
           </nav>
           <div class="settings-main">
             <section id="set-obs">
@@ -73,6 +76,21 @@
               <label><input type="checkbox" id="open-overlay" /> Overlay preview</label>
               <p class="settings-hint">Fire, update, and stop URLs use the token when it is set. Empty means localhost is open.</p>
               <label>Token <input id="app-token" type="password" autocomplete="off" spellcheck="false" /></label>
+            </section>
+            <section id="set-emotes" hidden>
+              <p class="settings-hint">Twitch emotes for Emote slots. Sync emotes saves the channel and the three boxes, then downloads the pictures. On or off is saved with OK.</p>
+              <label>Channel <input id="emote-channel" type="text" autocomplete="off" spellcheck="false" /></label>
+              <label><input type="checkbox" id="emote-channel-on" /> Channel</label>
+              <label><input type="checkbox" id="emote-global-on" /> Global</label>
+              <label><input type="checkbox" id="emote-animated" /> Animated</label>
+              <div class="settings-actions">
+                <button type="button" id="emote-sync">
+                  <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-refresh"></use></svg> Sync emotes
+                </button>
+              </div>
+              <p id="emote-msg" class="settings-hint"></p>
+              <label>Find <input id="emote-find" type="text" autocomplete="off" spellcheck="false" /></label>
+              <div id="emote-grid" class="emote-grid"></div>
             </section>
           </div>
         </div>
@@ -304,6 +322,9 @@
             <button type="button" data-add-kind="confetti" title="confetti" aria-label="confetti">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-confetti"></use></svg>
             </button>
+            <button type="button" data-add-kind="emote" title="emote" aria-label="emote">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-mood-smile"></use></svg>
+            </button>
           </div>
           <div id="layer-actions">
             <div class="row">
@@ -364,6 +385,7 @@
             <button type="button" data-add-kind="video"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-movie"></use></svg> video</span><span class="kind-hint">A clip</span></button>
             <button type="button" data-add-kind="audio"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-volume"></use></svg> audio</span><span class="kind-hint">Sound only</span></button>
             <button type="button" data-add-kind="confetti"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-confetti"></use></svg> confetti</span><span class="kind-hint">A burst</span></button>
+            <button type="button" data-add-kind="emote"><span class="kind-name"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-mood-smile"></use></svg> emote</span><span class="kind-hint">Rain or burst</span></button>
           </div>
           <p class="add-label">Add existing</p>
           <div id="add-existing"></div>
@@ -379,6 +401,7 @@
     <!--theme-js-->
     <script src="/shared/look.js"></script>
     <script src="/shared/confetti.js"></script>
+    <script src="/shared/emotes.js"></script>
     <script src="/shared/menu.js"></script>
     <script src="app.js"></script>
   </body>

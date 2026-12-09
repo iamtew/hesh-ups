@@ -208,6 +208,7 @@ cmd/hesh-ups/
       fonts/<id>/           # OFL woff2 + LICENSE (inter, oswald, montserrat, rubik, playfair, jetbrains, outfit)
       look.js               # text fit / type knobs on overlay + composer
       confetti.js           # confetti pieces on overlay + composer Fire preview
+      emotes.js             # emote pictures on overlay + composer Fire preview
       themes/<id>/theme.css + theme.js + theme.json + example.html
       vendor/pixi/          # PixiJS MIT pin + LICENSE
       vendor/iro/           # iro.js MPL-2.0 pin + LICENSE (composer Look fill/stroke)

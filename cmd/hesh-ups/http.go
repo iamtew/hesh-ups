@@ -42,6 +42,9 @@ type Server struct {
 
 	yt *ytClient
 
+	emoteMu  sync.Mutex
+	emoteAPI string // tests point this at a stub; empty uses the public emotes API
+
 	// Tests stub these; tray sets real ones. Nil = 204 and do nothing.
 	onQuit      func()
 	onHelp      func()
@@ -61,6 +64,10 @@ func NewServer(dbPath, version string) (*Server, error) {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Join(root, "themes"), 0755); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Join(root, "emotes"), 0755); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -195,6 +202,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/triggers/", http.StripPrefix("/triggers/", http.FileServer(http.FS(triggers))))
 	mux.Handle("/shared/", http.StripPrefix("/shared/", http.FileServer(http.FS(userThemeFS{dataDir: s.dataDir, base: shared}))))
 	mux.HandleFunc("GET /media/", s.handleMediaFile)
+	mux.HandleFunc("GET /api/emotes", s.handleEmotes)
+	mux.HandleFunc("PUT /api/emotes", s.handlePutEmotes)
+	mux.HandleFunc("POST /api/emotes/sync", s.handleSyncEmotes)
+	mux.HandleFunc("GET /emotes/", s.handleEmoteFile)
 	return mux
 }
 
@@ -632,7 +643,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 			sl.TextTemplate = ""
 		}
 	}
-	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" {
+	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" || sl.MediaKind == "emote" {
 		sl.MediaPath = ""
 	}
 	if sl.MediaKind == "group" {
@@ -663,10 +674,14 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	} else {
 		sl.Look = sl.Look.norm()
 	}
-	if sl.MediaKind == "confetti" {
-		sl.Look = confettiLook(sl.Look)
-	} else {
-		sl.Look = sl.Look.stripConfetti()
+	switch sl.MediaKind {
+	case "confetti":
+		sl.Look = confettiLook(sl.Look.stripEmote())
+	case "emote":
+		sl.Look = emoteLook(sl.Look)
+		sl.Look.Colors = nil
+	default:
+		sl.Look = sl.Look.stripConfetti().stripEmote()
 	}
 	if key, msg := s.validSlot(sl); key != "" {
 		writeErr(w, 400, key, msg)
@@ -1284,6 +1299,14 @@ func (s *Server) snapshotFor(pin string) map[string]any {
 			row["members"] = s.membersOn(ov.ID, id, lv.Members)
 			row["media_url"] = ""
 			row["text"] = ""
+		}
+		if lv.MediaKind == "emote" {
+			urls := lv.Emotes
+			if urls == nil {
+				urls = []string{}
+			}
+			row["emotes"] = urls
+			row["media_url"] = ""
 		}
 		vis = append(vis, row)
 	}

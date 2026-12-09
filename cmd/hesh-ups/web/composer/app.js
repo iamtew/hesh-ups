@@ -89,7 +89,35 @@
     if (kind === "video") return "movie";
     if (kind === "audio") return "volume";
     if (kind === "confetti") return "confetti";
+    if (kind === "emote") return "mood-smile";
     return "letter-t";
+  }
+
+  function emoteLook(lk) {
+    lk = lk || {};
+    var faces = lk.faces === "one" || lk.faces === "these" ? lk.faces : "all";
+    var emotes = (lk.emotes || []).slice();
+    if (faces === "all") emotes = [];
+    if (faces === "one") emotes = emotes.slice(0, 1);
+    return {
+      style: lk.style === "burst" ? "burst" : "rain",
+      linger: !!lk.linger,
+      faces: faces,
+      emotes: emotes,
+      aim: (lk.aim == null || lk.aim === "") ? 270 : normDeg(lk.aim),
+      spread: lk.spread > 0 ? Math.min(180, lk.spread) : 50,
+      density: lk.density > 0 ? Math.min(400, lk.density) : 16,
+      speed: lk.speed > 0 ? Math.min(3000, Math.max(100, lk.speed)) : 480,
+      size: lk.size > 0 ? Math.min(256, Math.max(24, lk.size)) : 64,
+    };
+  }
+
+  function burstSlot(s) {
+    return !!(s && (s.media_kind === "confetti" || (s.media_kind === "emote" && emoteLook(s.look).style === "burst")));
+  }
+
+  function topFx(kind) {
+    return kind === "confetti" || kind === "emote";
   }
 
   function fireId(s) {
@@ -156,7 +184,7 @@
   }
 
   function cannonNode(s) {
-    var lk = confettiLook(s.look);
+    var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
     var a = edgeXY(lk.spread, -1);
     var b = edgeXY(lk.spread, 1);
     var wrap = document.createElement("div");
@@ -234,6 +262,129 @@
         if (confettiRun[s.id] && confettiRun[s.id].stop === stop) stopConfettiPreview(s.id);
       }, s.duration_ms);
     }
+  }
+
+  var emoteRun = {};
+
+  function stopEmotePreview(id) {
+    var run = emoteRun[id];
+    if (!run) return;
+    run.stop();
+    delete emoteRun[id];
+  }
+
+  function selectedEmoteRefs() {
+    var refs = [];
+    document.querySelectorAll("#emote-pick [data-emote]").forEach(function (btn) {
+      if (!btn.classList.contains("off")) refs.push(btn.getAttribute("data-emote"));
+    });
+    return refs;
+  }
+
+  function emotePreviewURLs(look, rows) {
+    var ek = emoteLook(look);
+    var on = (rows || []).filter(function (e) { return e.enabled && e.url; });
+    if (ek.faces === "all") return on.map(function (e) { return e.url; });
+    var want = {};
+    ek.emotes.forEach(function (ref) { want[ref] = true; });
+    return on.filter(function (e) { return want[e.set + "/" + e.code]; }).map(function (e) { return e.url; });
+  }
+
+  function paintEmotePick(s) {
+    var box = document.getElementById("emote-pick");
+    if (!box) return;
+    var ek = emoteLook(s.look);
+    if (ek.faces === "all") {
+      box.innerHTML = '<p class="muted">All on. Turn emotes off in Settings.</p>';
+      return;
+    }
+    fetch("/api/emotes").then(function (r) { return r.json(); }).then(function (body) {
+      var host = document.getElementById("emote-pick");
+      if (!host || inspector.dataset.slot !== s.id) return;
+      var on = (body.emotes || []).filter(function (e) { return e.enabled; });
+      if (!on.length) {
+        host.innerHTML = '<p class="muted">Sync emotes in Settings.</p>';
+        return;
+      }
+      host.innerHTML = "";
+      on.forEach(function (row) {
+        var ref = row.set + "/" + row.code;
+        var picked = ek.emotes.indexOf(ref) >= 0;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "emote-tile" + (picked ? "" : " off");
+        btn.setAttribute("data-emote", ref);
+        var img = document.createElement("img");
+        img.src = row.url;
+        img.alt = "";
+        btn.appendChild(img);
+        var name = document.createElement("span");
+        name.textContent = row.code;
+        btn.appendChild(name);
+        host.appendChild(btn);
+      });
+    }).catch(function () {});
+  }
+
+  function startEmotePreview(s) {
+    if (!s || s.media_kind !== "emote" || !window.heshEmotes) return;
+    stopEmotePreview(s.id);
+    fetch("/api/emotes").then(function (r) { return r.json(); }).then(function (body) {
+      if (!slotById(s.id)) return;
+      var urls = emotePreviewURLs(s.look, body.emotes || []);
+      if (!urls.length) return;
+      var layer = fxLayer();
+      var ek = emoteLook(s.look);
+      var burstStyle = ek.style === "burst";
+      var z = layer.clientWidth / (state.canvas.w || 1);
+      var host = document.createElement("div");
+      host.style.position = "absolute";
+      host.style.overflow = "hidden";
+      host.style.pointerEvents = "none";
+      host.style.zoom = isFinite(z) && z > 0 ? String(z) : "1";
+      if (burstStyle) {
+        host.style.left = "0";
+        host.style.top = "0";
+        host.style.width = state.canvas.w + "px";
+        host.style.height = state.canvas.h + "px";
+      } else {
+        host.style.left = s.x + "px";
+        host.style.top = s.y + "px";
+        host.style.width = (s.w || 1) + "px";
+        host.style.height = (s.h || 1) + "px";
+      }
+      layer.appendChild(host);
+      var oneShot = s.playback !== "loop" && !(s.duration_ms > 0) && !ek.linger;
+      var stop = window.heshEmotes.start({
+        host: host,
+        own: true,
+        w: burstStyle ? state.canvas.w : (s.w || 1),
+        h: burstStyle ? state.canvas.h : (s.h || 1),
+        x: s.x,
+        y: s.y,
+        style: ek.style,
+        linger: ek.linger,
+        aim: ek.aim,
+        spread: ek.spread,
+        speed: ek.speed,
+        size: ek.size,
+        urls: urls,
+        burst: oneShot ? ek.density : 0,
+        rate: oneShot ? 0 : ek.density,
+        onDone: function () { delete emoteRun[s.id]; },
+      });
+      emoteRun[s.id] = { stop: stop };
+      if (!oneShot && !ek.linger && s.duration_ms > 0) {
+        setTimeout(function () {
+          if (emoteRun[s.id] && emoteRun[s.id].stop === stop) stopEmotePreview(s.id);
+        }, s.duration_ms);
+      }
+      if (ek.linger && s.duration_ms > 0) {
+        setTimeout(function () {
+          if (emoteRun[s.id] && emoteRun[s.id].stop === stop) stopEmotePreview(s.id);
+        }, s.duration_ms);
+      }
+    }).catch(function () {});
   }
 
   // Group box is the union of its members. Empty group keeps its box.
@@ -731,6 +882,22 @@
     return saveSlot(s);
   }
 
+  function resetEmote(s) {
+    var look = s.look || {};
+    look.style = "rain";
+    look.faces = "all";
+    look.linger = false;
+    look.emotes = [];
+    look.aim = 270;
+    look.spread = 50;
+    look.density = 16;
+    look.speed = 480;
+    look.size = 64;
+    s.look = look;
+    s.playback = "once";
+    return saveSlot(s);
+  }
+
   function resetMotion(s) {
     var look = s.look || {};
     look.motion = "fade";
@@ -886,7 +1053,7 @@
   }
 
   function placeBox(el, s) {
-    if (s.media_kind === "confetti" && !s.parent_id) {
+    if (burstSlot(s) && !s.parent_id) {
       el.style.left = (s.x / state.canvas.w * 100) + "%";
       el.style.top = (s.y / state.canvas.h * 100) + "%";
       el.style.width = "0";
@@ -1126,7 +1293,7 @@
       + (live ? " live" : "")
       + (filled ? " filled" : " plot")
       + (s.media_kind === "group" ? " group" : "")
-      + (s.media_kind === "confetti" ? " cannon" : "")
+      + (burstSlot(s) ? " cannon" : "")
       + (parent ? " child" : "")
       + (host ? " host" : "");
     el.style.setProperty("--mark", markOf(s));
@@ -1170,7 +1337,7 @@
       if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
       fitFill(el, s);
     }
-    if (s.media_kind === "confetti") add(cannonNode(s));
+    if (burstSlot(s)) add(cannonNode(s));
     var name = document.createElement("div");
     name.className = "chrome-name";
     name.textContent = s.label || s.id;
@@ -1186,7 +1353,7 @@
   function applyInspectorPreview() {
     var s = slotById(sel);
     if (!s || !document.getElementById("f-x")) return;
-    if (s.media_kind === "confetti") {
+    if (burstSlot(s)) {
       var pt = clampPoint(+document.getElementById("f-x").value || 0, +document.getElementById("f-y").value || 0);
       s.x = Math.round(pt.x);
       s.y = Math.round(pt.y);
@@ -1309,7 +1476,7 @@
   function moveLayer(dragId, parentId, index) {
     var s = slotById(dragId);
     if (!s) return;
-    if (parentId && (s.media_kind === "group" || s.media_kind === "confetti" || parentId === s.id)) { render(); return; }
+    if (parentId && (s.media_kind === "group" || topFx(s.media_kind) || parentId === s.id)) { render(); return; }
     var oldParent = s.parent_id || "";
     var cur = siblingsOf(oldParent).findIndex(function (c) { return c.id === s.id; });
     if (oldParent === (parentId || "") && (index === cur || index === cur + 1)) { render(); return; }
@@ -1377,7 +1544,7 @@
 
   function groupSelected() {
     var s = slotById(sel);
-    if (!s || s.parent_id || s.media_kind === "group" || s.media_kind === "confetti") return;
+    if (!s || s.parent_id || s.media_kind === "group" || topFx(s.media_kind)) return;
     var label = freshSlotLabel();
     var id = slotSlug(label);
     var child = copySlot(s);
@@ -1558,7 +1725,7 @@
       if (s.media_kind === "group") {
         membersOf(s.id).forEach(function (c) { addBox(c, el); });
       }
-      if (s.id === sel && s.media_kind !== "group" && s.media_kind !== "confetti") {
+      if (s.id === sel && s.media_kind !== "group" && !burstSlot(s)) {
         ["n", "s", "e", "w", "nw", "ne", "sw", "se"].forEach(function (h) {
           var hd = document.createElement("div");
           hd.className = "handle " + h;
@@ -1577,7 +1744,7 @@
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
     if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
     var cur = slotById(sel);
-    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || cur.media_kind === "confetti";
+    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind);
     document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group";
     document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur;
@@ -1592,7 +1759,7 @@
     document.getElementById("f-copy-update").disabled = !fire;
     var inGroup = !!addParent();
     document.querySelectorAll("[data-add-kind]").forEach(function (btn) {
-      btn.disabled = inGroup && btn.getAttribute("data-add-kind") === "confetti";
+      btn.disabled = inGroup && topFx(btn.getAttribute("data-add-kind"));
     });
   }
 
@@ -1827,7 +1994,7 @@
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
     if (open == null) open = openDefault;
-    var reset = (id === "font" || id === "motion" || id === "confetti")
+    var reset = (id === "font" || id === "motion" || id === "confetti" || id === "emote")
       ? '<button type="button" class="insp-reset" data-reset="' + id + '" title="Reset" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
@@ -1943,13 +2110,34 @@
         "</div>" +
         '<p class="muted">0° points right, clockwise. A new cannon starts at 270°, 12 o\'clock. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
     }
+    if (kind === "emote") {
+      var ek = emoteLook(s.look);
+      html += inspSec("emote", "Emote",
+        '<label>Style <select id="f-style"><option value="rain">Rain</option><option value="burst">Burst</option></select></label>' +
+        '<label>Emotes <select id="f-faces"><option value="one">One</option><option value="these">These</option><option value="all">All on</option></select></label>' +
+        '<label><input type="checkbox" id="f-linger"' + (ek.linger ? " checked" : "") + "> Linger</label>" +
+        '<div id="emote-pick" class="emote-grid"></div>' +
+        '<div class="geom">' +
+        sliderRow("f-density", "Density", ek.density, 1, 400) +
+        (ek.style === "burst"
+          ? sliderRow("f-spread", "Spread", ek.spread, 1, 180, '<span class="unit">°</span>') +
+            sliderRow("f-aim", "Aim", ek.aim, 0, 359, '<span class="unit">°</span>')
+          : "") +
+        sliderRow("f-speed", "Speed", ek.speed, 100, 3000, '<span class="unit">px/s</span>') +
+        sliderRow("f-size", "Size", ek.size, 24, 256, '<span class="unit">px</span>') +
+        '<label class="span">Playback <select id="f-play"><option value="once">once</option><option value="loop">loop</option></select></label>' +
+        "</div>" +
+        '<p class="muted">One is a single emote. These is the ones you turn on here. All on uses every emote left on in Settings. Density is pictures in one shot, or pictures per second while it stays up. Linger bounces them until they rest on the floor.</p>', true);
+    }
     if (!child) {
       var lookNow = s.look || {};
       var inn = lookNow.motion || "fade";
       var out = lookNow.motion_out || inn;
-      var motionInner = kind === "confetti"
+      var motionInner = (kind === "confetti" || kind === "emote")
         ? '<label>Duration <input id="f-dur" type="number" min="0" placeholder="blank = one shot" value="' + (s.duration_ms == null ? "" : s.duration_ms) + '"></label>' +
-          '<p class="muted">Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.</p>'
+          '<p class="muted">' + (kind === "emote"
+            ? "Blank and once ends when the pictures are gone. Linger keeps that shot until Stop. A number keeps spraying that many milliseconds, then clears. Loop stays until Stop."
+            : "Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.") + "</p>"
         : '<label>In <select id="f-motion">' + motionTypeOpts() + "</select></label>" +
           (inn === "slide" ? '<label>From <select id="f-motion-from">' + motionEdgeOpts() + "</select></label>" : "") +
           '<label>Out <select id="f-motion-out">' + motionTypeOpts() + "</select></label>" +
@@ -1963,12 +2151,12 @@
       '<div class="geom">' +
       '<label>Left <input id="f-x" type="number" value="' + s.x + '"></label>' +
       '<label>Top <input id="f-y" type="number" value="' + s.y + '"></label>' +
-      (kind === "confetti" ? "" :
+      (burstSlot(s) ? "" :
         '<label>Width <input id="f-w" type="number" value="' + s.w + '"' + (kind === "group" ? " readonly" : "") + '></label>' +
         '<label>Height <input id="f-h" type="number" value="' + s.h + '"' + (kind === "group" ? " readonly" : "") + '></label>') +
       '<label class="span">On top <input id="f-z" type="number" value="' + s.z + '"></label>' +
       "</div>" +
-      '<p class="muted">' + (kind === "confetti"
+      '<p class="muted">' + (burstSlot(s)
         ? "The dot is Left and Top, in canvas pixels. A higher On top number draws in front."
         : (child
           ? "Pixels inside the group. The group box is the union of its members. A higher On top number draws in front."
@@ -1979,6 +2167,11 @@
     inspector.dataset.slot = s.id;
     var play = document.getElementById("f-play");
     if (play) play.value = s.playback || "once";
+    var styleSel = document.getElementById("f-style");
+    if (styleSel) styleSel.value = emoteLook(s.look).style;
+    var facesSel = document.getElementById("f-faces");
+    if (facesSel) facesSel.value = emoteLook(s.look).faces;
+    if (kind === "emote") paintEmotePick(s);
     var lk = s.look || {};
     var fw = document.getElementById("f-font-weight");
     if (fw) fw.value = String(lk.font_weight || 600);
@@ -2044,7 +2237,26 @@
       primary: themeColorValue("f-primary", "primary", prev),
       accent: themeColorValue("f-accent", "accent", prev),
     };
-    if (document.getElementById("f-spread")) {
+    if (s.media_kind === "emote") {
+      var ek = emoteLook(prev);
+      look.style = val("f-style", ek.style);
+      look.faces = val("f-faces", ek.faces);
+      var lingerEl = document.getElementById("f-linger");
+      look.linger = !!(lingerEl && lingerEl.checked);
+      look.density = Math.min(400, Math.max(1, +val("f-density", ek.density) || ek.density));
+      look.speed = Math.min(3000, Math.max(100, +val("f-speed", ek.speed) || ek.speed));
+      look.size = Math.min(256, Math.max(24, +val("f-size", ek.size) || ek.size));
+      if (document.getElementById("f-aim")) {
+        look.aim = normDeg(Math.round(normDeg(+val("f-aim", ek.aim))));
+        look.spread = Math.min(180, Math.max(1, +val("f-spread", ek.spread) || ek.spread));
+      } else {
+        look.aim = ek.aim;
+        look.spread = ek.spread;
+      }
+      if (look.faces === "all") look.emotes = [];
+      else if (document.getElementById("emote-pick")) look.emotes = selectedEmoteRefs();
+      else look.emotes = ek.emotes;
+    } else if (document.getElementById("f-spread")) {
       var ck = confettiLook(prev);
       look.aim = normDeg(Math.round(normDeg(+val("f-aim", ck.aim))));
       look.spread = Math.min(180, Math.max(1, +val("f-spread", ck.spread) || ck.spread));
@@ -2107,7 +2319,7 @@
     };
     if (kind !== "text") body.theme = "plain";
     if (kind !== "text") body.text_template = kind === "group" ? "" : body.text_template;
-    if (kind === "text" || kind === "group" || kind === "confetti") body.media_path = "";
+    if (kind === "text" || kind === "group" || kind === "confetti" || kind === "emote") body.media_path = "";
     if (kind === "group") body.text_template = "";
     return body;
   }
@@ -2125,6 +2337,19 @@
     if (!s) return;
     var btn = buttonFrom(e);
     var id = btn ? btn.id : e.target.id;
+    if (btn && btn.getAttribute("data-emote") && s.media_kind === "emote") {
+      var facesNow = val("f-faces", "these");
+      if (facesNow === "one") {
+        document.querySelectorAll("#emote-pick [data-emote]").forEach(function (el) {
+          el.classList.toggle("off", el !== btn);
+        });
+      } else {
+        btn.classList.toggle("off");
+      }
+      var picked = readForm(s);
+      if (picked) persist(s, picked).catch(function () {});
+      return;
+    }
     if (btn && btn.getAttribute("data-palette-del") != null) {
       var kept = confettiLook(s.look).colors.slice();
       kept.splice(+btn.getAttribute("data-palette-del"), 1);
@@ -2195,8 +2420,11 @@
           fs.visible = true;
           paintSlotTree(fs);
           if (fs.media_kind === "confetti") startConfettiPreview(fs);
+          if (fs.media_kind === "emote") startEmotePreview(fs);
         }
-        var sticky = (fired.duration_ms == null || fired.duration_ms <= 0) && fired.media_kind !== "video" && fired.media_kind !== "audio" && fired.media_kind !== "group" && !(fired.media_kind === "confetti" && fired.playback !== "loop");
+        var ends = (fired.media_kind === "confetti" && fired.playback !== "loop") ||
+          (fired.media_kind === "emote" && fired.playback !== "loop" && !emoteLook(fired.look).linger);
+        var sticky = (fired.duration_ms == null || fired.duration_ms <= 0) && fired.media_kind !== "video" && fired.media_kind !== "audio" && fired.media_kind !== "group" && !ends;
         setStatus(sticky ? "Fired (sticky — Stop to end)" : "Fired " + fid);
       }).catch(function (err) {
         if (!err || !err.save) setStatus("Fire failed");
@@ -2227,6 +2455,7 @@
             hid.visible = false;
             paintSlotTree(hid);
             stopConfettiPreview(hid.id);
+            stopEmotePreview(hid.id);
           }
           setStatus("Stopped " + fireId(s));
         } else errMsg(r).then(setStatus);
@@ -2284,6 +2513,7 @@
     else if (sec === "primary" || sec === "accent") resetThemeColor(s, sec);
     else if (sec === "motion") resetMotion(s);
     else if (sec === "confetti") resetConfetti(s);
+    else if (sec === "emote") resetEmote(s);
   }, true);
   inspector.addEventListener("toggle", function (e) {
     var el = e.target;
@@ -2340,7 +2570,8 @@
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-z": 1, "f-label": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
-      "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1 };
+      "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
+      "f-style": 1, "f-faces": 1, "f-linger": 1 };
     if (!persistIds[field]) return;
     var s = slotById(sel);
     if (!s) return;
@@ -2505,14 +2736,17 @@
   }
 
   function kindIcon(kind) {
-    return { text: "letter-t", image: "photo", gif: "gif", video: "movie", audio: "volume", confetti: "confetti", group: "folder" }[kind] || "box";
+    if (kind && kind.media_kind) kind = kind.media_kind;
+    return kindIconName(kind);
   }
 
   function openAdd() {
     var box = document.getElementById("add-existing");
     var lib = state.library || [];
     var blocked = !!addParent();
-    document.querySelectorAll("#add-new [data-add-kind='confetti']").forEach(function (b) { b.disabled = blocked; });
+    document.querySelectorAll("#add-new [data-add-kind]").forEach(function (b) {
+      if (topFx(b.getAttribute("data-add-kind"))) b.disabled = blocked;
+    });
     if (!lib.length) {
       box.innerHTML = '<p class="muted">Every slot is already on this overlay.</p>';
     } else {
@@ -2531,7 +2765,7 @@
   function placeExisting(id, kind) {
     closeAdd();
     var parent = addParent();
-    if (kind === "confetti" || kind === "group") parent = null;
+    if (topFx(kind) || kind === "group") parent = null;
     var body = { overlay_id: state.overlay && state.overlay.id };
     if (parent) body.parent_id = parent.id;
     fetch("/api/slots/" + encodeURIComponent(id) + "/place", {
@@ -2549,8 +2783,8 @@
 
   function addSlot(kind) {
     closeAdd();
-    if (kind === "confetti" && addParent()) return;
-    var parent = kind === "confetti" ? null : addParent();
+    if (topFx(kind) && addParent()) return;
+    var parent = topFx(kind) ? null : addParent();
     var label = freshSlotLabel();
     var id, x, y, w, h, z, parentId, dur;
     if (parent) {
@@ -2779,7 +3013,7 @@
     var dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
     var dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
     if (!dx && !dy) return;
-    if (s.media_kind === "confetti") {
+    if (burstSlot(s)) {
       var pt = clampPoint(s.x + dx, s.y + dy);
       s.x = Math.round(pt.x);
       s.y = Math.round(pt.y);
@@ -2882,14 +3116,14 @@
     var r = absRect(s);
     var grip = t.closest ? t.closest("[data-handle]") : null;
     var handle = s.media_kind === "group" ? "move" : ((grip && grip.dataset.handle) || t.dataset.handle || "move");
-    if (s.media_kind === "confetti") handle = (grip && grip.dataset.handle) || "aim";
+    if (burstSlot(s)) handle = (grip && grip.dataset.handle) || "aim";
     drag = {
       handle: handle,
       x: r.x, y: r.y, w: r.w, h: r.h,
       px: p.x, py: p.y,
     };
-    if (s.media_kind === "confetti") {
-      var lk = confettiLook(s.look);
+    if (burstSlot(s)) {
+      var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
       drag.fixed = handle === "edge-a" ? normDeg(lk.aim + lk.spread / 2) : normDeg(lk.aim - lk.spread / 2);
     }
     box.setPointerCapture(ev.pointerId);
@@ -2905,7 +3139,7 @@
     var p = pointerToCanvas(ev);
     var dx = p.x - drag.px, dy = p.y - drag.py;
     var hdl = drag.handle;
-    if (s.media_kind === "confetti") {
+    if (burstSlot(s)) {
       var elc = boxes.querySelector('.box[data-id="' + s.id + '"]');
       s.look = s.look || {};
       if (hdl === "move") {
@@ -3077,6 +3311,10 @@
           if (cur.media_kind === "confetti") {
             if (!on) stopConfettiPreview(cur.id);
             else if (!confettiRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startConfettiPreview(cur);
+          }
+          if (cur.media_kind === "emote") {
+            if (!on) stopEmotePreview(cur.id);
+            else if (!emoteRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0) || emoteLook(cur.look).linger)) startEmotePreview(cur);
           }
         });
         setObsPill(s);

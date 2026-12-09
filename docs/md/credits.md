@@ -46,6 +46,10 @@ Vendored at `cmd/hesh-ups/web/shared/fonts/`. Latin + latin-ext `.woff2` (400 / 
 
 Each folder has `LICENSE.txt` (OFL). Overlay look `font` ids: `inter`, `oswald`, `montserrat`, `rubik`, `playfair`, `jetbrains`, `outfit`.
 
+## emotes-api
+
+[emotes-api](https://github.com/CrippledByte/emotes-api) by CrippledByte. **Sync emotes** calls `https://emotes.crippled.dev` for Twitch channel and global emotes, then stores the pictures next to the database. The overlay loads those local files. The pictures are not in this repo.
+
 ## Hesh Ups
 
 Product code and docs: MIT (`LICENSE` at the repo root).

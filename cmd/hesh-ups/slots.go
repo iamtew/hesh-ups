@@ -46,6 +46,7 @@ type liveSlot struct {
 	Duration  *int
 	Members   []showMember
 	WaitEnded bool
+	Emotes    []string
 }
 
 type Slot struct {
@@ -176,6 +177,13 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	if fileKind(sl.MediaKind) && path == "" {
 		return "", 400, "empty_slot", "empty slot"
 	}
+	var emoteURLs []string
+	if sl.MediaKind == "emote" {
+		emoteURLs = s.resolveEmotes(sl.Look)
+		if len(emoteURLs) == 0 {
+			return "", 400, "empty_slot", "empty slot"
+		}
+	}
 	vol := sl.Volume
 	if opt.Volume != nil {
 		vol = clampVolume(*opt.Volume)
@@ -214,7 +222,7 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	lv := liveSlot{
 		Seq: seq, Text: text, MediaKind: sl.MediaKind, MediaPath: path,
 		Playback: sl.Playback, Volume: vol, Theme: sl.Theme, Look: sl.Look.norm(), Duration: eff,
-		Members: members, WaitEnded: wait,
+		Members: members, WaitEnded: wait, Emotes: emoteURLs,
 	}
 	s.live[id] = lv
 	if t, ok := s.timers[id]; ok {
@@ -293,6 +301,9 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	lv.Members = members
 	lv.Theme = sl.Theme
 	lv.Look = sl.Look.norm()
+	if sl.MediaKind == "emote" {
+		lv.Emotes = s.resolveEmotes(sl.Look)
+	}
 	s.live[id] = lv
 	visText := text
 	if sl.MediaKind == "group" {
@@ -355,6 +366,14 @@ func showMap(typ, id string, sl Slot, lv liveSlot) map[string]any {
 		m["media_url"] = ""
 		m["text"] = ""
 	}
+	if sl.MediaKind == "emote" || lv.MediaKind == "emote" {
+		urls := lv.Emotes
+		if urls == nil {
+			urls = []string{}
+		}
+		m["emotes"] = urls
+		m["media_url"] = ""
+	}
 	return m
 }
 
@@ -363,6 +382,12 @@ func waitEnded(sl Slot, members []showMember, eff *int) bool {
 		return false
 	}
 	if sl.MediaKind == "video" || sl.MediaKind == "audio" || sl.MediaKind == "confetti" {
+		return sl.Playback != "loop"
+	}
+	if sl.MediaKind == "emote" {
+		if sl.Look.Linger {
+			return false
+		}
 		return sl.Playback != "loop"
 	}
 	if sl.MediaKind != "group" {
@@ -458,7 +483,7 @@ func mediaURL(sl Slot) string {
 }
 
 func mediaURLKind(kind, path string) string {
-	if kind == "text" || kind == "group" || kind == "confetti" || path == "" {
+	if kind == "text" || kind == "group" || kind == "confetti" || kind == "emote" || path == "" {
 		return ""
 	}
 	return "/media/" + path
@@ -487,7 +512,7 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 		return "reserved_id", "reserved id"
 	}
 	switch sl.MediaKind {
-	case "text", "image", "gif", "video", "audio", "group", "confetti":
+	case "text", "image", "gif", "video", "audio", "group", "confetti", "emote":
 	default:
 		return "invalid_slot", "invalid media_kind"
 	}
@@ -512,11 +537,16 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 	if sl.MediaKind == "group" && sl.ParentID != "" {
 		return "invalid_slot", "nested group"
 	}
-	if sl.MediaKind == "confetti" && sl.ParentID != "" {
+	if (sl.MediaKind == "confetti" || sl.MediaKind == "emote") && sl.ParentID != "" {
 		return "invalid_slot", "invalid parent"
 	}
 	if sl.MediaKind == "confetti" {
 		if key, msg := validConfetti(sl.Look); key != "" {
+			return key, msg
+		}
+	}
+	if sl.MediaKind == "emote" {
+		if key, msg := validEmote(sl.Look); key != "" {
 			return key, msg
 		}
 	}

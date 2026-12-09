@@ -42,8 +42,12 @@ type Look struct {
 	Spread      int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
 	Density     int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
 	Speed       int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
-	Size        int      `json:"size,omitempty"`    // confetti: piece length px; 0 = unset
+	Size        int      `json:"size,omitempty"`    // confetti: piece length px; emote: edge px; 0 = unset
 	Colors      []string `json:"colors,omitempty"`  // confetti palette; empty = the eight marks
+	Style       string   `json:"style,omitempty"`   // emote: rain | burst
+	Linger      bool     `json:"linger,omitempty"`  // emote: stay and settle; default off
+	Faces       string   `json:"faces,omitempty"`   // emote: one | these | all
+	Emotes      []string `json:"emotes,omitempty"`  // emote: set/code, set is channel or global
 }
 
 func defaultLook() Look {
@@ -95,6 +99,10 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Speed      int      `json:"speed"`
 		Size       int      `json:"size"`
 		Colors     []string `json:"colors"`
+		Style      string   `json:"style"`
+		Linger     bool     `json:"linger"`
+		Faces      string   `json:"faces"`
+		Emotes     []string `json:"emotes"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
@@ -119,6 +127,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		MotionFrom: r.MotionFrom, MotionTo: r.MotionTo,
 		Primary: r.Primary, Accent: r.Accent,
 		Aim: aim, aimSet: r.Aim != nil, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
+		Style: r.Style, Linger: r.Linger, Faces: r.Faces, Emotes: r.Emotes,
 	}.norm()
 	return nil
 }
@@ -128,7 +137,8 @@ func (l Look) empty() bool {
 		l.StrokeW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == "" &&
 		l.MotionOut == "" && !l.motionMSSet && l.MotionFrom == "" && l.MotionTo == "" &&
 		l.Primary == "" && l.Accent == "" &&
-		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0
+		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0 &&
+		l.Style == "" && !l.Linger && l.Faces == "" && len(l.Emotes) == 0
 }
 
 func (l Look) norm() Look {
@@ -207,6 +217,12 @@ func (l Look) norm() Look {
 	if len(l.Colors) > 0 {
 		d.Colors = append([]string(nil), l.Colors...)
 	}
+	d.Style = strings.ToLower(strings.TrimSpace(l.Style))
+	d.Linger = l.Linger
+	d.Faces = strings.ToLower(strings.TrimSpace(l.Faces))
+	if len(l.Emotes) > 0 {
+		d.Emotes = append([]string(nil), l.Emotes...)
+	}
 	return d
 }
 
@@ -249,6 +265,46 @@ func (l Look) stripConfetti() Look {
 	return l
 }
 
+func (l Look) stripEmote() Look {
+	l.Style, l.Faces = "", ""
+	l.Linger = false
+	l.Emotes = nil
+	return l
+}
+
+// emoteLook fills rain defaults. 0 on spread, density, speed, and size means unset.
+// faces all drops the code list. Colors are the cannon palette and do not apply.
+func emoteLook(l Look) Look {
+	l = l.norm()
+	if l.Style == "" {
+		l.Style = "rain"
+	}
+	if l.Faces == "" {
+		l.Faces = "all"
+	}
+	if l.Faces == "all" {
+		l.Emotes = nil
+	}
+	if !l.aimSet {
+		l.Aim = 270
+		l.aimSet = true
+	}
+	if l.Spread == 0 {
+		l.Spread = 50
+	}
+	if l.Density == 0 {
+		l.Density = 16
+	}
+	if l.Speed == 0 {
+		l.Speed = 480
+	}
+	if l.Size == 0 {
+		l.Size = 64
+	}
+	l.Colors = nil
+	return l
+}
+
 // Aim 0 is a real direction, so omitempty would turn "point right" into "unset".
 // Include aim only once this look is a cannon and the key was set.
 func (l Look) MarshalJSON() ([]byte, error) {
@@ -276,6 +332,10 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Speed      int      `json:"speed,omitempty"`
 		Size       int      `json:"size,omitempty"`
 		Colors     []string `json:"colors,omitempty"`
+		Style      string   `json:"style,omitempty"`
+		Linger     bool     `json:"linger,omitempty"`
+		Faces      string   `json:"faces,omitempty"`
+		Emotes     []string `json:"emotes,omitempty"`
 	}
 	o := lookJSON{
 		Font: l.Font, FontSize: l.FontSize, FontWeight: l.FontWeight,
@@ -284,6 +344,7 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		MotionOut: l.MotionOut, MotionMS: l.MotionMS, MotionFrom: l.MotionFrom, MotionTo: l.MotionTo,
 		Mark: l.Mark, Primary: l.Primary, Accent: l.Accent,
 		Spread: l.Spread, Density: l.Density, Speed: l.Speed, Size: l.Size, Colors: l.Colors,
+		Style: l.Style, Linger: l.Linger, Faces: l.Faces, Emotes: l.Emotes,
 	}
 	if l.aimSet {
 		a := l.Aim
@@ -315,6 +376,47 @@ func validConfetti(l Look) (errKey, msg string) {
 		if !hexColorRe.MatchString(c) {
 			return "invalid_slot", "invalid look color"
 		}
+	}
+	return "", ""
+}
+
+var emoteRefRe = regexp.MustCompile(`^(channel|global)/[A-Za-z0-9_]{1,50}$`)
+
+func validEmote(l Look) (errKey, msg string) {
+	switch l.Style {
+	case "rain", "burst":
+	default:
+		return "invalid_slot", "invalid look style"
+	}
+	switch l.Faces {
+	case "one", "these", "all":
+	default:
+		return "invalid_slot", "invalid look faces"
+	}
+	if l.Faces == "one" && len(l.Emotes) > 1 {
+		return "invalid_slot", "invalid look emotes"
+	}
+	if l.Faces != "all" {
+		for _, ref := range l.Emotes {
+			if !emoteRefRe.MatchString(ref) {
+				return "invalid_slot", "invalid look emotes"
+			}
+		}
+	}
+	if l.Aim < 0 || l.Aim > 359 {
+		return "invalid_slot", "invalid look aim"
+	}
+	if l.Spread < 1 || l.Spread > 180 {
+		return "invalid_slot", "invalid look spread"
+	}
+	if l.Density < 1 || l.Density > 400 {
+		return "invalid_slot", "invalid look density"
+	}
+	if l.Speed < 100 || l.Speed > 3000 {
+		return "invalid_slot", "invalid look speed"
+	}
+	if l.Size < 24 || l.Size > 256 {
+		return "invalid_slot", "invalid look size"
 	}
 	return "", ""
 }

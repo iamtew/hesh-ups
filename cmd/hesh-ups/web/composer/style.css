@@ -399,6 +399,7 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #grid, #boxes, #fx-layer { position: absolute; inset: 0; }
 #fx-layer { pointer-events: none; overflow: hidden; }
+#fx-layer .emote-piece { position: absolute; pointer-events: none; object-fit: contain; }
 #grid { pointer-events: none; }
 .box {
   position: absolute;

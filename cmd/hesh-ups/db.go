@@ -33,6 +33,10 @@ var defaultSettings = map[string]string{
 	"open_composer":      "1",
 	"open_triggers":      "0",
 	"open_overlay":       "0",
+	"emote_channel":      "",
+	"emote_channel_on":   "1",
+	"emote_global_on":    "1",
+	"emote_animated":     "1",
 }
 
 func openDB(path string) (*sql.DB, error) {
@@ -587,6 +591,9 @@ func (s *Server) restoreVisible() {
 			lv.Theme = sl.Theme
 			lv.Playback = sl.Playback
 			lv.Volume = sl.Volume
+			if sl.MediaKind == "emote" {
+				lv.Emotes = s.resolveEmotes(sl.Look)
+			}
 		}
 		if kind == "group" && text != "" {
 			var mar []showMember

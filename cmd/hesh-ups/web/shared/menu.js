@@ -419,6 +419,71 @@
     });
     document.getElementById("set-obs").hidden = name !== "obs";
     document.getElementById("set-app").hidden = name !== "app";
+    var emotes = document.getElementById("set-emotes");
+    if (emotes) emotes.hidden = name !== "emotes";
+  }
+
+  var emoteDraft = [];
+
+  function paintEmoteGrid() {
+    var grid = document.getElementById("emote-grid");
+    var find = document.getElementById("emote-find");
+    if (!grid) return;
+    var q = find ? find.value.toLowerCase() : "";
+    grid.innerHTML = "";
+    emoteDraft.forEach(function (row) {
+      if (q && String(row.code).toLowerCase().indexOf(q) < 0) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "emote-tile" + (row.enabled ? "" : " off");
+      btn.title = row.enabled ? "On" : "Off";
+      var img = document.createElement("img");
+      img.src = row.url || "";
+      img.alt = "";
+      btn.appendChild(img);
+      var name = document.createElement("span");
+      name.textContent = row.code;
+      btn.appendChild(name);
+      var set = document.createElement("span");
+      set.className = "set";
+      set.textContent = row.set === "channel" ? "Channel" : "Global";
+      btn.appendChild(set);
+      btn.addEventListener("click", function () {
+        row.enabled = !row.enabled;
+        paintEmoteGrid();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function loadEmoteGrid() {
+    if (!document.getElementById("emote-grid")) return Promise.resolve();
+    return fetch("/api/emotes").then(function (r) {
+      if (!r.ok) throw new Error("emotes");
+      return r.json();
+    }).then(function (body) {
+      emoteDraft = (body.emotes || []).map(function (row) {
+        return { code: row.code, set: row.set, enabled: !!row.enabled, url: row.url };
+      });
+      paintEmoteGrid();
+    });
+  }
+
+  function emotePrefs() {
+    return {
+      emote_channel: document.getElementById("emote-channel").value.trim(),
+      emote_channel_on: document.getElementById("emote-channel-on").checked ? "1" : "0",
+      emote_global_on: document.getElementById("emote-global-on").checked ? "1" : "0",
+      emote_animated: document.getElementById("emote-animated").checked ? "1" : "0",
+    };
+  }
+
+  function emoteEnabledBody() {
+    return {
+      emotes: emoteDraft.map(function (row) {
+        return { code: row.code, set: row.set, enabled: !!row.enabled };
+      }),
+    };
   }
 
   var obsOverlays = [];
@@ -522,6 +587,13 @@
     document.getElementById("open-triggers").checked = kv.open_triggers === "1";
     document.getElementById("open-overlay").checked = kv.open_overlay === "1";
     document.getElementById("app-token").value = kv.token || "";
+    var emoteChannel = document.getElementById("emote-channel");
+    if (emoteChannel) {
+      emoteChannel.value = kv.emote_channel || "";
+      document.getElementById("emote-channel-on").checked = kv.emote_channel_on !== "0";
+      document.getElementById("emote-global-on").checked = kv.emote_global_on !== "0";
+      document.getElementById("emote-animated").checked = kv.emote_animated !== "0";
+    }
     document.getElementById("obs-msg").textContent = "";
     if (window.heshSetToken) window.heshSetToken(kv.token || "");
     if (window.heshApplyGrid) window.heshApplyGrid(kv.composer_grid, kv.composer_snap);
@@ -539,7 +611,7 @@
     return JSON.stringify(names);
   }
 
-  function settingsPayload() {
+  function settingsPayloadBase() {
     return {
       obs_host: document.getElementById("obs-host").value,
       obs_port: document.getElementById("obs-port").value,
@@ -554,11 +626,29 @@
     };
   }
 
+  function settingsPayload() {
+    var body = settingsPayloadBase();
+    if (document.getElementById("emote-channel")) {
+      var prefs = emotePrefs();
+      Object.keys(prefs).forEach(function (k) { body[k] = prefs[k]; });
+    }
+    return body;
+  }
+
   function saveSettings() {
-    return fetch("/api/settings", {
+    var saved = fetch("/api/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(settingsPayload()),
+    });
+    if (!document.getElementById("emote-grid")) return saved;
+    return saved.then(function (r) {
+      if (!r.ok) return r;
+      return fetch("/api/emotes", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(emoteEnabledBody()),
+      });
     });
   }
 
@@ -571,6 +661,8 @@
       return r.json();
     }).then(function (kv) {
       fillSettings(kv);
+      return loadEmoteGrid();
+    }).then(function () {
       return fetch("/api/obs/scenes");
     }).then(function (r) {
       if (!r || !r.ok) return { connected: false, scenes: [], canvas: { w: 0, h: 0 } };
@@ -616,6 +708,34 @@
   document.getElementById("settings-close").addEventListener("click", discardSettings);
   document.getElementById("settings-cancel").addEventListener("click", discardSettings);
   document.getElementById("settings-ok").addEventListener("click", commitSettings);
+  var emoteFind = document.getElementById("emote-find");
+  if (emoteFind) emoteFind.addEventListener("input", paintEmoteGrid);
+  var emoteSync = document.getElementById("emote-sync");
+  if (emoteSync) emoteSync.addEventListener("click", function () {
+    var msg = document.getElementById("emote-msg");
+    msg.textContent = "Sync emotes…";
+    var body = emotePrefs();
+    body.emotes = emoteEnabledBody().emotes;
+    fetch("/api/emotes/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, body: j }; });
+    }).then(function (res) {
+      if (!res.ok) {
+        msg.textContent = (res.body && res.body.message) || "Sync emotes failed";
+        return;
+      }
+      emoteDraft = (res.body.emotes || []).map(function (row) {
+        return { code: row.code, set: row.set, enabled: !!row.enabled, url: row.url };
+      });
+      paintEmoteGrid();
+      msg.textContent = "Synced " + emoteDraft.length;
+    }).catch(function () {
+      msg.textContent = "Sync emotes failed";
+    });
+  });
   settingsOverlay.addEventListener("click", function (e) {
     if (e.target === settingsOverlay) discardSettings();
   });

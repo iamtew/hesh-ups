@@ -50,9 +50,23 @@ html.is-preview body {
   transition: none;
 }
 
+.slot[data-kind="confetti"],
+.slot[data-kind="emote"] {
+  overflow: hidden;
+  background: transparent;
+}
+
 .slot[data-kind="confetti"] {
   overflow: visible;
-  background: transparent;
+}
+
+.slot img.emote-piece {
+  position: absolute;
+  width: auto;
+  height: auto;
+  max-width: none;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 .slot img, .slot video {

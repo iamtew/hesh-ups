@@ -85,6 +85,14 @@
   padding: 10px 14px; border-top: 1px solid var(--line);
 }
 .settings-foot button { width: auto; margin: 0; padding: 8px 16px; }
+.emote-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.emote-tile {
+  width: 84px; margin: 0; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-size: 10px; line-height: 1.2; color: var(--text); word-break: break-all;
+}
+.emote-tile img { width: 48px; height: 48px; object-fit: contain; background: transparent; }
+.emote-tile.off { opacity: 0.35; }
+.emote-tile .set { color: var(--muted); }
 #settings-ok { color: var(--accent); border-color: var(--accent); }
 #ask-overlay { z-index: 46; padding: 24px; }
 #ask-panel {

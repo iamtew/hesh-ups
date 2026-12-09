@@ -242,7 +242,7 @@
       n._look = meta.look || n._look;
       applyMotion(n, n._look, "in");
     }
-    if (meta.media_kind === "confetti") {
+    if (meta.media_kind === "confetti" || (meta.media_kind === "emote" && (meta.look || {}).style === "burst")) {
       n.style.left = "0px";
       n.style.top = "0px";
       n.style.width = (canvasW || 0) + "px";
@@ -344,6 +344,33 @@
     }
   }
 
+  function mountEmotes(n, msg, id) {
+    if (n._emoteStop) n._emoteStop();
+    var meta = slots[id] || {};
+    var look = msg.look || {};
+    var burstStyle = look.style === "burst";
+    var linger = !!look.linger;
+    var oneShot = msg.playback !== "loop" && !holdClock(msg) && !linger;
+    var density = look.density || 16;
+    n._emoteStop = window.heshEmotes.start({
+      host: n,
+      w: burstStyle ? (canvasW || 1920) : (meta.w || 320),
+      h: burstStyle ? (canvasH || 1080) : (meta.h || 180),
+      x: meta.x || 0,
+      y: meta.y || 0,
+      style: burstStyle ? "burst" : "rain",
+      linger: linger,
+      aim: look.aim == null ? 270 : look.aim,
+      spread: look.spread || 50,
+      speed: look.speed || 480,
+      size: look.size || 64,
+      urls: msg.emotes || [],
+      burst: oneShot ? density : 0,
+      rate: oneShot ? 0 : density,
+      onDone: oneShot ? function () { sendEnded(id, msg.seq); } : null,
+    });
+  }
+
   function mountConfetti(n, msg, id) {
     if (n._confettiStop) n._confettiStop();
     var meta = slots[id] || {};
@@ -370,7 +397,7 @@
   // Opacity or transform on an ancestor blanks video/audio in WebView2/CEF.
   function flatMedia(msg) {
     var kind = msg.media_kind;
-    if (kind === "confetti" || kind === "video" || kind === "audio") return true;
+    if (kind === "confetti" || kind === "emote" || kind === "video" || kind === "audio") return true;
     if (kind !== "group") return false;
     var members = msg.members || [];
     for (var i = 0; i < members.length; i++) {
@@ -387,6 +414,10 @@
     if (n._confettiStop) {
       n._confettiStop();
       n._confettiStop = null;
+    }
+    if (n._emoteStop) {
+      n._emoteStop();
+      n._emoteStop = null;
     }
     stopThemes(n);
     n.innerHTML = "";
@@ -430,6 +461,8 @@
       });
     } else if (kind === "confetti") {
       mountConfetti(n, msg, id);
+    } else if (kind === "emote") {
+      mountEmotes(n, msg, id);
     } else {
       var ended = null;
       if ((kind === "video" || kind === "audio") && msg.playback !== "loop" && !holdClock(msg)) {
@@ -502,7 +535,7 @@
     }
     var kind = msg.media_kind;
     n.setAttribute("data-kind", kind || "");
-    if (kind === "confetti") return;
+    if (kind === "confetti" || kind === "emote") return;
     if (kind === "group") {
       var once = 0;
       (msg.members || []).forEach(function (m) {
@@ -567,6 +600,10 @@
     if (n._confettiStop) {
       n._confettiStop();
       n._confettiStop = null;
+    }
+    if (n._emoteStop) {
+      n._emoteStop();
+      n._emoteStop = null;
     }
     var g = hideGen[id];
     var flat = n.getAttribute("data-flat") === "1";

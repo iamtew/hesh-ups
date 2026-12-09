@@ -489,7 +489,7 @@ func (s *Server) placeSlot(id, overlayID, parentID string) (Slot, int, string, s
 		}
 		return s.placeGroup(o, sl)
 	}
-	if sl.MediaKind == "confetti" && parentID != "" {
+	if (sl.MediaKind == "confetti" || sl.MediaKind == "emote") && parentID != "" {
 		return Slot{}, 400, "invalid_slot", "invalid parent"
 	}
 	sl.OverlayID = o.ID
