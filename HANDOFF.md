@@ -18,7 +18,7 @@ The layer list is how a lower slot gets selected. The plot is where that slot is
 - Test the selection's handles before the box underneath, or a covered corner still resizes the front slot.
 - Confetti, and emote Burst, are a dot and a cone. That is the hit target, not the stored width and height.
 - The same rule for a group and for a member.
-- A click is not a drag until the pointer moves a few pixels. A still click must not change Left / Top.
+- A click is not a drag until the pointer moves 4 CSS pixels. A still click must not change Left / Top.
 
 Rejected. Do not bring these back:
 
@@ -51,23 +51,42 @@ Rejected until this list stops being enough: a native Windows menu, a second cop
 
 Decided. Not built.
 
-Ctrl+Z undoes the last edit. Ctrl+Y redoes it. One step, not a history panel.
+Ctrl+Z undoes the last edit. Ctrl+Y redoes it. One step, not a history panel. A new edit drops the redo. The step lives in the page, and a reload clears it. Do not store it in the database.
 
-The last edit is one of: a geometry change (drag, resize, arrow nudge, or Left / Top / Width / Height), Trash, Group, Ungroup, or Duplicate. Inspector text, theme, media, and motion are not this step.
+Undo writes the old values back through the same routes the edit used (`PUT`, `DELETE`, `POST .../place`, `POST .../duplicate`). A local-only revert is wrong: the next load puts the saved slots back. Do not undo by pressing the opposite button. Group mints a new id, and Duplicate mints new ids. Redo must put those same ids back, not call Group or Duplicate again.
+
+One gesture is one step, including every slot that gesture writes. Dragging a member saves the member, the group, and the other members together (`putChain`). A layer-list reorder saves every sibling whose `z`, `parent_id`, or `x,y` changed. Arrow keys are one step on keyup, not one step per repeat.
+
+The step is one of these:
+
+- A plot gesture on pointerup: move, resize, or a cannon drag. A cannon drag restores Left, Top, aim, and spread together.
+- An arrow-key nudge.
+- Left, Top, Width, or Height committed from the inspector (`change` on `f-x` / `f-y` / `f-w` / `f-h`). One committed field is one step.
+- A layer-list reorder.
+- Trash. Snapshot the slot before the `DELETE`, and snapshot a group's members too. `also_on` means it left this overlay and the slot still exists: undo places that snapshot back on this overlay. A real delete removes the slot: undo writes the snapshot back with the same id.
+- Group, Ungroup, or Duplicate. Snapshot what was created, what was deleted, and what was rewritten.
+
+Not a step: the eye, Add slot, label and id, the text editor, theme, media, font, color, motion, the Aim / Spread / Density / Speed / Size sliders, 720p / 1080p, collection, Fire, Update, Stop. Ctrl+Z and Ctrl+Y inside an input, a textarea, or an open dialog stay with that field. The status line can say undone or redone. No new chrome.
 
 ## Plot hover
 
 Decided. Not built.
 
-The plot shows which slot a click will take before the click.
+The plot shows which slot a still click will select. Hover does not select, does not save, and does not change the cursor.
 
-- Hovering a box on the plot draws a quiet outline on that box. It is not the selection outline.
-- Hovering a row in the layer list lights that same box on the plot.
-- On an overlap, the outline is the front box, the one a still click selects.
-- Confetti and emote Burst use the dot and the cone.
+Unselected boxes are already dashed. The hover mark is a solid outline in `--accent`, with no handles. The selected slot keeps its solid `look.mark` outline and handles. Do not draw the hover mark on the selected slot.
+
+- Hovering a box on the plot marks that box. On an overlap, that is the front box, the same hit as a still click. A handle is not a different slot. Confetti and emote Burst use the dot and the cone, not the stored width and height.
+- Hovering a layer row marks that slot's box. A group row marks the group box, not each member. A member row marks that member.
+- The eye off hides the box, and a member of a hidden group has no box. Hovering that row marks nothing.
+- Leaving the plot or the row clears the mark. One mark at a time.
 
 ## Double-click text
 
 Decided. Not built.
 
-Double-click a text slot on the plot opens the existing text editor. The same editor the Text field opens. Other kinds do nothing on double-click. A double-click does not start a drag.
+Double-click on the plot opens the existing text editor when the front slot under the pointer is text, including a text member. Select it, let the inspector render, then open that editor. It reads `#f-text`. If the editor is already open, leave it. Save and Cancel stay the editor's buttons. The double-click does not save a move.
+
+A group, and any kind that is not text, does nothing. A text slot under a covering box does not open. The hit is the front slot, same as a still click. A double-click on a layer row does not open the editor.
+
+The first click only selects. The second click must not start a drag. The 4 CSS pixel rule is what keeps a still click from changing Left / Top.
