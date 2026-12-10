@@ -3002,6 +3002,149 @@
     render();
   });
 
+  var slotMenu = document.getElementById("slot-menu");
+  var slotMenuIx = 0;
+
+  function closeSlotMenu() {
+    if (!slotMenu || slotMenu.hidden) return;
+    slotMenu.hidden = true;
+  }
+  window.heshHideSlotMenu = closeSlotMenu;
+
+  function hideFileMenu() {
+    if (window.heshHideFileMenu) window.heshHideFileMenu();
+  }
+
+  function slotMenuItems() {
+    return slotMenu.querySelectorAll("button");
+  }
+
+  function markSlotMenu(i) {
+    var items = slotMenuItems();
+    if (!items.length) return;
+    slotMenuIx = i;
+    items.forEach(function (b, n) { b.classList.toggle("sel", n === i); });
+    items[i].focus();
+  }
+
+  function moveSlotMenu(dir) {
+    var items = slotMenuItems();
+    var i = slotMenuIx;
+    var n;
+    for (n = 0; n < items.length; n++) {
+      i = (i + dir + items.length) % items.length;
+      if (!items[i].disabled) {
+        markSlotMenu(i);
+        return;
+      }
+    }
+  }
+
+  function placeSlotMenu(x, y) {
+    slotMenu.style.left = "0px";
+    slotMenu.style.top = "0px";
+    slotMenu.hidden = false;
+    var w = slotMenu.offsetWidth;
+    var h = slotMenu.offsetHeight;
+    var left = x;
+    var top = y;
+    if (left + w > window.innerWidth) left = x - w;
+    if (top + h > window.innerHeight) top = y - h;
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    slotMenu.style.left = left + "px";
+    slotMenu.style.top = top + "px";
+  }
+
+  function menuRow(act, ic, label, shortcut, disabled, sep) {
+    return '<button type="button" role="menuitem" data-act="' + act + '"' +
+      (disabled ? " disabled" : "") +
+      (sep ? ' class="sep"' : "") + ">" +
+      icon(ic) + "<span>" + label + "</span>" +
+      (shortcut ? '<span class="kbd">' + shortcut + "</span>" : "") +
+      "</button>";
+  }
+
+  function openSlotMenu(x, y, kind) {
+    hideFileMenu();
+    if (kind === "add") {
+      slotMenu.innerHTML = menuRow("add", "plus", "Add slot", "", false, false);
+    } else {
+      var s = slotById(sel);
+      var on = isOn(s);
+      slotMenu.innerHTML =
+        menuRow("eye", on ? "eye" : "eye-off", on ? "Hide" : "Show", "", false, false) +
+        menuRow("group", "folder", "Group", "", document.getElementById("group-slot").disabled, false) +
+        menuRow("ungroup", "folder-minus", "Ungroup", "", document.getElementById("ungroup-slot").disabled, false) +
+        menuRow("dup", "copy", "Duplicate", "Ctrl+D", document.getElementById("dup-slot").disabled, false) +
+        menuRow("trash", "trash", "Trash", "Delete", document.getElementById("del-slot").disabled, true);
+    }
+    placeSlotMenu(x, y);
+    var items = slotMenuItems();
+    var i = 0;
+    while (i < items.length && items[i].disabled) i++;
+    if (i >= items.length) i = 0;
+    markSlotMenu(i);
+  }
+
+  function runSlotMenu(act) {
+    closeSlotMenu();
+    if (act === "add") {
+      openAdd();
+      return;
+    }
+    if (act === "eye") {
+      toggleEye(slotById(sel));
+      return;
+    }
+    if (act === "group") document.getElementById("group-slot").click();
+    if (act === "ungroup") document.getElementById("ungroup-slot").click();
+    if (act === "dup") document.getElementById("dup-slot").click();
+    if (act === "trash") document.getElementById("del-slot").click();
+  }
+
+  slotMenu.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    runSlotMenu(b.getAttribute("data-act"));
+  });
+  slotMenu.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeSlotMenu();
+  });
+  document.addEventListener("click", function (e) {
+    if (slotMenu.hidden || slotMenu.contains(e.target)) return;
+    closeSlotMenu();
+  });
+  list.addEventListener("contextmenu", function (e) {
+    var row = e.target.closest(".row");
+    if (!row || !list.contains(row)) return;
+    var id = row.parentElement && row.parentElement.dataset.id;
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    sel = id;
+    setHover("");
+    render();
+    openSlotMenu(e.clientX, e.clientY, "slot");
+  });
+  document.getElementById("stage-wrap").addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var p = pointerToCanvas(e);
+    var s = frontSlotAt(p.x, p.y);
+    if (!s) {
+      openSlotMenu(e.clientX, e.clientY, "add");
+      return;
+    }
+    sel = s.id;
+    setHover("");
+    render();
+    openSlotMenu(e.clientX, e.clientY, "slot");
+  });
+
   var addSlotBtn = document.getElementById("add-slot");
   var addDialog = document.getElementById("add-overlay");
 
@@ -3329,6 +3472,29 @@
   var nudgeDirty = false;
 
   document.addEventListener("keydown", function (e) {
+    if (!slotMenu.hidden) {
+      if (e.key === "Escape") {
+        closeSlotMenu();
+        e.preventDefault();
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        moveSlotMenu(1);
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        moveSlotMenu(-1);
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        var pick = slotMenuItems()[slotMenuIx];
+        if (pick && !pick.disabled) runSlotMenu(pick.getAttribute("data-act"));
+        return;
+      }
+    }
     if (e.key === "Escape") {
       var fontPop = document.getElementById("font-pop");
       var colorPop = document.getElementById("color-pop");

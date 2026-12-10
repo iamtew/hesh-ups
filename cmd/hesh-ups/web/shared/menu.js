@@ -123,6 +123,7 @@
     fileMenu.hidden = true;
     btnFile.setAttribute("aria-expanded", "false");
   }
+  window.heshHideFileMenu = hideMenu;
 
   function postView(path, surface) {
     var body = { surface: surface };
@@ -215,6 +216,7 @@
 
   btnFile.addEventListener("click", function (e) {
     e.stopPropagation();
+    if (window.heshHideSlotMenu) window.heshHideSlotMenu();
     fileMenu.hidden = !fileMenu.hidden;
     btnFile.setAttribute("aria-expanded", fileMenu.hidden ? "false" : "true");
   });

@@ -2259,6 +2259,22 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if dbl < 0 || !strings.Contains(comp[dbl:], `s.media_kind !== "text"`) || !strings.Contains(comp[dbl:], "openTextEditor()") || !strings.Contains(comp[dbl:], "plotDblMoved") || strings.Contains(comp, `list.addEventListener("dblclick"`) {
 		t.Fatal("plot double-click opens the text editor for the front text slot")
 	}
+	if !strings.Contains(html, `id="slot-menu"`) || !strings.Contains(composerCSS, "#slot-menu") || !strings.Contains(comp, `openSlotMenu`) || !strings.Contains(comp, `"Hide"`) || !strings.Contains(comp, `"Add slot"`) {
+		t.Fatal("layer row and plot open a compact slot menu")
+	}
+	if !strings.Contains(comp, `list.addEventListener("contextmenu"`) || !strings.Contains(comp, `getElementById("stage-wrap").addEventListener("contextmenu"`) {
+		t.Fatal("slot menu is a contextmenu on the layer list and the plot")
+	}
+	if strings.Contains(comp, "slot-menu") && strings.Contains(comp, "Copy fire URL") && strings.Index(comp, "function openSlotMenu") >= 0 {
+		openFn := comp[strings.Index(comp, "function openSlotMenu"):]
+		end := strings.Index(openFn, "function runSlotMenu")
+		if end > 0 {
+			openFn = openFn[:end]
+		}
+		if strings.Contains(openFn, "Fire") || strings.Contains(openFn, "Copy fire") {
+			t.Fatal("Fire and copy URLs stay off the slot menu")
+		}
+	}
 	if strings.Contains(html, "obs-switch") || strings.Contains(comp, "/api/obs/scene/") {
 		t.Fatal("no scene Switch")
 	}
@@ -2286,6 +2302,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	menu := mustRead(t, "web/shared/menu.js")
 	if !strings.Contains(menu, "/api/view/browser") || !strings.Contains(menu, `location.origin + "/" + surface + "/"`) {
 		t.Fatal("file menu must open in browser and copy the surface URL")
+	}
+	if !strings.Contains(menu, "heshHideFileMenu") || !strings.Contains(menu, "heshHideSlotMenu") {
+		t.Fatal("slot menu and file menu close each other")
 	}
 	for _, page := range []string{"web/composer/index.html", "web/triggers/index.html"} {
 		pageHTML := mustRead(t, page)

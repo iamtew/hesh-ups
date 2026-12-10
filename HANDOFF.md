@@ -2,24 +2,6 @@
 
 Session notes for work that is not product yet. Behavior that ships lives in `docs/SPEC.md`. Do not implement the items below until asked.
 
-## Right-click menu
-
-Not built. The rows are decided. The chrome below is the leading idea.
-
-A right-click on a layer row or a plot box opens a small menu for that slot. Nothing like this exists. `#file-menu` is the brand menu (full-width buttons, 8px gaps). Do not reuse that layout. Do not use the browser's native menu on a layer row or the plot. A right-click in a text field keeps the browser menu (copy, paste, spelling).
-
-The layer header is icon-only: **Group**, **Ungroup**, **Duplicate** (Ctrl+D), **Trash** (Delete). The eye on a row hides or shows that slot on this overlay. **Fire**, **Update**, **Stop**, **Copy fire URL**, and **Copy update URL** stay on the footer. They are not in this menu.
-
-- One compact menu for a layer row and for a plot box. Same items, same names as the buttons.
-- Right-click selects that slot first. On the plot that is the front box, same as a click that does not move. Then the menu is for that slot. Right-click does not start a drag.
-- Rows on a slot: **Hide** or **Show** (one row; **Hide** while the eye is on, **Show** while it is off), then Group, Ungroup, Duplicate, Trash. Show a row disabled when that button is disabled, so the menu does not change shape. Shortcut on the right, in muted text, only when one exists.
-- Right-click on empty plot: **Add slot** only. That opens the existing Add slot dialog. It does not list text, image, gif, video, audio, confetti, and emote in the menu.
-- A hairline above **Trash**.
-- Look: `--panel` fill, `--line` border, `--r` 3px, row about 28px, 16px icon, label, shortcut. Hover fills `--lift`. Flip inward at the window edge. Escape, a click outside, or another right-click closes it. Arrow keys move, Enter runs the row. One menu at a time. Opening this closes the file menu, and the reverse.
-- Flat list. No submenu until the list is too long to scan.
-
-Rejected until this list stops being enough: a native Windows menu, a second copy of the file menu, Fire / Update / Stop / copy URLs in this menu, and new commands that are not already a button (Bring forward, lock, paste). Stack order stays a drag in the layer list.
-
 ## Undo
 
 Decided. Not built.
