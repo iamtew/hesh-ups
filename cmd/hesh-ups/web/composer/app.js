@@ -3577,6 +3577,19 @@
     }
     hoverFromPointer(ev);
   });
+  boxes.addEventListener("dblclick", function (ev) {
+    if (ev.button) return;
+    ev.preventDefault();
+    if (deskDialogOpen()) return;
+    var p = pointerToCanvas(ev);
+    var s = frontSlotAt(p.x, p.y);
+    if (!s || s.media_kind !== "text") return;
+    if (sel !== s.id) {
+      sel = s.id;
+      render();
+    }
+    openTextEditor();
+  });
 
   if (window.ResizeObserver) {
     new ResizeObserver(fitFills).observe(stage);

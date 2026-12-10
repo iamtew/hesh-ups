@@ -2255,6 +2255,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `id="hover-ring"`) || !strings.Contains(comp, "function paintHover") || !strings.Contains(comp, `list.addEventListener("pointerover"`) || !strings.Contains(composerCSS, "#hover-ring") {
 		t.Fatal("plot hover marks the still-click slot in accent on top of the stack")
 	}
+	if !strings.Contains(comp, `boxes.addEventListener("dblclick"`) || !strings.Contains(comp, "openTextEditor()") || strings.Contains(comp, `list.addEventListener("dblclick"`) {
+		t.Fatal("plot double-click opens the text editor for the front text slot")
+	}
 	if strings.Contains(html, "obs-switch") || strings.Contains(comp, "/api/obs/scene/") {
 		t.Fatal("no scene Switch")
 	}

@@ -14,7 +14,7 @@ Three areas: the list of slots, the canvas, and the panel on the right. File men
 
 The dashed boxes are where popups will sit. They are not what viewers see. The slot name sits above the box, not inside the popup. Click-preview type is laid out in canvas pixels, the same as Overlay.
 
-Click a slot to preview it. `{user}` shows as Ada (same as **Fire**). Other placeholders show their names unless the text editor loaded real YouTube fill. Click a group to preview the whole group. Point at a box, or at its row in Layers, and a teal outline shows which box a click will pick. If another box covers it, that outline still draws on top. The selected box already has its own outline, so hover does not draw on top of it.
+Click a slot to preview it. `{user}` shows as Ada (same as **Fire**). Other placeholders show their names unless the text editor loaded real YouTube fill. Click a group to preview the whole group. Point at a box, or at its row in Layers, and a teal outline shows which box a click will pick. If another box covers it, that outline still draws on top. The selected box already has its own outline, so hover does not draw on top of it. Double-click a text box on the canvas to open the text editor. A group, an image, or any other kind does nothing. If another box covers the text, that front box is the click, so the editor does not open. A double-click on a layer row does not open it.
 
 **Fire** puts it on stream. An olive mark means it is on. **Update** changes the words on an already-live slot without playing the entrance again. **Stop**, the timer, or the end of the clip takes it down. The box stays on the canvas.
 
@@ -68,7 +68,7 @@ An olive mark means the slot is on screen.
 
 ## Fire
 
-Click **Text** to edit in a blur panel. Left is the stored text with `{placeholders}`. Right is a preview in this slot’s look: `{user}` is Ada; other keys show their names, or real YouTube words when **YouTube URL or ID** is set. Chips insert `{user}`, `{amount}`, `{message}`, and YouTube `{title}` `{channel}` `{playlist_title}` `{ticker}` `{list_id}` `{video_id}` at the caret. Custom inserts any `{name}` Streamer.bot will send. Typing `{foo}` by hand still works. **Save** keeps the text. **Cancel**, Escape, or X throw it away. Clicking the blur does not close. Ctrl+S Saves and stays in the editor.
+Click **Text**, or double-click the text box on the canvas, to edit in a blur panel. Left is the stored text with `{placeholders}`. Right is a preview in this slot’s look: `{user}` is Ada; other keys show their names, or real YouTube words when **YouTube URL or ID** is set. Chips insert `{user}`, `{amount}`, `{message}`, and YouTube `{title}` `{channel}` `{playlist_title}` `{ticker}` `{list_id}` `{video_id}` at the caret. Custom inserts any `{name}` Streamer.bot will send. Typing `{foo}` by hand still works. **Save** keeps the text. **Cancel**, Escape, or X throw it away. Clicking the blur does not close. Ctrl+S Saves and stays in the editor.
 
 **Fire** uses the same link Streamer.bot will use (`user=Ada`, plus `playlist` or `yt` if **YouTube URL or ID** is set). Put `{title}`, `{channel}`, `{playlist_title}`, or `{ticker}` in the template. **Update** is the `/update` link. **Stop** is next to them. Open Triggers **Streamer.bot import** for Streamer.bot. **Copy fire URL** is the fallback. See [Streamer.bot](streamerbot.md) and [Triggers](triggers.md).
 

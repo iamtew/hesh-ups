@@ -40,13 +40,3 @@ The step is one of these:
 - Group, Ungroup, or Duplicate. Snapshot what was created, what was deleted, and what was rewritten.
 
 Not a step: the eye, Add slot, label and id, the text editor, theme, media, font, color, motion, the Aim / Spread / Density / Speed / Size sliders, 720p / 1080p, collection, Fire, Update, Stop. Ctrl+Z and Ctrl+Y inside an input, a textarea, or an open dialog stay with that field. The status line can say undone or redone. No new chrome.
-
-## Double-click text
-
-Decided. Not built.
-
-Double-click on the plot opens the existing text editor when the front slot under the pointer is text, including a text member. Select it, let the inspector render, then open that editor. It reads `#f-text`. If the editor is already open, leave it. Save and Cancel stay the editor's buttons. The double-click does not save a move.
-
-A group, and any kind that is not text, does nothing. A text slot under a covering box does not open. The hit is the front slot, same as a still click. A double-click on a layer row does not open the editor.
-
-The first click only selects. The second click must not start a drag. The 4 CSS pixel rule is what keeps a still click from changing Left / Top.
