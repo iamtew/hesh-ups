@@ -103,3 +103,36 @@ Rejected. Do not bring these back:
 - Two sentences, “this button allows you to…”, or a synonym of the control’s name.
 - Documenting Triggers in this pass. Composer is where the keys are.
 - Showing **Cmd** on this Windows desk. The code may still honor meta; the label is **Ctrl**.
+
+## Plot name
+
+Decided. Not built.
+
+The plot paints a **name** above the box (`s.label`, `.chrome-name`). That is Label, not a new word. Today every enabled slot shows one, they overlap, and `pointer-events: none` so the name is not a grab. Overlay still does not draw it.
+
+**Who shows a name**
+
+- Only the selection. No selection → no names. Hover does not show a name; the hover ring is that job.
+- One selection today (`sel`), so one name. Do not add multi-select in this item. If a later item selects more than one slot, each selected slot shows its name. That is the only time more than one name is on the plot.
+- Eye off already hides the box. No box → no name. A selected member shows that member's name, not the group's. A selected group shows the group's name, not every member.
+- **GROUP** / **IN …** tags stay as they are. They are not this name.
+
+**Drag**
+
+- The name of the selection is a move handle. Pointer down on it belongs to that slot even when another box sits under the name (same rule as a covered selection). Movement drags; a still click must not change Left / Top (4 CSS pixels). It is not a resize handle. Test real handles before the name if they overlap.
+- Double-click on the name does not open the text editor and does not Rename. Plot double-click on the box is still the text editor when the front slot is text. Rename stays the layer list.
+- Right-click on the name is the slot menu for that slot. Cannon: the name is still move, not aim or spread.
+
+**Size**
+
+- Settings → **App**, after Open at start: **Plot name size**, a number in px, default **10** (what the plot uses now), min 8, max 24. **OK** writes `composer_name_size` with the other prefs. **Cancel** discards. The Settings blur hides the plot, so the size is judged after OK. Not a canvas-row toggle. Not per slot. Not Font in the inspector (that is overlay type).
+- Applies to the plot name only. GROUP tags keep 10px.
+
+Rejected. Do not bring these back:
+
+- A name on every box, or on hover.
+- **Title** as a second word for Label / name.
+- Building multi-select so that more than one name can show.
+- Using the plot name to Rename.
+- Hiding or restyling GROUP / IN tags in this item.
+- Plot name size on Grid / Snap, or in the inspector Font section.
