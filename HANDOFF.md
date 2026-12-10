@@ -34,3 +34,56 @@ Rejected. Do not bring these back:
 - Editing Id from the list, or a second field for the slug.
 - A new word (Name, Title) next to Label / Rename.
 - Rename on the layer header, or Fire / Update / Stop in this flow.
+
+## Keys on the desk
+
+Decided. Not built.
+
+Shortcuts already exist. They are scattered: a few `title`s (`Duplicate (Ctrl+D)`), the slot menu `.kbd`, and a paragraph in `docs/md/composer.md`. A Meat Bag at the composer should learn them there. The pages manual still lists them, same names, same spelling.
+
+**Help** stays Help: file menu **Help** → `POST /api/help` → Pages `docs.html#composer`. Do not steal that word. The in-app toggle is **Hints**.
+
+Two in-app layers, both off the same copy. Hover is everyday. Hints is the Serato-style “show me the whole desk.”
+
+**Hover** (Hints off)
+
+- House tooltip, not the browser `title`. `--panel` fill, `--line` border, `--r`, name then a muted `.kbd` on the right, same as the slot menu. ~400ms delay so a drag does not flash it. Follows the pointer; flips inward at the window edge. One at a time.
+- Every control that has a shortcut includes that key. Duplicate **Ctrl+D**, Trash **Delete**, Save **Ctrl+S**. Icon-only controls that have no key still get the name (Group, Ungroup, Grid, Snap, the eye, add-kind, copy URLs).
+- Strip native `title` from those controls so Windows does not draw a second tip. Keep `aria-label` as the name (and the key when there is one).
+- No tip while dragging a box or a layer row, while a dialog is open, or while Hints is on.
+
+**Hints** (toggle)
+
+- A question-mark control on the canvas row, after Snap. Name **Hints**. Pressed = on. Default off. `sessionStorage` for this window (`hesh-ups-hints`), not a setting, not the database. Same class of chrome as Grid / Snap: it does not change the overlay.
+- While on, every icon-only control (layer header, add-kind row, footer Save/Fire/Update/Stop/copy, bar icon chips that are icon-only) shows a persistent chip: name + key when there is one. Chips are `pointer-events: none`. They must not eat clicks, drags, or the eye.
+- The plot gets one legend, not a chip per box, parked on the letterbox chrome (not inside a slot): **Drag** to place · **Arrows** 1px (**Shift** 10) · **Double-click** text · **Right-click** menu · **Esc** clears. Pointer-events none.
+- Click Hints again, or Escape when nothing else is using Escape, turns it off. Escape still closes a menu, a dialog, or the text editor first, then Hints, then the selection.
+- Do not auto-open on first run. Do not walk the Meat Bag through a tour.
+
+**Pages**
+
+- `docs/md/composer.md` gets a **Keys** section: one table, action | key | where. Action names match the buttons (Trash, not Delete-the-verb; Duplicate; Save; Fire). Key spelling matches the slot menu: `Ctrl+D`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S`, `Delete`, `F2`, `Shift+Arrow`, `Esc`. Backspace is the same job as Delete; write **Delete** and mention Backspace in the where column.
+- File menu Help still opens `#composer`. The Keys section sits on that page, with a line that **Hints** on the canvas row shows the same names on the desk.
+- Hover strings, Hints chips, slot-menu `.kbd`, and this table are one list. Adding a shortcut means all four. No second cheat-sheet modal.
+
+Keys that exist today (include these; add F2 when Rename on the layer list ships):
+
+- **Ctrl+S** Save (text editor: save and stay)
+- **Ctrl+D** Duplicate (top-level, when the button is enabled)
+- **Ctrl+Z** / **Ctrl+Y** undo / redo layout
+- **Delete** / Backspace Trash
+- **Arrows** nudge 1px, **Shift+Arrows** 10px
+- **Esc** close menu / dialog / editor, then Hints, then clear selection
+- Slot menu: arrows, Enter, Esc (already on that menu)
+- Plot: still click selects, drag places, double-click opens the text editor, right-click opens the slot menu
+
+Rejected. Do not bring these back:
+
+- Renaming Help, or a second Help that is not the pages.
+- A Keyboard Shortcuts dialog, remapping, or `Ctrl+/`.
+- Native `title` plus a house tip at the same time.
+- Coach marks, first-run tours, or Hints on by default.
+- Putting Hints in Settings.
+- A chip on every plot box (the legend is that job).
+- Documenting Triggers in this pass. Composer is where the keys are.
+- Showing **Cmd** on this Windows desk. The code may still honor meta; the label is **Ctrl**.
