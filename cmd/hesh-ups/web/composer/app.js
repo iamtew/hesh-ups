@@ -761,8 +761,7 @@
       if (switched) {
         textOverlay.hidden = true;
         if (sel && !(s.slots || []).some(function (sl) { return sl.id === sel; })) sel = null;
-        undoStep = null;
-        redoStep = null;
+        forgetHistory();
       }
       state = s;
       if (s.overlay && s.overlay.id) {
@@ -1070,6 +1069,7 @@
 
   function persist(old, body) {
     var from = old.id;
+    if (body.id !== from) forgetHistory();
     return afterWrites(function () {
       return putSlot(body).then(function () {
         if (body.id === from) return;
@@ -1662,6 +1662,13 @@
     });
   }
 
+  function dropRedo() { redoStep = null; }
+
+  function forgetHistory() {
+    undoStep = null;
+    redoStep = null;
+  }
+
   function putRank(s) {
     if (s.media_kind === "group") return 0;
     if (!s.parent_id) return 1;
@@ -1677,39 +1684,57 @@
         if (had[cid] && had[cid].parent_id === id) skip[cid] = true;
       });
     });
-    return ids.filter(function (id) { return !skip[id]; }).sort(function (a, b) {
-      return putRank(had[a] || {}) - putRank(had[b] || {});
-    });
+    return ids.filter(function (id) { return !skip[id]; });
   }
 
-  function writeMaps(want, had, nextSel) {
+  // Existing slots keep text, eye, theme: only the box (and cannon aim/spread) move.
+  // A missing id is a create, so that PUT is the whole snapshot (Trash / Duplicate / Group).
+  function putForWant(want, had) {
+    return Object.keys(want).map(function (id) {
+      var w = want[id];
+      var live = slotById(id);
+      if (!live || !had[id]) return copySlot(w);
+      var next = copySlot(live);
+      next.x = w.x;
+      next.y = w.y;
+      next.w = w.w;
+      next.h = w.h;
+      next.z = w.z;
+      next.parent_id = w.parent_id || "";
+      if (w.look) {
+        next.look = next.look || {};
+        if (w.look.aim != null) next.look.aim = w.look.aim;
+        if (w.look.spread != null) next.look.spread = w.look.spread;
+      }
+      return next;
+    }).sort(function (a, b) { return putRank(a) - putRank(b); });
+  }
+
+  function applyMaps(want, had, nextSel) {
     undoBusy = true;
     var ok = true;
-    return afterWrites(function () {
-      var puts = Object.keys(want).map(function (id) { return copySlot(want[id]); });
-      puts.sort(function (a, b) { return putRank(a) - putRank(b); });
-      var chain = Promise.resolve();
-      puts.forEach(function (sl) {
-        chain = chain.then(function () { return putSlot(sl); });
-      });
-      goneIds(had, want).forEach(function (id) {
-        chain = chain.then(function () {
-          return fetch("/api/slots/" + encodeURIComponent(id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
-            if (r.ok) return;
-            return r.json().then(function (body) {
-              var msg = (body && body.message) || "Undo failed";
-              setStatus(msg);
-              var err = new Error(msg);
-              err.save = true;
-              throw err;
-            });
+    var puts = putForWant(want, had);
+    var chain = Promise.resolve();
+    puts.forEach(function (sl) {
+      chain = chain.then(function () { return putSlot(sl); });
+    });
+    goneIds(had, want).forEach(function (id) {
+      chain = chain.then(function () {
+        return fetch("/api/slots/" + encodeURIComponent(id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
+          if (r.ok) return;
+          return r.json().then(function (body) {
+            var msg = (body && body.message) || "Undo failed";
+            setStatus(msg);
+            var err = new Error(msg);
+            err.save = true;
+            throw err;
           });
         });
       });
-      return chain.then(function () {
-        sel = nextSel || null;
-        return load();
-      });
+    });
+    return chain.then(function () {
+      sel = nextSel || null;
+      return load();
     }).then(function () {
       if (nextSel && !slotById(nextSel)) sel = null;
     }).catch(function () {
@@ -1724,23 +1749,33 @@
     });
   }
 
+  function historyBusy() {
+    return undoBusy || !!drag || !!layerDrag || nudgeDirty;
+  }
+
   function runUndo() {
-    if (!undoStep || undoBusy) return;
-    var step = undoStep;
-    writeMaps(step.from, step.to, step.selFrom).then(function () {
-      undoStep = null;
-      redoStep = step;
-      setStatus("undone");
+    if (historyBusy()) return;
+    afterWrites(function () {
+      if (!undoStep || undoBusy) return;
+      var step = undoStep;
+      return applyMaps(step.from, step.to, step.selFrom).then(function () {
+        undoStep = null;
+        redoStep = step;
+        setStatus("undone");
+      });
     }).catch(function () {});
   }
 
   function runRedo() {
-    if (!redoStep || undoBusy) return;
-    var step = redoStep;
-    writeMaps(step.to, step.from, step.selTo).then(function () {
-      redoStep = null;
-      undoStep = step;
-      setStatus("redone");
+    if (historyBusy()) return;
+    afterWrites(function () {
+      if (!redoStep || undoBusy) return;
+      var step = redoStep;
+      return applyMaps(step.to, step.from, step.selTo).then(function () {
+        redoStep = null;
+        undoStep = step;
+        setStatus("redone");
+      });
     }).catch(function () {});
   }
 
@@ -1947,8 +1982,7 @@
     window.heshUseOverlay = function (id) {
       state.overlay = { id: id };
       try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
-      undoStep = null;
-      redoStep = null;
+      forgetHistory();
     };
     setObsPill(state);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
@@ -2939,6 +2973,13 @@
     return forId || el.id;
   }
 
+  inspector.addEventListener("focusin", function (e) {
+    var id = e.target && e.target.id;
+    if (id !== "f-x" && id !== "f-y" && id !== "f-w" && id !== "f-h") return;
+    if (geomBefore) return;
+    geomBefore = snapAll();
+    geomSel0 = sel;
+  });
   inspector.addEventListener("input", function (e) {
     var id = syncSlider(e.target);
     if (id === "f-fill" || id === "f-stroke" || id === "f-primary" || id === "f-accent") {
@@ -3379,6 +3420,7 @@
       if (!r.ok) return errMsg(r).then(setStatus);
       return r.json().then(function (sl) {
         sel = sl.id;
+        dropRedo();
         return load();
       });
     }).catch(function () { setStatus("Add failed"); });
@@ -3425,6 +3467,7 @@
     }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       sel = id;
+      dropRedo();
       return load();
     });
   }
@@ -3459,8 +3502,7 @@
     state.overlay = { id: id };
     try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
     sel = null;
-    undoStep = null;
-    redoStep = null;
+    forgetHistory();
     load();
   });
   document.getElementById("group-slot").addEventListener("click", groupSelected);
@@ -3722,7 +3764,7 @@
       return;
     }
     if (typingTarget(e) || deskDialogOpen()) return;
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.repeat) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.repeat) {
       var chord = String(e.key).toLowerCase();
       if (chord === "z") {
         e.preventDefault();

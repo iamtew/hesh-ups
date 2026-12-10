@@ -1995,6 +1995,38 @@ func TestDuplicateGroup(t *testing.T) {
 	}
 }
 
+func TestPutRestoresTrashedSlot(t *testing.T) {
+	_, ts := testSrv(t)
+	doJSON(t, "PUT", ts+"/api/slots/hello", map[string]any{
+		"id": "hello", "label": "Hello", "x": 40, "y": 50, "w": 200, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "Hi {user}", "playback": "once", "volume": 100, "enabled": true,
+	})
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	ov := st["overlay"].(map[string]any)["id"].(string)
+	res, b := doJSON(t, "DELETE", ts+"/api/slots/hello?overlay="+ov, nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if len(st["slots"].([]any)) != 0 {
+		t.Fatal(st["slots"])
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/hello", map[string]any{
+		"id": "hello", "label": "Hello", "x": 40, "y": 50, "w": 200, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "Hi {user}", "playback": "once", "volume": 100, "enabled": true,
+		"overlay_id": ov,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	got := st["slots"].([]any)[0].(map[string]any)
+	if got["id"] != "hello" || got["x"].(float64) != 40 || got["text_template"] != "Hi {user}" {
+		t.Fatal(got)
+	}
+}
+
 func TestFireMediaVolume(t *testing.T) {
 	s, ts := testSrv(t)
 	putLogo(t, s, ts)
@@ -2274,11 +2306,14 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, `setStatus("undone")`) || !strings.Contains(comp, `setStatus("redone")`) {
 		t.Fatal("undo status is undone / redone")
 	}
-	if !strings.Contains(comp, "function remember") || !strings.Contains(comp, "function writeMaps") || !strings.Contains(comp, "undoBusy") {
+	if !strings.Contains(comp, "function remember") || !strings.Contains(comp, "function applyMaps") || !strings.Contains(comp, "function putForWant") || !strings.Contains(comp, "undoBusy") {
 		t.Fatal("undo writes old values through PUT/DELETE, one step in the page")
 	}
 	if !strings.Contains(comp, "geomBefore") || !strings.Contains(comp, "nudgeBefore") || !strings.Contains(comp, "drag.before") {
 		t.Fatal("plot drag, nudge, and Transform Left/Top/Width/Height are undo steps")
+	}
+	if !strings.Contains(comp, "function historyBusy") || !strings.Contains(comp, "!e.shiftKey") || !strings.Contains(comp, "function dropRedo") || !strings.Contains(comp, `addEventListener("focusin"`) {
+		t.Fatal("undo waits for in-flight writes, skips a live drag, and does not clobber later edits")
 	}
 	if strings.Contains(comp, "slot-menu") && strings.Contains(comp, "Copy fire URL") && strings.Index(comp, "function openSlotMenu") >= 0 {
 		openFn := comp[strings.Index(comp, "function openSlotMenu"):]
