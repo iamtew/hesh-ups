@@ -43,28 +43,42 @@ Shortcuts already exist. They are scattered: a few `title`s (`Duplicate (Ctrl+D)
 
 **Help** stays Help: file menu **Help** → `POST /api/help` → Pages `docs.html#composer`. Do not steal that word. The in-app toggle is **Hints**.
 
-Two in-app layers, both off the same copy. Hover is everyday. Hints is the Serato-style “show me the whole desk.”
+Two in-app layers, both off the same copy. Hover is everyday. Hints is the Serato-style teach-the-desk: point at a control, read what it does.
+
+The tip has three parts, in this order: **name**, **key** (only when one exists), **one sentence**. The sentence is what the control does, in the button's own words. Not a second name. Not how it is implemented. Not a paragraph.
+
+Examples (write the rest the same way, from the live chrome):
+
+- Duplicate · Ctrl+D — Copies this slot onto this overlay.
+- Trash · Delete — Takes this slot off this overlay.
+- Fire — Puts this slot on stream.
+- Update — Changes the live slot without playing In again.
+- Stop — Takes this slot off stream.
+- Group — Puts this slot in a new group.
+- Snap — Locks edges and centers to the grid and other slots.
+- Hints — Shows names, keys, and what each control does.
 
 **Hover** (Hints off)
 
-- House tooltip, not the browser `title`. `--panel` fill, `--line` border, `--r`, name then a muted `.kbd` on the right, same as the slot menu. ~400ms delay so a drag does not flash it. Follows the pointer; flips inward at the window edge. One at a time.
-- Every control that has a shortcut includes that key. Duplicate **Ctrl+D**, Trash **Delete**, Save **Ctrl+S**. Icon-only controls that have no key still get the name (Group, Ungroup, Grid, Snap, the eye, add-kind, copy URLs).
+- House tooltip, not the browser `title`. `--panel` fill, `--line` border, `--r`. Name, muted `.kbd` on the right (same as the slot menu), sentence under that. ~400ms delay so a drag does not flash it. Follows the pointer; flips inward at the window edge. One at a time.
+- Icon-only controls with no key still get the name and the sentence (Group, Ungroup, the eye, add-kind, copy URLs, Grid, Snap).
 - Strip native `title` from those controls so Windows does not draw a second tip. Keep `aria-label` as the name (and the key when there is one).
-- No tip while dragging a box or a layer row, while a dialog is open, or while Hints is on.
+- No tip while dragging a box or a layer row, or while a dialog is open.
 
 **Hints** (toggle)
 
 - A question-mark control on the canvas row, after Snap. Name **Hints**. Pressed = on. Default off. `sessionStorage` for this window (`hesh-ups-hints`), not a setting, not the database. Same class of chrome as Grid / Snap: it does not change the overlay.
-- While on, every icon-only control (layer header, add-kind row, footer Save/Fire/Update/Stop/copy, bar icon chips that are icon-only) shows a persistent chip: name + key when there is one. Chips are `pointer-events: none`. They must not eat clicks, drags, or the eye.
-- The plot gets one legend, not a chip per box, parked on the letterbox chrome (not inside a slot): **Drag** to place · **Arrows** 1px (**Shift** 10) · **Double-click** text · **Right-click** menu · **Esc** clears. Pointer-events none.
+- While on, the same house tip appears **with no delay** as soon as the pointer is on a control. That is the lesson: name, key, sentence. Do not hide the tip because Hints is on — this mode is for reading it.
+- Icon-only controls also get a persistent chip: name + key only. The sentence stays in the tip, or the desk becomes a wall of prose. Chips are `pointer-events: none`. They must not eat clicks, drags, or the eye.
+- The plot gets one legend, not a chip per box, parked on the letterbox chrome (not inside a slot): **Drag** to place · **Arrows** 1px (**Shift** 10) · **Double-click** opens the text editor · **Right-click** menu · **Esc** clears. Pointer-events none.
 - Click Hints again, or Escape when nothing else is using Escape, turns it off. Escape still closes a menu, a dialog, or the text editor first, then Hints, then the selection.
 - Do not auto-open on first run. Do not walk the Meat Bag through a tour.
 
 **Pages**
 
-- `docs/md/composer.md` gets a **Keys** section: one table, action | key | where. Action names match the buttons (Trash, not Delete-the-verb; Duplicate; Save; Fire). Key spelling matches the slot menu: `Ctrl+D`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S`, `Delete`, `F2`, `Shift+Arrow`, `Esc`. Backspace is the same job as Delete; write **Delete** and mention Backspace in the where column.
-- File menu Help still opens `#composer`. The Keys section sits on that page, with a line that **Hints** on the canvas row shows the same names on the desk.
-- Hover strings, Hints chips, slot-menu `.kbd`, and this table are one list. Adding a shortcut means all four. No second cheat-sheet modal.
+- `docs/md/composer.md` gets a **Keys** section: one table, action | key | where | sentence. Action names match the buttons (Trash, not Delete-the-verb; Duplicate; Save; Fire). Key spelling matches the slot menu: `Ctrl+D`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S`, `Delete`, `F2`, `Shift+Arrow`, `Esc`. Backspace is the same job as Delete; write **Delete** and mention Backspace in the where column. The sentence column is the same string as the tooltip body.
+- File menu Help still opens `#composer`. The Keys section sits on that page, with a line that **Hints** on the canvas row shows names on the desk and the sentence on hover.
+- Hover strings, Hints chips, slot-menu `.kbd`, and this table are one list. Adding a shortcut means all of them. No second cheat-sheet modal.
 
 Keys that exist today (include these; add F2 when Rename on the layer list ships):
 
@@ -85,5 +99,7 @@ Rejected. Do not bring these back:
 - Coach marks, first-run tours, or Hints on by default.
 - Putting Hints in Settings.
 - A chip on every plot box (the legend is that job).
+- Pinning the sentence on the persistent chip. Name + key on the chip; the sentence is the tip.
+- Two sentences, “this button allows you to…”, or a synonym of the control’s name.
 - Documenting Triggers in this pass. Composer is where the keys are.
 - Showing **Cmd** on this Windows desk. The code may still honor meta; the label is **Ctrl**.
