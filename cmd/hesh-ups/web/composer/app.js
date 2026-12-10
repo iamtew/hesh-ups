@@ -608,7 +608,9 @@
   }
 
   function handleOn(s, x, y) {
-    return burstSlot(s) ? burstHandleAt(s, x, y) : boxHandleAt(s, x, y);
+    if (burstSlot(s)) return burstHandleAt(s, x, y);
+    if (!s || s.id !== sel) return "";
+    return boxHandleAt(s, x, y);
   }
 
   function slotHits(s, x, y) {
@@ -3310,6 +3312,7 @@
   boxes.addEventListener("pointerdown", function (ev) {
     if (ev.button) return;
     var p = pointerToCanvas(ev);
+    var front = frontSlotAt(p.x, p.y);
     var cur = slotById(sel);
     var handle = "";
     var s = null;
@@ -3323,7 +3326,7 @@
       }
     }
     if (!s) {
-      s = frontSlotAt(p.x, p.y);
+      s = front;
       if (!s) return;
       handle = handleOn(s, p.x, p.y) || "move";
       if (sel !== s.id) {
@@ -3339,6 +3342,7 @@
       sx: ev.clientX, sy: ev.clientY,
       armed: false,
       pickFront: pickFront,
+      frontId: front && front.id,
     };
     if (burstSlot(s)) {
       var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
@@ -3462,20 +3466,17 @@
     setGrab(false);
     drag = null;
   });
-  boxes.addEventListener("pointerup", function (ev) {
+  boxes.addEventListener("pointerup", function () {
     setGrab(false);
     if (!drag) return;
     var pickFront = drag.pickFront;
     var armed = drag.armed;
+    var frontId = drag.frontId;
     drag = null;
     if (!armed) {
-      if (pickFront) {
-        var p = pointerToCanvas(ev);
-        var front = frontSlotAt(p.x, p.y);
-        if (front && front.id !== sel) {
-          sel = front.id;
-          render();
-        }
+      if (pickFront && frontId && frontId !== sel) {
+        sel = frontId;
+        render();
       }
       return;
     }
