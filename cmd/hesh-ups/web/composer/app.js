@@ -640,6 +640,7 @@
   }
 
   // Teal outline on the box a still click would select. Not the selection, not a save.
+  // The ring sits on the stage so a covered slot still shows when its layer row is hovered.
   function setHover(id) {
     if (drag && drag.armed) id = "";
     if (layerDrag && layerDrag.on) id = "";
@@ -647,11 +648,43 @@
     var s = id ? slotById(id) : null;
     if (!s || !stageShown(s)) id = "";
     if (hoverId === id) return;
-    var old = hoverId ? boxes.querySelector('.box[data-id="' + hoverId + '"]') : null;
-    if (old) old.classList.remove("hover");
     hoverId = id;
-    var el = id ? boxes.querySelector('.box[data-id="' + id + '"]') : null;
-    if (el) el.classList.add("hover");
+    paintHover();
+  }
+
+  function hoverFromPointer(ev) {
+    if (drag && drag.armed) {
+      setHover("");
+      return;
+    }
+    var hp = pointerToCanvas(ev);
+    var hit = frontSlotAt(hp.x, hp.y);
+    setHover(hit ? hit.id : "");
+  }
+
+  function paintHover() {
+    boxes.querySelectorAll(".box.hover").forEach(function (el) { el.classList.remove("hover"); });
+    var ring = document.getElementById("hover-ring");
+    var s = hoverId ? slotById(hoverId) : null;
+    if (!s || s.id === sel || !stageShown(s)) {
+      if (ring) ring.hidden = true;
+      return;
+    }
+    if (burstSlot(s)) {
+      if (ring) ring.hidden = true;
+      var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
+      if (el) el.classList.add("hover");
+      return;
+    }
+    if (!ring) return;
+    var r = absRect(s);
+    var cw = state.canvas.w || 1;
+    var ch = state.canvas.h || 1;
+    ring.hidden = false;
+    ring.style.left = (r.x / cw * 100) + "%";
+    ring.style.top = (r.y / ch * 100) + "%";
+    ring.style.width = (r.w / cw * 100) + "%";
+    ring.style.height = (r.h / ch * 100) + "%";
   }
 
   function slotById(id) {
@@ -1405,7 +1438,7 @@
     var filled = slotFilled(s);
     el.className = "box popup"
       + (s.id === sel ? " sel" : "")
-      + (s.id === hoverId && s.id !== sel ? " hover" : "")
+      + (burstSlot(s) && s.id === hoverId && s.id !== sel ? " hover" : "")
       + (live ? " live" : "")
       + (filled ? " filled" : " plot")
       + (s.media_kind === "group" ? " group" : "")
@@ -1854,6 +1887,7 @@
     ordered.forEach(function (s) { list.appendChild(layerRow(s)); });
     boxes.innerHTML = "";
     ordered.forEach(function (s) { addBox(s, boxes); });
+    paintHover();
     var ae = document.activeElement;
     var typing = ae && inspector.contains(ae) && ae.id !== "f-file" &&
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
@@ -2927,6 +2961,7 @@
     layerDrag = { id: id, x: e.clientX, y: e.clientY, on: false };
     layerDragMoved = false;
     sel = id;
+    setHover("");
     row.setPointerCapture(e.pointerId);
   });
   list.addEventListener("pointermove", function (e) {
@@ -2948,9 +2983,11 @@
     setHover(id || "");
   });
   list.addEventListener("pointerout", function (e) {
+    var to = e.relatedTarget;
+    if (to && list.contains(to) && to.closest(".row")) return;
+    if (!to) return;
     var row = e.target.closest(".row");
     if (!row || !list.contains(row)) return;
-    if (e.relatedTarget && row.contains(e.relatedTarget)) return;
     var id = row.parentElement && row.parentElement.dataset.id;
     if (id && hoverId === id) setHover("");
   });
@@ -3385,9 +3422,7 @@
   });
   boxes.addEventListener("pointermove", function (ev) {
     if (!drag) {
-      var hp = pointerToCanvas(ev);
-      var hit = frontSlotAt(hp.x, hp.y);
-      setHover(hit ? hit.id : "");
+      hoverFromPointer(ev);
       return;
     }
     if (!drag.armed) {
@@ -3502,16 +3537,19 @@
     }
   });
   boxes.addEventListener("pointerleave", function () {
-    if (drag) return;
     setHover("");
   });
   boxes.addEventListener("pointercancel", function () {
     setGrab(false);
     drag = null;
+    setHover("");
   });
-  boxes.addEventListener("pointerup", function () {
+  boxes.addEventListener("pointerup", function (ev) {
     setGrab(false);
-    if (!drag) return;
+    if (!drag) {
+      hoverFromPointer(ev);
+      return;
+    }
     var pickFront = drag.pickFront;
     var armed = drag.armed;
     var frontId = drag.frontId;
@@ -3521,11 +3559,11 @@
         sel = frontId;
         render();
       }
+      hoverFromPointer(ev);
       return;
     }
     var s = slotById(sel);
-    if (!s) return;
-    if (s.parent_id) {
+    if (s && s.parent_id) {
       refitGroup(s.parent_id);
       var batch = [s];
       var g = slotById(s.parent_id);
@@ -3534,9 +3572,10 @@
         if (batch.indexOf(c) < 0) batch.push(c);
       });
       putChain(batch);
-      return;
+    } else if (s) {
+      saveSlot(s);
     }
-    saveSlot(s);
+    hoverFromPointer(ev);
   });
 
   if (window.ResizeObserver) {

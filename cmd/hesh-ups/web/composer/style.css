@@ -615,10 +615,13 @@ body.admin input[type="checkbox"] { width: auto; }
   transform: translateX(-50%);
   max-width: 14em;
 }
-.box.hover { outline: 2px solid var(--accent); }
-.box.cannon.hover,
-.box.cannon.plot.hover { outline: none; }
-.box.cannon.hover .cannon { outline: 2px solid var(--accent); }
+#hover-ring {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid var(--accent);
+  z-index: 20;
+}
+.box.cannon.hover .cannon { color: var(--accent); }
 #inspector .palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
 #inspector .palette-chip { position: relative; display: inline-flex; }
 #inspector .palette-x {
