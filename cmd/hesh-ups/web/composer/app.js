@@ -1345,6 +1345,8 @@
     if (!textOverlay.hidden) return;
     var ft = document.getElementById("f-text");
     if (!ft) return;
+    closeFontPop();
+    closeColorPop();
     var fileMenu = document.getElementById("file-menu");
     if (fileMenu) fileMenu.hidden = true;
     textDraft = ft.value;
@@ -3379,8 +3381,11 @@
     saveNudge();
   });
 
+  var plotDblMoved = false;
+  var plotUpAt = 0;
   boxes.addEventListener("pointerdown", function (ev) {
     if (ev.button) return;
+    if (Date.now() - plotUpAt > 500) plotDblMoved = false;
     var p = pointerToCanvas(ev);
     var front = frontSlotAt(p.x, p.y);
     var cur = slotById(sel);
@@ -3554,6 +3559,8 @@
     var armed = drag.armed;
     var frontId = drag.frontId;
     drag = null;
+    plotDblMoved = plotDblMoved || armed;
+    plotUpAt = Date.now();
     if (!armed) {
       if (pickFront && frontId && frontId !== sel) {
         sel = frontId;
@@ -3580,7 +3587,13 @@
   boxes.addEventListener("dblclick", function (ev) {
     if (ev.button) return;
     ev.preventDefault();
-    if (deskDialogOpen()) return;
+    if (plotDblMoved) return;
+    if (!textOverlay.hidden) return;
+    var block = ["ask-overlay", "settings-overlay", "add-overlay"];
+    for (var i = 0; i < block.length; i++) {
+      var el = document.getElementById(block[i]);
+      if (el && !el.hidden) return;
+    }
     var p = pointerToCanvas(ev);
     var s = frontSlotAt(p.x, p.y);
     if (!s || s.media_kind !== "text") return;
@@ -3588,6 +3601,7 @@
       sel = s.id;
       render();
     }
+    if (!document.getElementById("f-text")) paintInspector();
     openTextEditor();
   });
 
