@@ -41,19 +41,6 @@ The step is one of these:
 
 Not a step: the eye, Add slot, label and id, the text editor, theme, media, font, color, motion, the Aim / Spread / Density / Speed / Size sliders, 720p / 1080p, collection, Fire, Update, Stop. Ctrl+Z and Ctrl+Y inside an input, a textarea, or an open dialog stay with that field. The status line can say undone or redone. No new chrome.
 
-## Plot hover
-
-Decided. Not built.
-
-The plot shows which slot a still click will select. Hover does not select, does not save, and does not change the cursor.
-
-Unselected boxes are already dashed. The hover mark is a solid outline in `--accent`, with no handles. The selected slot keeps its solid `look.mark` outline and handles. Do not draw the hover mark on the selected slot.
-
-- Hovering a box on the plot marks that box. On an overlap, that is the front box, the same hit as a still click. A handle is not a different slot. Confetti and emote Burst use the dot and the cone, not the stored width and height.
-- Hovering a layer row marks that slot's box. A group row marks the group box, not each member. A member row marks that member.
-- The eye off hides the box, and a member of a hidden group has no box. Hovering that row marks nothing.
-- Leaving the plot or the row clears the mark. One mark at a time.
-
 ## Double-click text
 
 Decided. Not built.

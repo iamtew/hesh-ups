@@ -2251,6 +2251,10 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "s.id !== sel") {
 		t.Fatal("plot handles belong to the selection, not an unselected corner")
 	}
+	composerCSS := mustRead(t, "web/composer/style.css")
+	if !strings.Contains(comp, "function setHover") || !strings.Contains(comp, `list.addEventListener("pointerover"`) || !strings.Contains(composerCSS, ".box.hover { outline: 2px solid var(--accent); }") {
+		t.Fatal("plot hover marks the still-click slot in accent")
+	}
 	if strings.Contains(html, "obs-switch") || strings.Contains(comp, "/api/obs/scene/") {
 		t.Fatal("no scene Switch")
 	}

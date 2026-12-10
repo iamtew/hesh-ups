@@ -14,7 +14,7 @@ Three areas: the list of slots, the canvas, and the panel on the right. File men
 
 The dashed boxes are where popups will sit. They are not what viewers see. The slot name sits above the box, not inside the popup. Click-preview type is laid out in canvas pixels, the same as Overlay.
 
-Click a slot to preview it. `{user}` shows as Ada (same as **Fire**). Other placeholders show their names unless the text editor loaded real YouTube fill. Click a group to preview the whole group.
+Click a slot to preview it. `{user}` shows as Ada (same as **Fire**). Other placeholders show their names unless the text editor loaded real YouTube fill. Click a group to preview the whole group. Point at a box, or at its row in Layers, and a teal outline shows which box a click will pick. The selected box already has its own outline, so hover does not draw on top of it.
 
 **Fire** puts it on stream. An olive mark means it is on. **Update** changes the words on an already-live slot without playing the entrance again. **Stop**, the timer, or the end of the clip takes it down. The box stays on the canvas.
 

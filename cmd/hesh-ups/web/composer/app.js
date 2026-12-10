@@ -1,6 +1,7 @@
 (function () {
   var state = { canvas: { w: 1920, h: 1080 }, slots: [], obs: { connected: false, scenes: [] } };
   var sel = null;
+  var hoverId = "";
   var drag = null;
   var layerDrag = null;
   var layerDragMoved = false;
@@ -636,6 +637,21 @@
       return true;
     });
     return found;
+  }
+
+  // Teal outline on the box a still click would select. Not the selection, not a save.
+  function setHover(id) {
+    if (drag && drag.armed) id = "";
+    if (layerDrag && layerDrag.on) id = "";
+    if (id === sel) id = "";
+    var s = id ? slotById(id) : null;
+    if (!s || !stageShown(s)) id = "";
+    if (hoverId === id) return;
+    var old = hoverId ? boxes.querySelector('.box[data-id="' + hoverId + '"]') : null;
+    if (old) old.classList.remove("hover");
+    hoverId = id;
+    var el = id ? boxes.querySelector('.box[data-id="' + id + '"]') : null;
+    if (el) el.classList.add("hover");
   }
 
   function slotById(id) {
@@ -1389,6 +1405,7 @@
     var filled = slotFilled(s);
     el.className = "box popup"
       + (s.id === sel ? " sel" : "")
+      + (s.id === hoverId && s.id !== sel ? " hover" : "")
       + (live ? " live" : "")
       + (filled ? " filled" : " plot")
       + (s.media_kind === "group" ? " group" : "")
@@ -1743,6 +1760,7 @@
   }
 
   function render() {
+    if (hoverId && (hoverId === sel || !stageShown(slotById(hoverId)))) hoverId = "";
     if (window.heshPaintCollection) window.heshPaintCollection(state);
     paintOverlay();
     window.heshOverlayPath = overlayPath;
@@ -2918,8 +2936,23 @@
       layerDrag.on = true;
       layerDragMoved = true;
       setGrab(true);
+      setHover("");
     }
     showDrop(layerDrag.id, dropTarget(e.clientY, layerDrag.id));
+  });
+  list.addEventListener("pointerover", function (e) {
+    if (layerDrag && layerDrag.on) return;
+    var row = e.target.closest(".row");
+    if (!row || !list.contains(row)) return;
+    var id = row.parentElement && row.parentElement.dataset.id;
+    setHover(id || "");
+  });
+  list.addEventListener("pointerout", function (e) {
+    var row = e.target.closest(".row");
+    if (!row || !list.contains(row)) return;
+    if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+    var id = row.parentElement && row.parentElement.dataset.id;
+    if (id && hoverId === id) setHover("");
   });
   list.addEventListener("pointerup", endLayerDrag);
   list.addEventListener("pointercancel", function () {
@@ -3351,10 +3384,16 @@
     boxes.setPointerCapture(ev.pointerId);
   });
   boxes.addEventListener("pointermove", function (ev) {
-    if (!drag) return;
+    if (!drag) {
+      var hp = pointerToCanvas(ev);
+      var hit = frontSlotAt(hp.x, hp.y);
+      setHover(hit ? hit.id : "");
+      return;
+    }
     if (!drag.armed) {
       if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 4) return;
       drag.armed = true;
+      setHover("");
       setGrab(drag.handle === "move");
     }
     var s = slotById(sel);
@@ -3461,6 +3500,10 @@
         }
       }
     }
+  });
+  boxes.addEventListener("pointerleave", function () {
+    if (drag) return;
+    setHover("");
   });
   boxes.addEventListener("pointercancel", function () {
     setGrab(false);
