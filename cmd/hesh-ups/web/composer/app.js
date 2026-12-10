@@ -15,6 +15,13 @@
   var downBanner = document.getElementById("down-banner");
   var textOverlay = document.getElementById("text-overlay");
   var statusTimer = null;
+  var undoStep = null;
+  var redoStep = null;
+  var undoBusy = false;
+  var geomBefore = null;
+  var geomSel0 = null;
+  var nudgeBefore = null;
+  var nudgeSel0 = null;
   var DEFAULT_DURATION_MS = 5000;
   var MARKS = ["#ee6b6b", "#e09a4a", "#b4c84a", "#4ec99a", "#5aa8e8", "#7a8cf0", "#b67ae8", "#e87ab0"];
 
@@ -754,6 +761,8 @@
       if (switched) {
         textOverlay.hidden = true;
         if (sel && !(s.slots || []).some(function (sl) { return sl.id === sel; })) sel = null;
+        undoStep = null;
+        redoStep = null;
       }
       state = s;
       if (s.overlay && s.overlay.id) {
@@ -1603,7 +1612,136 @@
   function copySlot(s) {
     var copy = {};
     Object.keys(s).forEach(function (k) { copy[k] = s[k]; });
+    if (s.look && typeof s.look === "object") {
+      copy.look = {};
+      Object.keys(s.look).forEach(function (k) {
+        copy.look[k] = Array.isArray(s.look[k]) ? s.look[k].slice() : s.look[k];
+      });
+    }
     return copy;
+  }
+
+  function snapSlot(s) {
+    var copy = copySlot(s);
+    delete copy.links;
+    delete copy.visible;
+    delete copy.also_on;
+    delete copy.collection_id;
+    delete copy.overlay_id;
+    return copy;
+  }
+
+  function snapAll() {
+    var m = {};
+    (state.slots || []).forEach(function (s) { m[s.id] = snapSlot(s); });
+    return m;
+  }
+
+  function remember(before, selBefore) {
+    if (undoBusy || !before) return;
+    var after = snapAll();
+    var from = {}, to = {};
+    var ids = {};
+    Object.keys(before).forEach(function (id) { ids[id] = true; });
+    Object.keys(after).forEach(function (id) { ids[id] = true; });
+    Object.keys(ids).forEach(function (id) {
+      if (JSON.stringify(before[id] || null) === JSON.stringify(after[id] || null)) return;
+      if (before[id]) from[id] = before[id];
+      if (after[id]) to[id] = after[id];
+    });
+    if (!Object.keys(from).length && !Object.keys(to).length) return;
+    undoStep = { from: from, to: to, selFrom: selBefore, selTo: sel };
+    redoStep = null;
+  }
+
+  function trackWrite(before, selBefore, p) {
+    if (!p || !p.then) return p;
+    return p.then(function (v) {
+      remember(before, selBefore);
+      return v;
+    });
+  }
+
+  function putRank(s) {
+    if (s.media_kind === "group") return 0;
+    if (!s.parent_id) return 1;
+    return 2;
+  }
+
+  function goneIds(had, want) {
+    var ids = Object.keys(had).filter(function (id) { return !want[id]; });
+    var skip = {};
+    ids.forEach(function (id) {
+      if (!had[id] || had[id].media_kind !== "group") return;
+      ids.forEach(function (cid) {
+        if (had[cid] && had[cid].parent_id === id) skip[cid] = true;
+      });
+    });
+    return ids.filter(function (id) { return !skip[id]; }).sort(function (a, b) {
+      return putRank(had[a] || {}) - putRank(had[b] || {});
+    });
+  }
+
+  function writeMaps(want, had, nextSel) {
+    undoBusy = true;
+    var ok = true;
+    return afterWrites(function () {
+      var puts = Object.keys(want).map(function (id) { return copySlot(want[id]); });
+      puts.sort(function (a, b) { return putRank(a) - putRank(b); });
+      var chain = Promise.resolve();
+      puts.forEach(function (sl) {
+        chain = chain.then(function () { return putSlot(sl); });
+      });
+      goneIds(had, want).forEach(function (id) {
+        chain = chain.then(function () {
+          return fetch("/api/slots/" + encodeURIComponent(id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
+            if (r.ok) return;
+            return r.json().then(function (body) {
+              var msg = (body && body.message) || "Undo failed";
+              setStatus(msg);
+              var err = new Error(msg);
+              err.save = true;
+              throw err;
+            });
+          });
+        });
+      });
+      return chain.then(function () {
+        sel = nextSel || null;
+        return load();
+      });
+    }).then(function () {
+      if (nextSel && !slotById(nextSel)) sel = null;
+    }).catch(function () {
+      ok = false;
+      return load();
+    }).then(function () {
+      undoBusy = false;
+      if (!ok) return Promise.reject();
+    }, function () {
+      undoBusy = false;
+      return Promise.reject();
+    });
+  }
+
+  function runUndo() {
+    if (!undoStep || undoBusy) return;
+    var step = undoStep;
+    writeMaps(step.from, step.to, step.selFrom).then(function () {
+      undoStep = null;
+      redoStep = step;
+      setStatus("undone");
+    }).catch(function () {});
+  }
+
+  function runRedo() {
+    if (!redoStep || undoBusy) return;
+    var step = redoStep;
+    writeMaps(step.to, step.from, step.selTo).then(function () {
+      redoStep = null;
+      undoStep = step;
+      setStatus("redone");
+    }).catch(function () {});
   }
 
   function siblingsOf(parentId) {
@@ -1632,6 +1770,8 @@
     var dest = siblingsOf(parentId).filter(function (c) { return c.id !== s.id; });
     if (index < 0) index = 0;
     if (index > dest.length) index = dest.length;
+    var before = snapAll();
+    var sel0 = sel;
     var moved = copySlot(s);
     if ((parentId || "") !== oldParent) {
       var abs = absRect(s);
@@ -1687,13 +1827,15 @@
         });
       });
     }
-    if (puts.length) putChain(puts);
+    if (puts.length) trackWrite(before, sel0, putChain(puts));
     else render();
   }
 
   function groupSelected() {
     var s = slotById(sel);
     if (!s || s.parent_id || s.media_kind === "group" || topFx(s.media_kind)) return;
+    var before = snapAll();
+    var sel0 = sel;
     var label = freshSlotLabel();
     var id = slotSlug(label);
     var child = copySlot(s);
@@ -1715,14 +1857,14 @@
         motion_to: (s.look && s.look.motion_to) || "bottom",
       },
     };
-    afterWrites(function () {
+    trackWrite(before, sel0, afterWrites(function () {
       return putSlot(group).then(function () { return putSlot(child); }).then(function () {
         sel = id;
         delete layerFold[id];
         saveLayerFold();
         return load();
       });
-    }).catch(function () { return load(); });
+    }).catch(function () { return load(); }));
   }
 
   function ungroupSelected() {
@@ -1755,7 +1897,9 @@
       }
     });
     var nextSel = kids.length ? kids[0].id : null;
-    afterWrites(function () {
+    var before = snapAll();
+    var sel0 = sel;
+    trackWrite(before, sel0, afterWrites(function () {
       var chain = Promise.resolve();
       puts.forEach(function (sl) {
         chain = chain.then(function () { return putSlot(sl); });
@@ -1766,7 +1910,7 @@
         sel = nextSel;
         return load();
       });
-    }).catch(function () { return load(); });
+    }).catch(function () { return load(); }));
   }
 
   function paintOverlay() {
@@ -1803,6 +1947,8 @@
     window.heshUseOverlay = function (id) {
       state.overlay = { id: id };
       try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
+      undoStep = null;
+      redoStep = null;
     };
     setObsPill(state);
     document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
@@ -2801,7 +2947,15 @@
       applyInspectorPreview();
       return;
     }
-    if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h" || id === "f-label" || id === "f-text" || id === "f-theme" ||
+    if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h") {
+      if (!geomBefore) {
+        geomBefore = snapAll();
+        geomSel0 = sel;
+      }
+      applyInspectorPreview();
+      return;
+    }
+    if (id === "f-label" || id === "f-text" || id === "f-theme" ||
         id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size") {
       applyInspectorPreview();
@@ -2834,7 +2988,15 @@
     var body = readForm(s);
     if (!body) return;
     applyInspectorPreview();
-    persist(s, body).catch(function () {});
+    var geom = field === "f-x" || field === "f-y" || field === "f-w" || field === "f-h";
+    var before = geom ? geomBefore : null;
+    var sel0 = geom ? geomSel0 : null;
+    if (geom) {
+      geomBefore = null;
+      geomSel0 = null;
+    }
+    var p = persist(s, body).catch(function () {});
+    if (geom) trackWrite(before || snapAll(), sel0, p);
   });
   document.addEventListener("dragover", function (e) {
     if (!dtHasFiles(e)) return;
@@ -3297,6 +3459,8 @@
     state.overlay = { id: id };
     try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
     sel = null;
+    undoStep = null;
+    redoStep = null;
     load();
   });
   document.getElementById("group-slot").addEventListener("click", groupSelected);
@@ -3304,18 +3468,22 @@
   document.getElementById("dup-slot").addEventListener("click", function () {
     var s = slotById(sel);
     if (!s || s.parent_id) return;
+    var before = snapAll();
+    var sel0 = sel;
     fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate" + overlayQuery(), { method: "POST" }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       return r.json().then(function (sl) {
         sel = sl.id;
         setStatus("Duplicated " + sl.id);
-        return load();
+        return load().then(function () { remember(before, sel0); });
       });
     }).catch(function () { setStatus("Duplicate failed"); });
   });
   document.getElementById("del-slot").addEventListener("click", function () {
     var s = slotById(sel);
     if (!s) return;
+    var before = snapAll();
+    var sel0 = sel;
     fetch("/api/slots/" + encodeURIComponent(s.id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
       return r.json().then(function (body) {
         sel = null;
@@ -3323,7 +3491,7 @@
           var label = (state.overlay && state.overlay.label) || "this overlay";
           setStatus("Removed from " + label + ". Still on " + body.also_on.join(", "));
         }
-        return load();
+        return load().then(function () { remember(before, sel0); });
       });
     });
   });
@@ -3478,6 +3646,11 @@
   function saveNudge() {
     var s = slotById(sel);
     if (!s) return;
+    var before = nudgeBefore;
+    var sel0 = nudgeSel0;
+    nudgeBefore = null;
+    nudgeSel0 = null;
+    var p;
     if (s.parent_id) {
       refitGroup(s.parent_id);
       var batch = [s];
@@ -3486,10 +3659,11 @@
       membersOf(s.parent_id).forEach(function (c) {
         if (batch.indexOf(c) < 0) batch.push(c);
       });
-      putChain(batch);
-      return;
+      p = putChain(batch);
+    } else {
+      p = saveSlot(s);
     }
-    saveSlot(s);
+    trackWrite(before, sel0, p);
   }
 
   var nudgeHeld = {};
@@ -3548,6 +3722,19 @@
       return;
     }
     if (typingTarget(e) || deskDialogOpen()) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.repeat) {
+      var chord = String(e.key).toLowerCase();
+      if (chord === "z") {
+        e.preventDefault();
+        runUndo();
+        return;
+      }
+      if (chord === "y") {
+        e.preventDefault();
+        runRedo();
+        return;
+      }
+    }
     if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "d" && !e.repeat) {
       var dup = document.getElementById("dup-slot");
       if (!dup || dup.disabled) return;
@@ -3565,6 +3752,10 @@
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     if (!slotById(sel) || drag) return;
     e.preventDefault();
+    if (!nudgeDirty) {
+      nudgeBefore = snapAll();
+      nudgeSel0 = sel;
+    }
     nudgeHeld[e.key] = true;
     nudgeDirty = true;
     nudgeSelected(e.key, e.shiftKey);
@@ -3619,6 +3810,8 @@
       var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
       drag.fixed = handle === "edge-a" ? normDeg(lk.aim + lk.spread / 2) : normDeg(lk.aim - lk.spread / 2);
     }
+    drag.before = snapAll();
+    drag.sel0 = sel;
     boxes.setPointerCapture(ev.pointerId);
   });
   boxes.addEventListener("pointermove", function (ev) {
@@ -3754,6 +3947,8 @@
     var pickFront = drag.pickFront;
     var armed = drag.armed;
     var frontId = drag.frontId;
+    var before = drag.before;
+    var sel0 = drag.sel0;
     drag = null;
     plotDblMoved = plotDblMoved || armed;
     plotUpAt = Date.now();
@@ -3774,9 +3969,9 @@
       membersOf(s.parent_id).forEach(function (c) {
         if (batch.indexOf(c) < 0) batch.push(c);
       });
-      putChain(batch);
+      trackWrite(before, sel0, putChain(batch));
     } else if (s) {
-      saveSlot(s);
+      trackWrite(before, sel0, saveSlot(s));
     }
     hoverFromPointer(ev);
   });

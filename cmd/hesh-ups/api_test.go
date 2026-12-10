@@ -2268,6 +2268,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, `e.key === "ArrowLeft"`) || !strings.Contains(comp, `slotMenu.addEventListener("pointerover"`) {
 		t.Fatal("slot menu arrows must not nudge, and hover moves the row")
 	}
+	if !strings.Contains(comp, "function runUndo") || !strings.Contains(comp, "function runRedo") || !strings.Contains(comp, `chord === "z"`) || !strings.Contains(comp, `chord === "y"`) {
+		t.Fatal("composer Ctrl+Z undoes the last layout edit; Ctrl+Y redoes it")
+	}
+	if !strings.Contains(comp, `setStatus("undone")`) || !strings.Contains(comp, `setStatus("redone")`) {
+		t.Fatal("undo status is undone / redone")
+	}
+	if !strings.Contains(comp, "function remember") || !strings.Contains(comp, "function writeMaps") || !strings.Contains(comp, "undoBusy") {
+		t.Fatal("undo writes old values through PUT/DELETE, one step in the page")
+	}
+	if !strings.Contains(comp, "geomBefore") || !strings.Contains(comp, "nudgeBefore") || !strings.Contains(comp, "drag.before") {
+		t.Fatal("plot drag, nudge, and Transform Left/Top/Width/Height are undo steps")
+	}
 	if strings.Contains(comp, "slot-menu") && strings.Contains(comp, "Copy fire URL") && strings.Index(comp, "function openSlotMenu") >= 0 {
 		openFn := comp[strings.Index(comp, "function openSlotMenu"):]
 		end := strings.Index(openFn, "function runSlotMenu")
