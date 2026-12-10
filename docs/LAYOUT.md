@@ -54,6 +54,7 @@ This bootstrap directory (`scratchpad/hesh-ups-bootstrap/`) is notes. It MUST NO
 .gitattributes
 .gitignore
 AGENTS.md
+HANDOFF.md
 go.mod
 go.sum
 Justfile

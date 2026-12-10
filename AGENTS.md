@@ -1,6 +1,6 @@
 # Agent notes
 
-Source of truth: [docs/SPEC.md](docs/SPEC.md) (behavior) and [docs/LAYOUT.md](docs/LAYOUT.md) (where files live). Do not invent a second product.
+Source of truth: [docs/SPEC.md](docs/SPEC.md) (behavior) and [docs/LAYOUT.md](docs/LAYOUT.md) (where files live). Do not invent a second product. Session notes that are not product yet go in [HANDOFF.md](HANDOFF.md).
 
 The operator is a Meat Bag. Clankers test and develop. Ship a normal Windows tray app (established patterns for that class). Do not leak Clanker computers into the product. Judge the whole desk (install, start, tray, pages, OBS, URLs, quit, data), not the line you edited. `.cursor/rules/meat-bag.mdc`.
 

@@ -1,0 +1,10 @@
+---
+description: Session notes live in HANDOFF.md at the repo root
+alwaysApply: true
+---
+
+# Handoff
+
+`HANDOFF.md` at the repo root is the handoff. Read it at the start of a session. Add to the handoff means edit that file.
+
+Do not put session notes in a bug note, in `docs/SPEC.md`, or in a second file. Product behavior that ships still goes in `docs/SPEC.md`.
