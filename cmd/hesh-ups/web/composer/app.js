@@ -1088,7 +1088,7 @@
           return fetch("/api/slots/" + encodeURIComponent(from) + collectionQuery(), { method: "DELETE" });
         });
       }).then(function () {
-        sel = body.id;
+        if (!sel || sel === from || sel === body.id) sel = body.id;
         if (!body.parent_id) return load();
         var live = slotById(body.id);
         if (live) {
@@ -1594,7 +1594,9 @@
     var li = list.querySelector('li[data-id="' + s.id + '"]');
     if (li) {
       var sp = li.querySelector(".layer-name");
-      if (sp) sp.textContent = shown;
+      if (sp && sp.id === "layer-rename") {
+        if (sp.value !== shown) sp.value = shown;
+      } else if (sp) sp.textContent = shown;
     }
   }
 
@@ -1973,7 +1975,137 @@
     return (state.overlay && state.overlay.url) || "/overlay/";
   }
 
+  // Inline Rename on .layer-name. Same save as the inspector Label. One at a time.
+  var rename = null;
+  var rendering = false;
+
+  function takeLayerRename() {
+    if (!rename) return null;
+    var job = rename;
+    var input = document.getElementById("layer-rename");
+    var typed = input ? input.value : job.saved;
+    rename = null;
+    layerDrag = null;
+    layerDragMoved = false;
+    return { id: job.id, saved: job.saved, typed: typed };
+  }
+
+  function finishLayerRename(job) {
+    if (!job) return;
+    var s = slotById(job.id);
+    function savedLabel() {
+      if (s) s.label = job.saved;
+      var lab = document.getElementById("f-label");
+      if (lab && inspector.dataset.slot === job.id) lab.value = job.saved;
+    }
+    if (!s || job.typed === job.saved) return;
+    var lab = document.getElementById("f-label");
+    if (!lab || inspector.dataset.slot !== job.id) {
+      savedLabel();
+      return;
+    }
+    lab.value = job.typed;
+    var body = readForm(s);
+    if (!body) {
+      savedLabel();
+      applyInspectorPreview();
+      return;
+    }
+    s.label = body.label;
+    persist(s, body).catch(function () { return load(); });
+  }
+
+  function endLayerRename(commit) {
+    var job = takeLayerRename();
+    if (!job) return;
+    if (!commit) {
+      var s = slotById(job.id);
+      if (s) s.label = job.saved;
+      var lab = document.getElementById("f-label");
+      if (lab && inspector.dataset.slot === job.id) {
+        lab.value = job.saved;
+        applyInspectorPreview();
+      }
+    } else finishLayerRename(job);
+    render();
+  }
+
+  function mountLayerRename(value, caret) {
+    if (!rename) return;
+    var li = list.querySelector('li[data-id="' + rename.id + '"]');
+    if (!li) return;
+    var name = li.querySelector(".layer-name");
+    if (!name || name.id === "layer-rename") return;
+    var input = document.createElement("input");
+    input.type = "text";
+    input.id = "layer-rename";
+    input.className = "layer-name";
+    input.value = value;
+    input.setAttribute("aria-label", "Label");
+    input.spellcheck = false;
+    input.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    input.addEventListener("input", function () {
+      var lab = document.getElementById("f-label");
+      if (lab) lab.value = input.value;
+      applyInspectorPreview();
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        endLayerRename(false);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        endLayerRename(true);
+      }
+    });
+    input.addEventListener("blur", function () {
+      if (rendering) return;
+      if (rename && document.getElementById("layer-rename") === input) endLayerRename(true);
+    });
+    name.replaceWith(input);
+    if (caret) {
+      input.focus();
+      try { input.setSelectionRange(caret[0], caret[1]); } catch (err) { /* empty */ }
+    }
+  }
+
+  function beginRename(id) {
+    var s = slotById(id);
+    if (!s) return;
+    if (rename && rename.id === id && document.getElementById("layer-rename")) {
+      var again = document.getElementById("layer-rename");
+      again.focus();
+      again.select();
+      return;
+    }
+    if (rename) finishLayerRename(takeLayerRename());
+    closeSlotMenu();
+    layerDrag = null;
+    layerDragMoved = false;
+    sel = s.id;
+    rename = { id: s.id, saved: s.label || "" };
+    render();
+    var input = document.getElementById("layer-rename");
+    if (!input) { rename = null; return; }
+    input.focus();
+    input.select();
+    var li = input.closest("li");
+    if (li) li.scrollIntoView({ block: "nearest" });
+  }
+
   function render() {
+    var renameTyped = "";
+    var renameHad = false;
+    var renameCaret = null;
+    var renameEl = document.getElementById("layer-rename");
+    if (rename && renameEl) {
+      renameHad = true;
+      renameTyped = renameEl.value;
+      if (document.activeElement === renameEl) renameCaret = [renameEl.selectionStart, renameEl.selectionEnd];
+    }
+    rendering = true;
     if (hoverId && (hoverId === sel || !stageShown(slotById(hoverId)))) hoverId = "";
     if (window.heshPaintCollection) window.heshPaintCollection(state);
     paintOverlay();
@@ -2014,9 +2146,19 @@
         '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
         '<span class="kind" style="background:' + esc(markOf(s)) + '">' + icon(kindIcon(s)) + "</span>" +
         '<span class="layer-name"></span>' + chev;
-      row.querySelector(".layer-name").textContent = s.label || s.id;
+      var nameEl = row.querySelector(".layer-name");
+      nameEl.textContent = s.label || s.id;
+      nameEl.addEventListener("dblclick", function (e) {
+        if (e.button) return;
+        e.preventDefault();
+        e.stopPropagation();
+        layerDrag = null;
+        layerDragMoved = false;
+        beginRename(s.id);
+      });
       if (needsFile(s)) row.title = "Pick a file";
       row.addEventListener("click", function (e) {
+        if (e.target.closest("#layer-rename")) return;
         if (layerDragMoved) { layerDragMoved = false; return; }
         if (e.target.closest("[data-eye]")) {
           e.preventDefault();
@@ -2069,11 +2211,22 @@
     ordered.forEach(function (s) { list.appendChild(layerRow(s)); });
     boxes.innerHTML = "";
     ordered.forEach(function (s) { addBox(s, boxes); });
+    if (rename && slotById(rename.id) && sel === rename.id) {
+      mountLayerRename(renameHad ? renameTyped : (slotById(rename.id).label || ""), renameCaret);
+      if (renameHad) {
+        var lab = document.getElementById("f-label");
+        if (lab && inspector.dataset.slot === rename.id) {
+          lab.value = renameTyped;
+          applyInspectorPreview();
+        }
+      }
+    }
+    rendering = false;
     paintHover();
     var ae = document.activeElement;
     var typing = ae && inspector.contains(ae) && ae.id !== "f-file" &&
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
-    if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || ""))) paintInspector();
+    if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || "")) && !(renameHad && rename && rename.id === sel)) paintInspector();
     var cur = slotById(sel);
     document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind);
     document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group";
@@ -3158,6 +3311,18 @@
 
   list.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
+    if (e.target.closest("#layer-rename")) return;
+    if (rename) {
+      var rowR = e.target.closest(".row");
+      var nextId = rowR && rowR.parentElement && rowR.parentElement.dataset.id;
+      finishLayerRename(takeLayerRename());
+      if (nextId) {
+        sel = nextId;
+        setHover("");
+      }
+      render();
+      return;
+    }
     if (e.target.closest("[data-eye]") || e.target.closest("[data-chev]")) return;
     var row = e.target.closest(".row");
     if (!row || !list.contains(row)) return;
@@ -3280,6 +3445,7 @@
       var on = isOn(s);
       slotMenu.innerHTML =
         menuRow("eye", on ? "eye" : "eye-off", on ? "Hide" : "Show", "", false, false) +
+        menuRow("rename", "letter-t", "Rename", "F2", false, false) +
         menuRow("group", "folder", "Group", "", document.getElementById("group-slot").disabled, false) +
         menuRow("ungroup", "folder-minus", "Ungroup", "", document.getElementById("ungroup-slot").disabled, false) +
         menuRow("dup", "copy", "Duplicate", "Ctrl+D", document.getElementById("dup-slot").disabled, false) +
@@ -3301,6 +3467,10 @@
     }
     if (act === "eye") {
       toggleEye(slotById(sel));
+      return;
+    }
+    if (act === "rename") {
+      beginRename(sel);
       return;
     }
     if (act === "group") document.getElementById("group-slot").click();
@@ -3340,6 +3510,7 @@
     closeSlotMenu();
   });
   list.addEventListener("contextmenu", function (e) {
+    if (e.target.closest("#layer-rename")) return;
     var row = e.target.closest(".row");
     if (!row || !list.contains(row)) return;
     var id = row.parentElement && row.parentElement.dataset.id;
@@ -3763,6 +3934,11 @@
       render();
       return;
     }
+    if (e.key === "F2" && !e.repeat && !typingTarget(e) && !deskDialogOpen() && slotById(sel)) {
+      e.preventDefault();
+      beginRename(sel);
+      return;
+    }
     if (typingTarget(e) || deskDialogOpen()) return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.repeat) {
       var chord = String(e.key).toLowerCase();
@@ -3814,6 +3990,17 @@
   var plotUpAt = 0;
   boxes.addEventListener("pointerdown", function (ev) {
     if (ev.button) return;
+    if (rename) {
+      var p0 = pointerToCanvas(ev);
+      var hit = frontSlotAt(p0.x, p0.y);
+      finishLayerRename(takeLayerRename());
+      if (hit) {
+        sel = hit.id;
+        setHover("");
+      }
+      render();
+      return;
+    }
     if (Date.now() - plotUpAt > 500) plotDblMoved = false;
     var p = pointerToCanvas(ev);
     var front = frontSlotAt(p.x, p.y);

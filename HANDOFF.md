@@ -4,47 +4,7 @@ Session notes for work that is not product yet. Behavior that ships lives in `do
 
 A later Clanker has no chat. Each item names files, tests, and the traps. `go test` is the check. Live tray on `http://127.0.0.1:18745` only if health is already up; do not start a second. Product copy in `docs/SPEC.md` and `docs/md/composer.md` when it ships. Tests that already grep composer HTML/JS live in `cmd/hesh-ups/api_test.go` (string contains, not a browser). Same style.
 
-Items are independent except: **Rename** ships F2, then **Keys** documents it. **Plot name** must not become Rename. Escape: inline rename, then menu/dialog/editor, then Hints, then clear selection.
-
----
-
-## Rename on the layer list
-
-Decided. Not built.
-
-The layer list shows `label`. That is the same **Label** as the inspector Slot field. The job is to edit it on the stack, the way a layer list already works (Photoshop, Figma, OBS): type on the name in place. Collection and overlay stay the `heshAsk` dialog. Those chips are not a list of names. Do not copy that dialog onto slots.
-
-The verb is **Rename**. That is already the file-menu action for collection and overlay. The stored field stays **Label**. Id is not this job.
-
-**How a Meat Bag starts it** (all three open the same inline editor on `.layer-name`):
-
-- Double-click the label text on a layer row. The first click selects. The second click on `.layer-name` starts rename. A double-click on the eye, the kind icon, the chevron, or empty padding on the row does not. A double-click on a layer row still does not open the text editor. A double-click on the plot is still the text editor when the front slot is text.
-- **Rename** in the slot menu (row or plot box). Same menu as Hide/Show. After Hide/Show, before Group. Never disabled when a slot is selected. Shortcut **F2** on the right. Icon `tabler-letter-t` (already in `web/composer/icons.svg`, same as Rename collection). Empty plot stays **Add slot** only.
-- **F2** when a slot is selected and `typingTarget` / `deskDialogOpen` are false (those helpers already exist in `web/composer/app.js`). Select that row if needed, scroll it into view, then start the editor.
-
-The layer header stays icon-only Group, Ungroup, Duplicate, Trash. No Rename icon there. The inspector **Label** field stays. Typing in one place is the same save as typing in the other.
-
-**The editor**
-
-- Replace the `.layer-name` span with a single-line input. Select all. Look like the row text, not a second inspector. Enter commits. Escape restores the saved label and closes (before Hints, before clear selection). Blur commits. A still-open slot menu closes first; this field is a text field, so a right-click on it keeps the browser menu.
-- `list` `pointerdown` currently starts a layer drag on the whole `.row` except eye/chev. Pointer down on the rename input must not start `layerDrag`. A double-click on `.layer-name` that opens the editor must not leave a drag armed.
-- While it is open: arrow keys do not nudge, Delete does not Trash, Ctrl+D does not Duplicate, a row drag does not start, plot drag does not start. Ctrl+Z / Ctrl+Y stay with the field (`typingTarget`).
-- Live, the plot name and inspector Label follow what is typed, same as `#f-label` input. Commit uses the same path as inspector Label (`readForm` / `persist` in `app.js`). Top-level: Id is the slug of Label and updates as they type. A slug change still asks (`Changing id creates a new slot; the old URL will 404.` — existing `confirm` in `readForm`). Cancel that ask, or a bad/empty/taken slug, restores the saved label and does not save. Members keep `{parent}-{n}`; only Label changes.
-- One rename at a time. Starting another, or changing selection, commits the open one (unless Escape already cancelled it).
-- `runSlotMenu` grows a `"rename"` act that starts the editor. Not a composer undo step. Label and Id are already not a step.
-
-**Files:** `cmd/hesh-ups/web/composer/app.js` (list dblclick, F2, slot menu, inline input), `style.css` if the input needs a class, `docs/SPEC.md` Layers / Canvas sentences, `docs/md/composer.md` (right-click list + F2 + double-click on the words).
-
-**Tests:** `api_test.go` already greps `openSlotMenu` / `"Hide"` / `"Add slot"`. Assert `"Rename"`, `"F2"`, and a layer-list `dblclick` on `.layer-name` (not `list.addEventListener("dblclick"` that would open the text editor). `go test`.
-
-Rejected. Do not bring these back:
-
-- `heshAsk` or `prompt` for a slot. The list is the editor.
-- Rename by double-clicking the whole row, the plot box, or the name tag on the plot.
-- A slow second click on a selected name (click-to-rename without a double-click). Rows drag to reorder; that click would steal the drag.
-- Editing Id from the list, or a second field for the slug.
-- A new word (Name, Title) next to Label / Rename.
-- Rename on the layer header, or Fire / Update / Stop in this flow.
+**Rename** has shipped (inline label, F2). **Keys** documents that F2. **Plot name** must not become Rename. Escape: inline rename, then menu/dialog/editor, then Hints, then clear selection.
 
 ---
 
@@ -85,7 +45,7 @@ Composer only. Do not add Hints to Triggers. File menu rows already have words; 
 - OBS pill — Opens Settings on OBS.
 - Reset (inspector) — Restores that section's defaults.
 
-F2 / Rename enter this list when Rename on the layer list ships. Until then, do not document F2.
+F2 / Rename have shipped. Document F2 in this list.
 
 **Hover** (Hints off)
 
@@ -109,7 +69,7 @@ F2 / Rename enter this list when Rename on the layer list ships. Until then, do 
 - File menu Help still opens `#composer`. The Keys section sits on that page, with a line that **Hints** on the canvas row shows names on the desk and the sentence on hover.
 - Hover strings, Hints chips, slot-menu `.kbd`, and this table are one list. Adding a shortcut means all of them. No second cheat-sheet modal.
 
-Keys that exist today (include these; add F2 when Rename on the layer list ships):
+Keys that exist today (include these, and F2 for Rename):
 
 - **Ctrl+S** Save (text editor: save and stay)
 - **Ctrl+D** Duplicate (top-level, when the button is enabled)

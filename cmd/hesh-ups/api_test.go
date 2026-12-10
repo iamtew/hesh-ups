@@ -2291,6 +2291,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if dbl < 0 || !strings.Contains(comp[dbl:], `s.media_kind !== "text"`) || !strings.Contains(comp[dbl:], "openTextEditor()") || !strings.Contains(comp[dbl:], "plotDblMoved") || strings.Contains(comp, `list.addEventListener("dblclick"`) {
 		t.Fatal("plot double-click opens the text editor for the front text slot")
 	}
+	openAt := strings.Index(comp, "function openSlotMenu")
+	runAt := strings.Index(comp, "function runSlotMenu")
+	if openAt < 0 || runAt < openAt || !strings.Contains(comp, `nameEl.addEventListener("dblclick"`) || !strings.Contains(comp, `querySelector(".layer-name")`) || !strings.Contains(comp, `act === "rename"`) || !strings.Contains(comp, `e.key === "F2"`) {
+		t.Fatal("double-click the layer name, F2, or Rename starts inline rename")
+	}
+	menuFn := comp[openAt:runAt]
+	hideAt := strings.Index(menuFn, `"Hide"`)
+	renameAt := strings.Index(menuFn, `"Rename"`)
+	groupAt := strings.Index(menuFn, `"Group"`)
+	if hideAt < 0 || renameAt < 0 || groupAt < 0 || hideAt > renameAt || renameAt > groupAt || !strings.Contains(menuFn, `"F2"`) {
+		t.Fatal("Rename is after Hide and before Group, with F2")
+	}
 	if !strings.Contains(html, `id="slot-menu"`) || !strings.Contains(composerCSS, "#slot-menu") || !strings.Contains(comp, `openSlotMenu`) || !strings.Contains(comp, `"Hide"`) || !strings.Contains(comp, `"Add slot"`) {
 		t.Fatal("layer row and plot open a compact slot menu")
 	}

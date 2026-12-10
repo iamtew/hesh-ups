@@ -419,6 +419,12 @@ body.admin input[type="checkbox"] { width: auto; }
 #layer-list .layer-name {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+#layer-list input.layer-name {
+  width: auto; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: inherit; font: inherit; outline: none;
+}
+#layer-list input.layer-name:focus,
+#layer-list input.layer-name:focus-visible { outline: none; }
 #layer-list [data-eye] { width: auto; min-width: 28px; min-height: 28px; padding: 4px; flex: none; }
 .swatches { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .swatch {
