@@ -422,6 +422,7 @@ body.admin input[type="checkbox"] { width: auto; }
 #layer-list input.layer-name {
   width: auto; margin: 0; padding: 0; border: 0; border-radius: 0;
   background: transparent; color: inherit; font: inherit; outline: none;
+  text-overflow: clip;
 }
 #layer-list input.layer-name:focus,
 #layer-list input.layer-name:focus-visible { outline: none; }

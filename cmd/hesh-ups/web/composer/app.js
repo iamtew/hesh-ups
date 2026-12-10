@@ -1531,7 +1531,10 @@
       if (cel) {
         placeBox(cel, s);
         fillBox(cel, s);
+        var cname = cel.querySelector(".chrome-name");
+        if (cname) cname.textContent = typedC || s.id;
       }
+      paintLayerName(s, typedC);
       return;
     }
     var w = s.media_kind === "group" ? s.w : Math.max(32, +document.getElementById("f-w").value || 0);
@@ -1591,13 +1594,21 @@
       var name = el.querySelector(".chrome-name");
       if (name) name.textContent = shown;
     }
+    paintLayerName(s, typed);
+  }
+
+  // Empty typed stays empty in the field. Plot name falls back to the id.
+  // Writing that fallback into the focused field makes a cleared label impossible.
+  function paintLayerName(s, typed) {
     var li = list.querySelector('li[data-id="' + s.id + '"]');
-    if (li) {
-      var sp = li.querySelector(".layer-name");
-      if (sp && sp.id === "layer-rename") {
-        if (sp.value !== shown) sp.value = shown;
-      } else if (sp) sp.textContent = shown;
+    if (!li) return;
+    var sp = li.querySelector(".layer-name");
+    if (!sp) return;
+    if (sp.id === "layer-rename") {
+      if (document.activeElement !== sp && sp.value !== typed) sp.value = typed;
+      return;
     }
+    sp.textContent = typed || s.id;
   }
 
   // Collapsed groups for this window. Missing id means open.
@@ -1978,6 +1989,7 @@
   // Inline Rename on .layer-name. Same save as the inspector Label. One at a time.
   var rename = null;
   var rendering = false;
+  var eatRowClick = false;
 
   function takeLayerRename() {
     if (!rename) return null;
@@ -2042,6 +2054,7 @@
     input.className = "layer-name";
     input.value = value;
     input.setAttribute("aria-label", "Label");
+    input.setAttribute("autocomplete", "off");
     input.spellcheck = false;
     input.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
     input.addEventListener("input", function () {
@@ -2050,6 +2063,7 @@
       applyInspectorPreview();
     });
     input.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -2081,6 +2095,10 @@
       return;
     }
     if (rename) finishLayerRename(takeLayerRename());
+    if (s.parent_id && layerCollapsed(s.parent_id)) {
+      delete layerFold[s.parent_id];
+      saveLayerFold();
+    }
     closeSlotMenu();
     layerDrag = null;
     layerDragMoved = false;
@@ -2096,6 +2114,7 @@
   }
 
   function render() {
+    if (rename && sel !== rename.id) finishLayerRename(takeLayerRename());
     var renameTyped = "";
     var renameHad = false;
     var renameCaret = null;
@@ -2158,6 +2177,7 @@
       });
       if (needsFile(s)) row.title = "Pick a file";
       row.addEventListener("click", function (e) {
+        if (eatRowClick) { eatRowClick = false; return; }
         if (e.target.closest("#layer-rename")) return;
         if (layerDragMoved) { layerDragMoved = false; return; }
         if (e.target.closest("[data-eye]")) {
@@ -3058,6 +3078,11 @@
     if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== "s") return;
     var settingsOverlay = document.getElementById("settings-overlay");
     if (settingsOverlay && !settingsOverlay.hidden) return;
+    if (rename) {
+      e.preventDefault();
+      endLayerRename(true);
+      return;
+    }
     var s = slotById(sel);
     if (!s) return;
     e.preventDefault();
@@ -3311,8 +3336,11 @@
 
   list.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
+    eatRowClick = false;
     if (e.target.closest("#layer-rename")) return;
     if (rename) {
+      var eye = e.target.closest("[data-eye]");
+      var chev = e.target.closest("[data-chev]");
       var rowR = e.target.closest(".row");
       var nextId = rowR && rowR.parentElement && rowR.parentElement.dataset.id;
       finishLayerRename(takeLayerRename());
@@ -3320,7 +3348,20 @@
         sel = nextId;
         setHover("");
       }
-      render();
+      eatRowClick = true;
+      if (eye) toggleEye(slotById(eye.getAttribute("data-eye")));
+      else if (chev) {
+        var gid = chev.getAttribute("data-chev");
+        if (layerFold[gid] === false) delete layerFold[gid];
+        else layerFold[gid] = false;
+        saveLayerFold();
+        render();
+      } else render();
+      return;
+    }
+    if (e.detail > 1 && e.target.closest(".layer-name")) {
+      layerDrag = null;
+      layerDragMoved = false;
       return;
     }
     if (e.target.closest("[data-eye]") || e.target.closest("[data-chev]")) return;
@@ -3883,6 +3924,11 @@
   var nudgeDirty = false;
 
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && rename && !e.isComposing) {
+      e.preventDefault();
+      endLayerRename(false);
+      return;
+    }
     if (!slotMenu.hidden) {
       if (e.key === "Escape") {
         closeSlotMenu();
@@ -3940,6 +3986,7 @@
       return;
     }
     if (typingTarget(e) || deskDialogOpen()) return;
+    if (rename) return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.repeat) {
       var chord = String(e.key).toLowerCase();
       if (chord === "z") {

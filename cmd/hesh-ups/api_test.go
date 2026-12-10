@@ -2303,6 +2303,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if hideAt < 0 || renameAt < 0 || groupAt < 0 || hideAt > renameAt || renameAt > groupAt || !strings.Contains(menuFn, `"F2"`) {
 		t.Fatal("Rename is after Hide and before Group, with F2")
 	}
+	if !strings.Contains(comp, "activeElement !== sp") || !strings.Contains(comp, "e.detail > 1") || !strings.Contains(comp, "eatRowClick") {
+		t.Fatal("rename keeps a cleared label, does not arm a drag on the second click, and does not toggle the eye twice")
+	}
 	if !strings.Contains(html, `id="slot-menu"`) || !strings.Contains(composerCSS, "#slot-menu") || !strings.Contains(comp, `openSlotMenu`) || !strings.Contains(comp, `"Hide"`) || !strings.Contains(comp, `"Add slot"`) {
 		t.Fatal("layer row and plot open a compact slot menu")
 	}
