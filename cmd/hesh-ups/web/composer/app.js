@@ -3007,6 +3007,7 @@
 
   function closeSlotMenu() {
     if (!slotMenu || slotMenu.hidden) return;
+    if (slotMenu.contains(document.activeElement)) document.activeElement.blur();
     slotMenu.hidden = true;
   }
   window.heshHideSlotMenu = closeSlotMenu;
@@ -3041,6 +3042,7 @@
   }
 
   function placeSlotMenu(x, y) {
+    slotMenu.style.visibility = "hidden";
     slotMenu.style.left = "0px";
     slotMenu.style.top = "0px";
     slotMenu.hidden = false;
@@ -3054,6 +3056,7 @@
     if (top < 0) top = 0;
     slotMenu.style.left = left + "px";
     slotMenu.style.top = top + "px";
+    slotMenu.style.visibility = "";
   }
 
   function menuRow(act, ic, label, shortcut, disabled, sep) {
@@ -3109,6 +3112,18 @@
     if (!b || b.disabled) return;
     runSlotMenu(b.getAttribute("data-act"));
   });
+  slotMenu.addEventListener("pointerover", function (e) {
+    var b = e.target.closest("button");
+    if (!b || b.disabled || !slotMenu.contains(b)) return;
+    var items = slotMenuItems();
+    var i;
+    for (i = 0; i < items.length; i++) {
+      if (items[i] === b) {
+        markSlotMenu(i);
+        return;
+      }
+    }
+  });
   slotMenu.addEventListener("contextmenu", function (e) {
     e.preventDefault();
     e.stopPropagation();
@@ -3116,6 +3131,9 @@
   });
   document.addEventListener("click", function (e) {
     if (slotMenu.hidden || slotMenu.contains(e.target)) return;
+    closeSlotMenu();
+  });
+  document.addEventListener("contextmenu", function () {
     closeSlotMenu();
   });
   list.addEventListener("contextmenu", function (e) {
@@ -3130,7 +3148,7 @@
     render();
     openSlotMenu(e.clientX, e.clientY, "slot");
   });
-  document.getElementById("stage-wrap").addEventListener("contextmenu", function (e) {
+  function onPlotMenu(e) {
     e.preventDefault();
     e.stopPropagation();
     var p = pointerToCanvas(e);
@@ -3143,6 +3161,12 @@
     setHover("");
     render();
     openSlotMenu(e.clientX, e.clientY, "slot");
+  }
+  stage.addEventListener("contextmenu", onPlotMenu);
+  hint.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    openSlotMenu(e.clientX, e.clientY, "add");
   });
 
   var addSlotBtn = document.getElementById("add-slot");
@@ -3488,12 +3512,18 @@
         moveSlotMenu(-1);
         return;
       }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Enter") {
         e.preventDefault();
         var pick = slotMenuItems()[slotMenuIx];
         if (pick && !pick.disabled) runSlotMenu(pick.getAttribute("data-act"));
         return;
       }
+      if (e.key === " ") return;
+      closeSlotMenu();
     }
     if (e.key === "Escape") {
       var fontPop = document.getElementById("font-pop");

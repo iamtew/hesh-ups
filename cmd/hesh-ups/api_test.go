@@ -2262,8 +2262,11 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `id="slot-menu"`) || !strings.Contains(composerCSS, "#slot-menu") || !strings.Contains(comp, `openSlotMenu`) || !strings.Contains(comp, `"Hide"`) || !strings.Contains(comp, `"Add slot"`) {
 		t.Fatal("layer row and plot open a compact slot menu")
 	}
-	if !strings.Contains(comp, `list.addEventListener("contextmenu"`) || !strings.Contains(comp, `getElementById("stage-wrap").addEventListener("contextmenu"`) {
+	if !strings.Contains(comp, `list.addEventListener("contextmenu"`) || !strings.Contains(comp, `stage.addEventListener("contextmenu"`) || !strings.Contains(comp, `document.addEventListener("contextmenu"`) {
 		t.Fatal("slot menu is a contextmenu on the layer list and the plot")
+	}
+	if !strings.Contains(comp, `e.key === "ArrowLeft"`) || !strings.Contains(comp, `slotMenu.addEventListener("pointerover"`) {
+		t.Fatal("slot menu arrows must not nudge, and hover moves the row")
 	}
 	if strings.Contains(comp, "slot-menu") && strings.Contains(comp, "Copy fire URL") && strings.Index(comp, "function openSlotMenu") >= 0 {
 		openFn := comp[strings.Index(comp, "function openSlotMenu"):]
