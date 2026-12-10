@@ -18,6 +18,7 @@ The layer list is how a lower slot gets selected. The plot is where that slot is
 - Test the selection's handles before the box underneath, or a covered corner still resizes the front slot.
 - Confetti, and emote Burst, are a dot and a cone. That is the hit target, not the stored width and height.
 - The same rule for a group and for a member.
+- A click is not a drag until the pointer moves a few pixels. A still click must not change Left / Top.
 
 Rejected. Do not bring these back:
 
@@ -45,3 +46,28 @@ The layer header is icon-only: **Group**, **Ungroup**, **Duplicate** (Ctrl+D), *
 - Flat list. No submenu until the list is too long to scan.
 
 Rejected until this list stops being enough: a native Windows menu, a second copy of the file menu, Fire / Update / Stop / copy URLs in this menu, and new commands that are not already a button (Bring forward, lock, paste). Stack order stays a drag in the layer list.
+
+## Undo
+
+Decided. Not built.
+
+Ctrl+Z undoes the last edit. Ctrl+Y redoes it. One step, not a history panel.
+
+The last edit is one of: a geometry change (drag, resize, arrow nudge, or Left / Top / Width / Height), Trash, Group, Ungroup, or Duplicate. Inspector text, theme, media, and motion are not this step.
+
+## Plot hover
+
+Decided. Not built.
+
+The plot shows which slot a click will take before the click.
+
+- Hovering a box on the plot draws a quiet outline on that box. It is not the selection outline.
+- Hovering a row in the layer list lights that same box on the plot.
+- On an overlap, the outline is the front box, the one a still click selects.
+- Confetti and emote Burst use the dot and the cone.
+
+## Double-click text
+
+Decided. Not built.
+
+Double-click a text slot on the plot opens the existing text editor. The same editor the Text field opens. Other kinds do nothing on double-click. A double-click does not start a drag.
