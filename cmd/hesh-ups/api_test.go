@@ -2245,6 +2245,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "fill.style.zoom") {
 		t.Fatal("composer plot fill must layout in canvas pixels then zoom")
 	}
+	if !strings.Contains(comp, "pickFront") || !strings.Contains(comp, "drag.armed") || !strings.Contains(comp, "frontSlotAt") {
+		t.Fatal("plot drag keeps the selection; a still click selects the front slot")
+	}
 	if strings.Contains(html, "obs-switch") || strings.Contains(comp, "/api/obs/scene/") {
 		t.Fatal("no scene Switch")
 	}

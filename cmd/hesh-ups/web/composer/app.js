@@ -547,6 +547,95 @@
     };
   }
 
+  function canvasPerCss() {
+    var r = stage.getBoundingClientRect();
+    return {
+      x: r.width > 0 ? state.canvas.w / r.width : 1,
+      y: r.height > 0 ? state.canvas.h / r.height : 1,
+    };
+  }
+
+  function cw(dx, dy, deg) {
+    var rad = deg * Math.PI / 180;
+    return { x: dx * Math.cos(rad) - dy * Math.sin(rad), y: dx * Math.sin(rad) + dy * Math.cos(rad) };
+  }
+
+  function boxHandleAt(s, x, y) {
+    if (!s || s.media_kind === "group" || burstSlot(s)) return "";
+    var r = absRect(s);
+    var sc = canvasPerCss();
+    var hx = 4 * sc.x, hy = 4 * sc.y;
+    var hs = [
+      ["nw", r.x, r.y], ["n", r.x + r.w / 2, r.y], ["ne", r.x + r.w, r.y],
+      ["w", r.x, r.y + r.h / 2], ["e", r.x + r.w, r.y + r.h / 2],
+      ["sw", r.x, r.y + r.h], ["s", r.x + r.w / 2, r.y + r.h], ["se", r.x + r.w, r.y + r.h],
+    ];
+    for (var i = 0; i < hs.length; i++) {
+      if (Math.abs(x - hs[i][1]) <= hx && Math.abs(y - hs[i][2]) <= hy) return hs[i][0];
+    }
+    return "";
+  }
+
+  // Cannon chrome is 144 canvas px / viewBox 100. Hit the dot, knobs, axis, and wedge.
+  function burstHandleAt(s, x, y) {
+    if (!burstSlot(s)) return "";
+    var k = 100 / 144;
+    var sx = (x - s.x) * k + 50;
+    var sy = (y - s.y) * k + 50;
+    var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
+    function near(ax, ay, rad) {
+      var dx = sx - ax, dy = sy - ay;
+      return dx * dx + dy * dy <= rad * rad;
+    }
+    if (s.id === sel) {
+      var ea = edgeXY(lk.spread, -1);
+      var eb = edgeXY(lk.spread, 1);
+      var pa = cw(ea.x - 50, ea.y - 50, lk.aim);
+      var pb = cw(eb.x - 50, eb.y - 50, lk.aim);
+      if (near(50 + pa.x, 50 + pa.y, 5)) return "edge-a";
+      if (near(50 + pb.x, 50 + pb.y, 5)) return "edge-b";
+    }
+    if (near(50, 50, 5)) return "move";
+    var loc = cw(sx - 50, sy - 50, -lk.aim);
+    if (loc.x >= -14 && loc.x <= 46 && Math.abs(loc.y) <= 1.5) return "aim";
+    var dist = Math.sqrt(loc.x * loc.x + loc.y * loc.y);
+    if (dist <= 46) {
+      var ang = Math.atan2(loc.y, loc.x) * 180 / Math.PI;
+      var half = (lk.spread || 50) / 2;
+      if (ang >= -half && ang <= half) return "aim";
+    }
+    return "";
+  }
+
+  function handleOn(s, x, y) {
+    return burstSlot(s) ? burstHandleAt(s, x, y) : boxHandleAt(s, x, y);
+  }
+
+  function slotHits(s, x, y) {
+    if (!s || !stageShown(s)) return false;
+    if (burstSlot(s)) return burstHandleAt(s, x, y) !== "";
+    var r = absRect(s);
+    return x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h;
+  }
+
+  function frontSlotAt(x, y) {
+    var found = null;
+    state.slots.filter(function (s) { return !s.parent_id; }).sort(function (a, b) { return b.z - a.z; }).some(function (s) {
+      if (!stageShown(s)) return false;
+      if (s.media_kind === "group") {
+        if (membersOf(s.id).some(function (c) {
+          if (!stageShown(c) || !slotHits(c, x, y)) return false;
+          found = c;
+          return true;
+        })) return true;
+      }
+      if (!slotHits(s, x, y)) return false;
+      found = s;
+      return true;
+    });
+    return found;
+  }
+
   function slotById(id) {
     return state.slots.filter(function (s) { return s.id === id; })[0];
   }
@@ -3219,33 +3308,51 @@
   });
 
   boxes.addEventListener("pointerdown", function (ev) {
-    var t = ev.target;
-    var box = t.closest(".box");
-    if (!box) return;
-    sel = box.dataset.id;
-    var s = slotById(sel);
+    if (ev.button) return;
     var p = pointerToCanvas(ev);
+    var cur = slotById(sel);
+    var handle = "";
+    var s = null;
+    var pickFront = false;
+    if (cur && stageShown(cur)) {
+      handle = handleOn(cur, p.x, p.y);
+      if (handle || slotHits(cur, p.x, p.y)) {
+        s = cur;
+        if (!handle) handle = "move";
+        pickFront = true;
+      }
+    }
+    if (!s) {
+      s = frontSlotAt(p.x, p.y);
+      if (!s) return;
+      handle = handleOn(s, p.x, p.y) || "move";
+      if (sel !== s.id) {
+        sel = s.id;
+        render();
+      }
+    }
     var r = absRect(s);
-    var grip = t.closest ? t.closest("[data-handle]") : null;
-    var handle = s.media_kind === "group" ? "move" : ((grip && grip.dataset.handle) || t.dataset.handle || "move");
-    if (burstSlot(s)) handle = (grip && grip.dataset.handle) || "aim";
     drag = {
       handle: handle,
       x: r.x, y: r.y, w: r.w, h: r.h,
       px: p.x, py: p.y,
+      sx: ev.clientX, sy: ev.clientY,
+      armed: false,
+      pickFront: pickFront,
     };
     if (burstSlot(s)) {
       var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
       drag.fixed = handle === "edge-a" ? normDeg(lk.aim + lk.spread / 2) : normDeg(lk.aim - lk.spread / 2);
     }
-    box.setPointerCapture(ev.pointerId);
-    setGrab(handle === "move");
-    render();
-    var again = boxes.querySelector('.box[data-id="' + sel + '"]');
-    if (again) again.setPointerCapture(ev.pointerId);
+    boxes.setPointerCapture(ev.pointerId);
   });
   boxes.addEventListener("pointermove", function (ev) {
     if (!drag) return;
+    if (!drag.armed) {
+      if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 4) return;
+      drag.armed = true;
+      setGrab(drag.handle === "move");
+    }
     var s = slotById(sel);
     if (!s) return;
     var p = pointerToCanvas(ev);
@@ -3355,11 +3462,24 @@
     setGrab(false);
     drag = null;
   });
-  boxes.addEventListener("pointerup", function () {
+  boxes.addEventListener("pointerup", function (ev) {
     setGrab(false);
     if (!drag) return;
-    var s = slotById(sel);
+    var pickFront = drag.pickFront;
+    var armed = drag.armed;
     drag = null;
+    if (!armed) {
+      if (pickFront) {
+        var p = pointerToCanvas(ev);
+        var front = frontSlotAt(p.x, p.y);
+        if (front && front.id !== sel) {
+          sel = front.id;
+          render();
+        }
+      }
+      return;
+    }
+    var s = slotById(sel);
     if (!s) return;
     if (s.parent_id) {
       refitGroup(s.parent_id);

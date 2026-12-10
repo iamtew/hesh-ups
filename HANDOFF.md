@@ -2,33 +2,6 @@
 
 Session notes for work that is not product yet. Behavior that ships lives in `docs/SPEC.md`. Do not implement the items below until asked.
 
-## Composer overlap
-
-Decided. Not built.
-
-Slots may overlap. Higher `z` is in front. Selecting a lower slot in the layer list does not let you drag it on the canvas: `pointerdown` on the plot takes the `.box` under the cursor, and that is the front slot. The only way to grab the lower one today is the eye on whatever covers it. Arrow keys and the inspector Left / Top already move the selection without that hit test.
-
-**Drag keeps the selection. A click that does not move selects the front slot.**
-
-The layer list is how a lower slot gets selected. The plot is where that slot is placed. Stack order does not change when you select.
-
-- Pointer down inside the selected slot, or on one of its handles, belongs to that slot even when a higher box covers the point. Movement drags or resizes it.
-- Pointer down outside the selection selects the front box under the cursor. That is what the plot does now.
-- A click that does not move, on a covered spot, selects the front slot. That is how you take the small slot while a large one behind it is still selected: click once, then drag. Or click its row.
-- Test the selection's handles before the box underneath, or a covered corner still resizes the front slot.
-- Confetti, and emote Burst, are a dot and a cone. That is the hit target, not the stored width and height.
-- The same rule for a group and for a member.
-- A click is not a drag until the pointer moves 4 CSS pixels. A still click must not change Left / Top.
-
-Rejected. Do not bring these back:
-
-- Lock. The eye stays the hide control.
-- Click-to-cycle the stack. A cycling click would change the selection when you touch the plot. The list already names the lower slot.
-- Pick list, and a modifier that drags the selection from outside its box. The list is that job. Add one of these only if dragging the selection feels sticky in real layouts.
-- Bring the selection to the front. Selecting must not change `z`.
-- Isolation or solo. That is the eye on everyone else.
-- Hit-testing only opaque pixels. Slots are boxes.
-
 ## Right-click menu
 
 Not built. The rows are decided. The chrome below is the leading idea.
