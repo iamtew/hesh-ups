@@ -3325,7 +3325,7 @@ func TestOpacity(t *testing.T) {
 		t.Fatal("confetti drops opacity", res.StatusCode, string(b))
 	}
 	js := mustRead(t, "web/composer/app.js")
-	if !strings.Contains(js, `sliderRow("f-opacity", "Opacity"`) || !strings.Contains(js, "fill.style.opacity") {
+	if !strings.Contains(js, `sliderRow("f-opacity", "Opacity"`) || !strings.Contains(js, "fill.style.opacity") || !strings.Contains(js, `String(opEl.value).trim() === ""`) {
 		t.Fatal("composer opacity")
 	}
 	ov := mustRead(t, "web/overlay/app.js")

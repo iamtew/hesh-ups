@@ -2956,9 +2956,14 @@
       motion_ms: Math.min(2000, Math.max(0, Math.round(+val("f-motion-ms", prev.motion_ms != null ? prev.motion_ms : 200)) || 0)),
       motion_from: val("f-motion-from", prev.motion_from || "bottom"),
       motion_to: val("f-motion-to", prev.motion_to || "bottom"),
-      opacity: document.getElementById("f-opacity")
-        ? Math.min(100, Math.max(0, Math.round(+val("f-opacity", prev.opacity != null ? prev.opacity : 100))))
-        : undefined,
+      opacity: (function () {
+        var opEl = document.getElementById("f-opacity");
+        if (!opEl) return undefined;
+        if (String(opEl.value).trim() === "") return prev.opacity != null ? prev.opacity : 100;
+        var opN = Math.round(+opEl.value);
+        if (!(opN >= 0)) opN = 100;
+        return Math.min(100, opN);
+      })(),
       mark: (prev.mark && MARKS.indexOf(String(prev.mark).toLowerCase()) >= 0) ? prev.mark : undefined,
       primary: themeColorValue("f-primary", "primary", prev),
       accent: themeColorValue("f-accent", "accent", prev),
