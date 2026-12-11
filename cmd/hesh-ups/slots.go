@@ -64,6 +64,7 @@ type Slot struct {
 	DurationMS   *int       `json:"duration_ms"`
 	Volume       int        `json:"volume"`
 	Enabled      bool       `json:"enabled"`
+	Locked       bool       `json:"locked"`
 	CSSClass     string     `json:"css_class,omitempty"`
 	ParentID     string     `json:"parent_id"`
 	Theme        string     `json:"theme"`
@@ -593,6 +594,7 @@ func (s *Server) duplicateSlot(id, overlayID string) (Slot, int, string, string)
 	}
 	nid := cp.ID
 	cp.OverlayID = o.ID
+	cp.Locked = false
 	cw, ch := o.CanvasW, o.CanvasH
 	if cw <= 0 {
 		cw = 1920
@@ -616,6 +618,7 @@ func (s *Server) duplicateSlot(id, overlayID string) (Slot, int, string, string)
 			cc := c
 			cc.OverlayID = o.ID
 			cc.ParentID = nid
+			cc.Locked = false
 			cc.ID = s.uniqueSlotID(fmt.Sprintf("%s-%d", nid, i+1))
 			_ = s.upsertSlot(cc)
 		}

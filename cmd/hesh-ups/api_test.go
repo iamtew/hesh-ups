@@ -1745,7 +1745,7 @@ func TestSchemaV1Migrate(t *testing.T) {
 	if !ok || sl.MediaKind != "text" || sl.Theme != "plain" {
 		t.Fatalf("%v %v", ok, sl)
 	}
-	if s.setting("schema_version") != "7" {
+	if s.setting("schema_version") != "8" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if s.setting("active_collection") != "main" {
@@ -1788,7 +1788,7 @@ func TestSchemaPartialMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if s.setting("schema_version") != "7" {
+	if s.setting("schema_version") != "8" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if _, ok := s.getSlot("old"); !ok {
@@ -3063,4 +3063,65 @@ func mustRead(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+func TestPlacementLock(t *testing.T) {
+	s, ts := testSrv(t)
+	putLogo(t, s, ts)
+	body := map[string]any{
+		"id": "logo", "label": "Logo", "x": 100, "y": 40, "w": 320, "h": 180, "z": 1,
+		"media_kind": "image", "media_path": "logo.png", "playback": "once", "volume": 100,
+		"enabled": true, "locked": true,
+	}
+	res, b := doJSON(t, "PUT", ts+"/api/slots/logo", body)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	var got map[string]any
+	for _, raw := range st["slots"].([]any) {
+		m := raw.(map[string]any)
+		if m["id"] == "logo" {
+			got = m
+		}
+	}
+	if got == nil || got["locked"] != true {
+		t.Fatal(got)
+	}
+	body["x"] = 140
+	res, b = doJSON(t, "PUT", ts+"/api/slots/logo", body)
+	if res.StatusCode != 409 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	body["x"] = 100
+	body["enabled"] = false
+	res, b = doJSON(t, "PUT", ts+"/api/slots/logo", body)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/slots/logo?overlay=main", nil)
+	if res.StatusCode != 409 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, "data-eye") {
+		t.Fatal("eye")
+	}
+	nudge := js[strings.Index(js, "function nudgeSelected"):strings.Index(js, "function saveNudge")]
+	if !strings.Contains(nudge, "isLocked") {
+		t.Fatal("nudge")
+	}
+	drag := js[strings.Index(js, `boxes.addEventListener("pointerdown"`):strings.Index(js, `boxes.addEventListener("pointermove"`)]
+	if !strings.Contains(drag, "isLocked") {
+		t.Fatal("drag")
+	}
+	if !strings.Contains(js, `del-slot").disabled = !cur || isLocked(cur)`) {
+		t.Fatal("trash")
+	}
+	boxAt := strings.Index(js, "function addBox")
+	handles := js[boxAt : boxAt+strings.Index(js[boxAt:], "var ordered")]
+	if !strings.Contains(handles, "!isLocked(s)") {
+		t.Fatal("resize")
+	}
 }

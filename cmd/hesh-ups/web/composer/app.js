@@ -399,7 +399,7 @@
   // Shifts member x,y so the union's top-left is 0,0. Returns slots that changed.
   function refitGroup(id) {
     var g = slotById(id);
-    if (!g || g.media_kind !== "group") return [];
+    if (!g || g.media_kind !== "group" || isLocked(g)) return [];
     var kids = membersOf(id);
     if (!kids.length) return [];
     var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -774,6 +774,7 @@
     }).then(function (s) {
       (s.slots || []).forEach(function (sl) {
         sl.enabled = sl.enabled !== false && sl.enabled !== 0 && sl.enabled !== "0";
+        sl.locked = sl.locked === true || sl.locked === 1 || sl.locked === "1";
       });
       var prevCol = state.collection && state.collection.id;
       var nextCol = s.collection && s.collection.id;
@@ -1217,6 +1218,10 @@
     return !!s && s.enabled !== false && s.enabled !== 0 && s.enabled !== "0";
   }
 
+  function isLocked(s) {
+    return !!(s && s.locked);
+  }
+
   function stageShown(s) {
     if (!isOn(s)) return false;
     if (s.parent_id) return isOn(slotById(s.parent_id));
@@ -1226,6 +1231,13 @@
   function toggleEye(s) {
     if (!s) return;
     s.enabled = !isOn(s);
+    render();
+    saveSlot(s).catch(function () { load(); });
+  }
+
+  function toggleLock(s) {
+    if (!s) return;
+    s.locked = !s.locked;
     render();
     saveSlot(s).catch(function () { load(); });
   }
@@ -1840,6 +1852,10 @@
     if (!s) return;
     if (parentId && (s.media_kind === "group" || topFx(s.media_kind) || parentId === s.id)) { render(); return; }
     var oldParent = s.parent_id || "";
+    if ((parentId || "") !== oldParent && (isLocked(s) || (parentId && isLocked(slotById(parentId))) || (oldParent && isLocked(slotById(oldParent))))) {
+      render();
+      return;
+    }
     var cur = siblingsOf(oldParent).findIndex(function (c) { return c.id === s.id; });
     if (oldParent === (parentId || "") && (index === cur || index === cur + 1)) { render(); return; }
     var dest = siblingsOf(parentId).filter(function (c) { return c.id !== s.id; });
@@ -2190,6 +2206,8 @@
         : "";
       row.innerHTML =
         '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "Hide" : "Show") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
+        '<button type="button" data-lock="' + esc(s.id) + '" aria-label="Lock" aria-pressed="' + (s.locked ? "true" : "false") + '">Lock</button>' +
+        (s.locked ? '<span class="locked-mark">Locked</span>' : "") +
         '<span class="kind" style="background:' + esc(markOf(s)) + '">' + icon(kindIcon(s)) + "</span>" +
         '<span class="layer-name"></span>' + chev;
       var nameEl = row.querySelector(".layer-name");
@@ -2211,6 +2229,12 @@
           e.preventDefault();
           e.stopPropagation();
           toggleEye(s);
+          return;
+        }
+        if (e.target.closest("[data-lock]")) {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleLock(s);
           return;
         }
         if (e.target.closest("[data-chev]")) {
@@ -2244,7 +2268,7 @@
       if (s.media_kind === "group") {
         membersOf(s.id).forEach(function (c) { addBox(c, el); });
       }
-      if (s.id === sel && s.media_kind !== "group" && !burstSlot(s)) {
+      if (s.id === sel && s.media_kind !== "group" && !burstSlot(s) && !isLocked(s)) {
         ["n", "s", "e", "w", "nw", "ne", "sw", "se"].forEach(function (h) {
           var hd = document.createElement("div");
           hd.className = "handle " + h;
@@ -2278,7 +2302,7 @@
     document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind);
     document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group";
     document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
-    document.getElementById("del-slot").disabled = !cur;
+    document.getElementById("del-slot").disabled = !cur || isLocked(cur);
     var on = !!cur;
     var fire = on && !cur.parent_id;
     var fileReady = !needsFile(cur);
@@ -2934,6 +2958,7 @@
       theme: val("f-theme", s.theme || "plain"),
       parent_id: s.parent_id || "",
       enabled: s.enabled,
+      locked: !!s.locked,
       look: lookFromForm(s),
     };
     if (kind !== "text") body.theme = "plain";
@@ -3197,6 +3222,7 @@
       return;
     }
     if (id === "f-x" || id === "f-y" || id === "f-w" || id === "f-h") {
+      if (isLocked(slotById(sel))) return;
       if (!geomBefore) {
         geomBefore = snapAll();
         geomSel0 = sel;
@@ -3238,6 +3264,7 @@
     if (!body) return;
     applyInspectorPreview();
     var geom = field === "f-x" || field === "f-y" || field === "f-w" || field === "f-h";
+    if (geom && isLocked(s)) return;
     var before = geom ? geomBefore : null;
     var sel0 = geom ? geomSel0 : null;
     if (geom) {
@@ -3394,7 +3421,7 @@
       layerDragMoved = false;
       return;
     }
-    if (e.target.closest("[data-eye]") || e.target.closest("[data-chev]")) return;
+    if (e.target.closest("[data-eye]") || e.target.closest("[data-lock]") || e.target.closest("[data-chev]")) return;
     var row = e.target.closest(".row");
     if (!row || !list.contains(row)) return;
     var id = row.parentElement.dataset.id;
@@ -3765,7 +3792,7 @@
   });
   document.getElementById("del-slot").addEventListener("click", function () {
     var s = slotById(sel);
-    if (!s) return;
+    if (!s || isLocked(s)) return;
     var before = snapAll();
     var sel0 = sel;
     fetch("/api/slots/" + encodeURIComponent(s.id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
@@ -3902,7 +3929,7 @@
 
   function nudgeSelected(key, shift) {
     var s = slotById(sel);
-    if (!s) return;
+    if (!s || isLocked(s)) return;
     var step = shift ? 10 : 1;
     var dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
     var dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
@@ -4381,6 +4408,7 @@
         render();
       }
     }
+    if (isLocked(s)) return;
     var r = absRect(s);
     drag = {
       handle: handle,

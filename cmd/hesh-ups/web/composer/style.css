@@ -431,6 +431,11 @@ body.admin input[type="checkbox"] { width: auto; }
 #layer-list input.layer-name:focus,
 #layer-list input.layer-name:focus-visible { outline: none; }
 #layer-list [data-eye] { width: auto; min-width: 28px; min-height: 28px; padding: 4px; flex: none; }
+#layer-list [data-lock] { width: auto; min-height: 28px; padding: 4px 6px; flex: none; font-size: 12px; }
+#layer-list [data-lock][aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+#layer-list .locked-mark {
+  flex: none; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
+}
 .swatches { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .swatch {
   width: 22px; height: 22px; padding: 0; border-radius: 50%;

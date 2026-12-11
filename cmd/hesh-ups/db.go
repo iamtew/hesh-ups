@@ -14,7 +14,7 @@ import (
 )
 
 var defaultSettings = map[string]string{
-	"schema_version":     "7",
+	"schema_version":     "8",
 	"active_collection":  "main",
 	"bind":               "127.0.0.1",
 	"port":               "18745",
@@ -91,7 +91,7 @@ func migrate(db *sql.DB) error {
 		return createSchema(db)
 	}
 	n, _ := strconv.Atoi(ver)
-	if n > 7 {
+	if n > 8 {
 		return fmt.Errorf("schema_version %d is newer than this binary", n)
 	}
 	if n < 2 {
@@ -139,6 +139,14 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 		if _, err := db.Exec(`UPDATE settings SET value='7' WHERE key='schema_version'`); err != nil {
+			return err
+		}
+	}
+	if n < 8 {
+		if err := addColumn(db, "placements", "locked", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return err
+		}
+		if _, err := db.Exec(`UPDATE settings SET value='8' WHERE key='schema_version'`); err != nil {
 			return err
 		}
 	}
@@ -349,6 +357,7 @@ func createSchema(db *sql.DB) error {
 			z INTEGER NOT NULL DEFAULT 0,
 			enabled INTEGER NOT NULL DEFAULT 1,
 			parent_id TEXT NOT NULL DEFAULT '',
+			locked INTEGER NOT NULL DEFAULT 0,
 			PRIMARY KEY (collection_id, overlay_id, slot_id)
 		)`,
 		`CREATE TABLE IF NOT EXISTS slots (

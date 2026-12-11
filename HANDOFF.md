@@ -74,7 +74,7 @@ Rejected. Do not bring these back:
 
 ## Lock
 
-Decided. Not built.
+Shipped.
 
 The eye is `enabled` on the placement (`placements.enabled`). Off hides the box and fire skips it. Drag, nudge, and resize write `x,y,w,h` on that placement. `sel` is one id. Schema is `schema_version` `7`. A newer file than the exe refuses to start.
 

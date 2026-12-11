@@ -3,10 +3,14 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 )
+
+// errLocked is a placement whose box must stay put.
+var errLocked = errors.New("locked")
 
 // Overlay is one canvas and one browser-source URL inside a collection.
 // The first overlay (lowest sort) is also served at /overlay/.
@@ -31,6 +35,7 @@ type libSlot struct {
 type place struct {
 	X, Y, W, H, Z int
 	Enabled       bool
+	Locked        bool
 	ParentID      string
 	Overlay       string
 }
@@ -38,6 +43,7 @@ type place struct {
 func applyPlace(sl *Slot, p place) {
 	sl.X, sl.Y, sl.W, sl.H, sl.Z = p.X, p.Y, p.W, p.H, p.Z
 	sl.Enabled = p.Enabled
+	sl.Locked = p.Locked
 	sl.ParentID = p.ParentID
 }
 
@@ -268,27 +274,37 @@ func (s *Server) deleteOverlay(id string) (int, string, string) {
 
 func (s *Server) getPlacement(overlayID, slotID string) (place, bool) {
 	var p place
-	var en int
-	err := s.db.QueryRow(`SELECT x,y,w,h,z,enabled,parent_id FROM placements WHERE collection_id=? AND overlay_id=? AND slot_id=?`,
-		s.activeCollection(), overlayID, slotID).Scan(&p.X, &p.Y, &p.W, &p.H, &p.Z, &en, &p.ParentID)
+	var en, lock int
+	err := s.db.QueryRow(`SELECT x,y,w,h,z,enabled,parent_id,locked FROM placements WHERE collection_id=? AND overlay_id=? AND slot_id=?`,
+		s.activeCollection(), overlayID, slotID).Scan(&p.X, &p.Y, &p.W, &p.H, &p.Z, &en, &p.ParentID, &lock)
 	if err != nil {
 		return place{}, false
 	}
 	p.Enabled = en != 0
+	p.Locked = lock != 0
 	p.Overlay = overlayID
 	return p, true
 }
 
 func (s *Server) upsertPlacement(overlayID string, sl Slot) error {
+	if old, ok := s.getPlacement(overlayID, sl.ID); ok && old.Locked {
+		if sl.X != old.X || sl.Y != old.Y || sl.W != old.W || sl.H != old.H || sl.ParentID != old.ParentID {
+			return errLocked
+		}
+	}
 	en := 0
 	if sl.Enabled {
 		en = 1
 	}
-	_, err := s.db.Exec(`INSERT INTO placements(collection_id,overlay_id,slot_id,x,y,w,h,z,enabled,parent_id)
-		VALUES(?,?,?,?,?,?,?,?,?,?)
+	lock := 0
+	if sl.Locked {
+		lock = 1
+	}
+	_, err := s.db.Exec(`INSERT INTO placements(collection_id,overlay_id,slot_id,x,y,w,h,z,enabled,parent_id,locked)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(collection_id, overlay_id, slot_id) DO UPDATE SET
-		x=excluded.x,y=excluded.y,w=excluded.w,h=excluded.h,z=excluded.z,enabled=excluded.enabled,parent_id=excluded.parent_id`,
-		s.activeCollection(), overlayID, sl.ID, sl.X, sl.Y, sl.W, sl.H, sl.Z, en, sl.ParentID)
+		x=excluded.x,y=excluded.y,w=excluded.w,h=excluded.h,z=excluded.z,enabled=excluded.enabled,parent_id=excluded.parent_id,locked=excluded.locked`,
+		s.activeCollection(), overlayID, sl.ID, sl.X, sl.Y, sl.W, sl.H, sl.Z, en, sl.ParentID, lock)
 	return err
 }
 
@@ -305,8 +321,8 @@ func scanPlaced(sc interface{ Scan(...any) error }) (Slot, error) {
 	var dur sql.NullInt64
 	var css sql.NullString
 	var look string
-	var en int
-	err := sc.Scan(&sl.ID, &sl.Label, &sl.MediaKind, &sl.MediaPath, &sl.TextTemplate, &sl.Playback, &dur, &sl.Volume, &css, &sl.Theme, &look, &sl.YouTube, &sl.X, &sl.Y, &sl.W, &sl.H, &sl.Z, &en, &sl.ParentID)
+	var en, lock int
+	err := sc.Scan(&sl.ID, &sl.Label, &sl.MediaKind, &sl.MediaPath, &sl.TextTemplate, &sl.Playback, &dur, &sl.Volume, &css, &sl.Theme, &look, &sl.YouTube, &sl.X, &sl.Y, &sl.W, &sl.H, &sl.Z, &en, &sl.ParentID, &lock)
 	if err != nil {
 		return sl, err
 	}
@@ -315,6 +331,7 @@ func scanPlaced(sc interface{ Scan(...any) error }) (Slot, error) {
 		sl.DurationMS = &d
 	}
 	sl.Enabled = en != 0
+	sl.Locked = lock != 0
 	if css.Valid {
 		sl.CSSClass = css.String
 	}
@@ -327,7 +344,7 @@ func scanPlaced(sc interface{ Scan(...any) error }) (Slot, error) {
 
 // loadPlacements reads boxes. An empty overlayID is every placement in the active collection.
 func (s *Server) loadPlacements(overlayID string) ([]Slot, error) {
-	q := `SELECT ` + slotSelect("s.") + `, p.x,p.y,p.w,p.h,p.z,p.enabled,p.parent_id
+	q := `SELECT ` + slotSelect("s.") + `, p.x,p.y,p.w,p.h,p.z,p.enabled,p.parent_id,p.locked
 		FROM placements p JOIN slots s ON s.collection_id=p.collection_id AND s.id=p.slot_id
 		WHERE p.collection_id=?`
 	args := []any{s.activeCollection()}
@@ -428,7 +445,7 @@ func (s *Server) topPlacements(slotID string) []place {
 }
 
 func (s *Server) childSlotsOn(overlayID, parentID string) []Slot {
-	rows, err := s.db.Query(`SELECT `+slotSelect("s.")+`, p.x,p.y,p.w,p.h,p.z,p.enabled,p.parent_id
+	rows, err := s.db.Query(`SELECT `+slotSelect("s.")+`, p.x,p.y,p.w,p.h,p.z,p.enabled,p.parent_id,p.locked
 		FROM placements p JOIN slots s ON s.collection_id=p.collection_id AND s.id=p.slot_id
 		WHERE p.collection_id=? AND p.overlay_id=? AND p.parent_id=? ORDER BY p.z ASC, s.id`,
 		s.activeCollection(), overlayID, parentID)
@@ -551,6 +568,7 @@ func (s *Server) placeGroup(o Overlay, sl Slot) (Slot, int, string, string) {
 		}
 		c.OverlayID = o.ID
 		c.ParentID = sl.ID
+		c.Locked = false
 		if err := s.upsertPlacement(o.ID, c); err != nil {
 			return Slot{}, 500, "error", err.Error()
 		}
@@ -565,10 +583,19 @@ func (s *Server) trashOnOverlay(overlayID, id string) (deleted bool, also []stri
 	if !ok {
 		return false, nil, code, key, msg
 	}
-	if _, ok := s.getPlacement(o.ID, id); !ok {
+	p, ok := s.getPlacement(o.ID, id)
+	if !ok {
 		return false, nil, 404, "unknown_slot", "unknown slot"
 	}
 	kids := s.childSlotsOn(o.ID, id)
+	if p.Locked {
+		return false, nil, 409, "locked", "Locked"
+	}
+	for _, c := range kids {
+		if c.Locked {
+			return false, nil, 409, "locked", "Locked"
+		}
+	}
 	if _, err := s.db.Exec(`DELETE FROM placements WHERE collection_id=? AND overlay_id=? AND (slot_id=? OR parent_id=?)`,
 		s.activeCollection(), o.ID, id, id); err != nil {
 		return false, nil, 500, "error", err.Error()
@@ -587,6 +614,13 @@ func (s *Server) trashOnOverlay(overlayID, id string) (deleted bool, also []stri
 	also = s.overlayNames(id, "")
 	s.broadcastConfig()
 	return false, also, 200, "", ""
+}
+
+func (s *Server) placementLocked(id string) bool {
+	var n int
+	err := s.db.QueryRow(`SELECT 1 FROM placements WHERE collection_id=? AND (slot_id=? OR parent_id=?) AND locked=1 LIMIT 1`,
+		s.activeCollection(), id, id).Scan(&n)
+	return err == nil
 }
 
 func (s *Server) dropIfUnplaced(id string) bool {
@@ -700,8 +734,8 @@ func (s *Server) copyOverlays(tx *sql.Tx, from, to string) error {
 		if _, err := tx.Exec(`INSERT INTO overlays(id,collection_id,label,canvas_w,canvas_h,sort) VALUES(?,?,?,?,?,?)`, nid, to, r.label, r.w, r.h, r.sort); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO placements(collection_id,overlay_id,slot_id,x,y,w,h,z,enabled,parent_id)
-			SELECT ?, ?, slot_id, x, y, w, h, z, enabled, parent_id FROM placements WHERE collection_id=? AND overlay_id=?`,
+		if _, err := tx.Exec(`INSERT INTO placements(collection_id,overlay_id,slot_id,x,y,w,h,z,enabled,parent_id,locked)
+			SELECT ?, ?, slot_id, x, y, w, h, z, enabled, parent_id, locked FROM placements WHERE collection_id=? AND overlay_id=?`,
 			to, nid, from, r.id); err != nil {
 			return err
 		}

@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"hash/fnv"
 	"io"
 	"io/fs"
@@ -689,12 +690,20 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	}
 	old, had := s.slotContent(id)
 	if err := s.upsertSlot(sl); err != nil {
+		if errors.Is(err, errLocked) {
+			writeErr(w, 409, "locked", "Locked")
+			return
+		}
 		writeErr(w, 500, "error", err.Error())
 		return
 	}
 	if had && old.MediaKind == "group" && sl.MediaKind != "group" {
 		s.deleteSlotAll(id)
 		if err := s.upsertSlot(sl); err != nil {
+			if errors.Is(err, errLocked) {
+				writeErr(w, 409, "locked", "Locked")
+				return
+			}
 			writeErr(w, 500, "error", err.Error())
 			return
 		}
@@ -719,6 +728,10 @@ func (s *Server) handleDeleteSlot(w http.ResponseWriter, r *http.Request) {
 			also = []string{}
 		}
 		writeJSON(w, 200, map[string]any{"ok": true, "deleted": deleted, "also_on": also})
+		return
+	}
+	if s.placementLocked(id) {
+		writeErr(w, 409, "locked", "Locked")
 		return
 	}
 	s.deleteSlotAll(id)
