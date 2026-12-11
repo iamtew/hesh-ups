@@ -1,0 +1,12 @@
+---
+description: Controls use the vendored Tabler sprite
+alwaysApply: true
+---
+
+# Icons
+
+A button a Meat Bag sees is a Tabler glyph from `cmd/hesh-ups/web/composer/icons.svg` (`<use href="icons.svg#tabler-…">`), the same size as the eye and the layer tools. The job name stays the `aria-label` and the Hints sentence. Painting the job as the button face is the wrong chrome.
+
+The pin is Tabler Icons v3.35.0 outline (`docs/md/credits.md`). If the glyph is missing, copy that symbol from that pin into the composer sprite. Do not draw a new icon. Do not load a CDN.
+
+Sentences stay sentences: menu rows that already name the job, settings fields, and the inspector.
