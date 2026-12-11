@@ -519,6 +519,7 @@ body.admin input[type="checkbox"] { width: auto; }
   container-type: size;
   --canvas-w: 1920;
   --canvas-h: 1080;
+  --plot-name-size: 10px;
   width: min(100%, calc((100vh - 80px) * var(--canvas-w) / var(--canvas-h)));
   aspect-ratio: var(--canvas-w) / var(--canvas-h);
   max-height: 90%;
@@ -576,7 +577,7 @@ body.admin input[type="checkbox"] { width: auto; }
   position: absolute; bottom: 100%; left: 0; z-index: 2;
   margin-bottom: 2px;
   padding: 2px 6px;
-  font: 700 10px/1 Segoe UI, sans-serif;
+  font: 700 var(--plot-name-size, 10px)/1 Segoe UI, sans-serif;
   color: var(--mark); background: #111c;
   pointer-events: none;
   max-width: 100%;

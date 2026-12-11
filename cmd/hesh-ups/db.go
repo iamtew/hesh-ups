@@ -29,6 +29,7 @@ var defaultSettings = map[string]string{
 	"obs_stack":          "front",
 	"composer_grid":      "thirds,center,safe",
 	"composer_snap":      "1",
+	"composer_name_size": "10",
 	"autostart":          "0",
 	"open_composer":      "1",
 	"open_triggers":      "0",

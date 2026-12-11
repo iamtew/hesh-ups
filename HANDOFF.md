@@ -4,7 +4,7 @@ Session notes for work that is not product yet. Behavior that ships lives in `do
 
 A later Clanker has no chat. Each item names files, tests, and the traps. `go test` is the check. Live tray on `http://127.0.0.1:18745` only if health is already up; do not start a second. Product copy in `docs/SPEC.md` and `docs/md/composer.md` when it ships. Tests that already grep composer HTML/JS live in `cmd/hesh-ups/api_test.go` (string contains, not a browser). Same style.
 
-**Rename** has shipped (inline label, F2). **Keys** documents that F2. **Plot name** must not become Rename. Escape: inline rename, then menu/dialog/editor, then Hints, then clear selection.
+**Rename** has shipped (inline label, F2). **Keys** documents that F2. **Plot name** has shipped (selection label, move hit, `composer_name_size`). Escape: inline rename, then menu/dialog/editor, then Hints, then clear selection.
 
 ---
 
@@ -96,46 +96,3 @@ Rejected. Do not bring these back:
 - Two sentences, “this button allows you to…”, or a synonym of the control’s name.
 - Documenting Triggers in this pass. Composer is where the keys are.
 - Showing **Cmd** on this Windows desk. The code may still honor meta; the label is **Ctrl**.
-
----
-
-## Plot name
-
-Decided. Not built.
-
-The plot paints a **name** above the box (`s.label`, `.chrome-name`). That is Label, not a new word. Today every enabled slot shows one, they overlap, and `pointer-events: none` so the name is not a grab. Overlay still does not draw it.
-
-Hit tests are canvas pixels (`slotHits`, `frontSlotAt`, `handleOn` in `app.js`), not the DOM box. The name sits outside the slot AABB (`bottom: 100%` in `style.css`). Pointer down on the name today misses the slot and can pick whatever box is under those words. The name of the selection must be part of that slot's move hit, in canvas pixels, including a cannon (name is already placed above the cone).
-
-**Who shows a name**
-
-- Only the selection. No selection → no names. Hover does not show a name; the hover ring is that job.
-- One selection today (`sel`), so one name. Do not add multi-select in this item. If a later item selects more than one slot, each selected slot shows its name. That is the only time more than one name is on the plot.
-- Eye off already hides the box. No box → no name. A selected member shows that member's name, not the group's. A selected group shows the group's name, not every member.
-- **GROUP** / **IN …** tags stay as they are. They are not this name.
-
-**Drag**
-
-- The name of the selection is a move handle. Pointer down on it belongs to that slot even when another box sits under the name (same rule as a covered selection). Movement drags; a still click must not change Left / Top (4 CSS pixels). It is not a resize handle. Test real handles before the name if they overlap.
-- Double-click on the name does not open the text editor and does not Rename. Plot double-click on the box is still the text editor when the front slot is text. Rename stays the layer list.
-- Right-click on the name is the slot menu for that slot. Cannon: the name is still move, not aim or spread.
-
-**Size**
-
-- Settings → **App**, after **Token** (not between Open at start and Token: `api_test.go` already requires Run at login, then Open at start, then Token). **Plot name size**, a number in px, default **10**, min 8, max 24. **OK** writes `composer_name_size`. **Cancel** discards. Clamp bad values. Unknown settings keys are dropped (`handleSettings` only stores keys in `defaultSettings` — add the key to `cmd/hesh-ups/db.go` `defaultSettings`).
-- The Settings blur hides the plot, so the size is judged after OK. CSS variable on the stage (for example `--plot-name-size`), not inspector Font (that is overlay type). Not a canvas-row toggle. Not per slot. GROUP tags keep 10px.
-- Settings HTML exists on Composer and Triggers (`index.html` + `web/shared/menu.js` `fillSettings` / `settingsPayload`). Put the field in **composer** App only. Triggers OK does not send this key, so it must not wipe it (PUT merges listed keys only). Gate `fillSettings` / payload on `getElementById` like emote-channel. Load into the plot from `GET /api/settings` the way `heshApplyGrid` applies `composer_grid`.
-
-**Files:** `web/composer/app.js` (paint name only if `s.id === sel`; name rect in hit test; pointerdown move), `style.css` (`.chrome-name` pointer-events, font-size var), `web/composer/index.html` App field, `web/shared/menu.js` optional payload, `db.go` default, `docs/SPEC.md` Canvas + Settings App, `docs/md/composer.md`.
-
-**Tests:** default `composer_name_size` is `10`; PUT round-trip; composer App has **Plot name size** after Token; triggers HTML does not; `app.js` does not add `.chrome-name` unless selected; hit helper includes the name. Existing App order test must stay green. `go test`.
-
-Rejected. Do not bring these back:
-
-- A name on every box, or on hover.
-- **Title** as a second word for Label / name.
-- Building multi-select so that more than one name can show.
-- Using the plot name to Rename.
-- Hiding or restyling GROUP / IN tags in this item.
-- Plot name size on Grid / Snap, or in the inspector Font section.
-- Adding Plot name size to Triggers Settings.

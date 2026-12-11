@@ -615,14 +615,38 @@
     return "";
   }
 
+  // The name is painted above the box. Hit it in canvas pixels, not as a DOM target.
+  function nameHit(s, x, y) {
+    if (!s || s.id !== sel) return false;
+    var el = boxes.querySelector('.box[data-id="' + s.id + '"] > .chrome-name');
+    if (!el) return false;
+    var nr = el.getBoundingClientRect();
+    var sr = stage.getBoundingClientRect();
+    if (sr.width <= 0 || sr.height <= 0 || nr.width <= 0 || nr.height <= 0) return false;
+    var nx = ((nr.left - sr.left) / sr.width) * state.canvas.w;
+    var ny = ((nr.top - sr.top) / sr.height) * state.canvas.h;
+    var nw = (nr.width / sr.width) * state.canvas.w;
+    var nh = (nr.height / sr.height) * state.canvas.h;
+    return x >= nx && y >= ny && x <= nx + nw && y <= ny + nh;
+  }
+
   function handleOn(s, x, y) {
-    if (burstSlot(s)) return burstHandleAt(s, x, y);
+    if (burstSlot(s)) {
+      var burst = burstHandleAt(s, x, y);
+      if (burst) return burst;
+      if (nameHit(s, x, y)) return "move";
+      return "";
+    }
     if (!s || s.id !== sel) return "";
-    return boxHandleAt(s, x, y);
+    var edge = boxHandleAt(s, x, y);
+    if (edge) return edge;
+    if (nameHit(s, x, y)) return "move";
+    return "";
   }
 
   function slotHits(s, x, y) {
     if (!s || !stageShown(s)) return false;
+    if (nameHit(s, x, y)) return true;
     if (burstSlot(s)) return burstHandleAt(s, x, y) !== "";
     var r = absRect(s);
     return x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h;
@@ -1498,10 +1522,12 @@
       fitFill(el, s);
     }
     if (burstSlot(s)) add(cannonNode(s));
-    var name = document.createElement("div");
-    name.className = "chrome-name";
-    name.textContent = s.label || s.id;
-    add(name);
+    if (s.id === sel) {
+      var name = document.createElement("div");
+      name.className = "chrome-name";
+      name.textContent = s.label || s.id;
+      add(name);
+    }
     if (s.media_kind === "group" || parent) {
       var tag = document.createElement("div");
       tag.className = "chrome-tag";
@@ -4264,6 +4290,10 @@
     var p = pointerToCanvas(ev);
     var s = frontSlotAt(p.x, p.y);
     if (!s || s.media_kind !== "text") return;
+    if (nameHit(s, p.x, p.y)) {
+      var nr = absRect(s);
+      if (!(p.x >= nr.x && p.y >= nr.y && p.x <= nr.x + nr.w && p.y <= nr.y + nr.h)) return;
+    }
     if (sel !== s.id) {
       sel = s.id;
       render();
@@ -4281,6 +4311,13 @@
   window.heshApplyGrid = function (flags, snap) {
     if (gridReady) return;
     applyGridFlags(flags, snap);
+  };
+  window.heshApplyNameSize = function (v) {
+    var n = parseInt(v, 10);
+    if (!isFinite(n)) n = 10;
+    if (n < 8) n = 8;
+    if (n > 24) n = 24;
+    stage.style.setProperty("--plot-name-size", n + "px");
   };
   window.heshReload = function () { return load(); };
   fetch("/api/themes").then(function (r) {

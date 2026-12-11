@@ -1175,6 +1175,80 @@ func TestAppOpenAtStart(t *testing.T) {
 	}
 }
 
+func TestPlotNameSize(t *testing.T) {
+	_, ts := testSrv(t)
+	var kv map[string]string
+	res := getJSON(t, ts, "/api/settings", &kv)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode)
+	}
+	if kv["composer_name_size"] != "10" {
+		t.Fatal(kv["composer_name_size"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_name_size": "18"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_name_size"] != "18" {
+		t.Fatal(kv["composer_name_size"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_name_size": "99"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_name_size"] != "24" {
+		t.Fatal(kv["composer_name_size"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_name_size": "3"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_name_size"] != "8" {
+		t.Fatal(kv["composer_name_size"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "keep", "composer_name_size": "nope"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_name_size"] != "10" || kv["token"] != "keep" {
+		t.Fatal(kv["composer_name_size"], kv["token"])
+	}
+	html := mustRead(t, "web/composer/index.html")
+	token := strings.Index(html, ">Token ")
+	name := strings.Index(html, "Plot name size")
+	if token < 0 || name < token {
+		t.Fatal("Plot name size must follow Token")
+	}
+	trig := mustRead(t, "web/triggers/index.html")
+	if strings.Contains(trig, "Plot name size") || strings.Contains(trig, "plot-name-size") {
+		t.Fatal("triggers settings must not have Plot name size")
+	}
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, `getElementById("plot-name-size")`) || !strings.Contains(menu, "composer_name_size") {
+		t.Fatal("plot name size payload is composer-only")
+	}
+	js := mustRead(t, "web/composer/app.js")
+	paint := strings.Index(js, `name.className = "chrome-name"`)
+	if paint < 0 {
+		t.Fatal("missing plot name")
+	}
+	gate := js[paint-160 : paint]
+	if !strings.Contains(gate, "s.id === sel") {
+		t.Fatal("plot name only on the selection")
+	}
+	hits := js[strings.Index(js, "function slotHits"):strings.Index(js, "function frontSlotAt")]
+	if !strings.Contains(js, "function nameHit") || !strings.Contains(hits, "nameHit") {
+		t.Fatal("hit helper includes the name")
+	}
+	handles := js[strings.Index(js, "function handleOn"):strings.Index(js, "function slotHits")]
+	if !strings.Contains(handles, "nameHit") || !strings.Contains(handles, `return "move"`) {
+		t.Fatal("the name is a move, after real handles")
+	}
+	dbl := js[strings.Index(js, `boxes.addEventListener("dblclick"`):]
+	if !strings.Contains(dbl[:800], "nameHit") {
+		t.Fatal("double-click on the name does not open the text editor")
+	}
+	css := mustRead(t, "web/composer/style.css")
+	if !strings.Contains(css, "--plot-name-size") || !strings.Contains(css, "pointer-events: none") {
+		t.Fatal("plot name size is a stage variable; the name is not a DOM target")
+	}
+	if !strings.Contains(css, "font: 700 10px/1") {
+		t.Fatal("GROUP tags stay 10px")
+	}
+}
+
 func TestQuitHook(t *testing.T) {
 	s, ts := testSrv(t)
 	n := 0

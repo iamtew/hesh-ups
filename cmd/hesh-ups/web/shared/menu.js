@@ -589,6 +589,9 @@
     document.getElementById("open-triggers").checked = kv.open_triggers === "1";
     document.getElementById("open-overlay").checked = kv.open_overlay === "1";
     document.getElementById("app-token").value = kv.token || "";
+    var plotName = document.getElementById("plot-name-size");
+    if (plotName) plotName.value = kv.composer_name_size || "10";
+    if (window.heshApplyNameSize) window.heshApplyNameSize(kv.composer_name_size);
     var emoteChannel = document.getElementById("emote-channel");
     if (emoteChannel) {
       emoteChannel.value = kv.emote_channel || "";
@@ -634,6 +637,8 @@
       var prefs = emotePrefs();
       Object.keys(prefs).forEach(function (k) { body[k] = prefs[k]; });
     }
+    var plotName = document.getElementById("plot-name-size");
+    if (plotName) body.composer_name_size = plotName.value;
     return body;
   }
 
@@ -696,6 +701,10 @@
     if (!settingsOverlay || settingsOverlay.hidden) return;
     saveSettings().then(function () {
       if (window.heshSetToken) window.heshSetToken(document.getElementById("app-token").value);
+      if (window.heshApplyNameSize) {
+        var nameSize = document.getElementById("plot-name-size");
+        if (nameSize) window.heshApplyNameSize(nameSize.value);
+      }
       settingsOverlay.hidden = true;
       if (window.heshReload) window.heshReload();
     });

@@ -1060,6 +1060,20 @@ func (s *Server) handleHelp(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
+func clampPlotNameSize(v string) string {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return "10"
+	}
+	if n < 8 {
+		return "8"
+	}
+	if n > 24 {
+		return "24"
+	}
+	return strconv.Itoa(n)
+}
+
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	var kv map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&kv); err != nil {
@@ -1085,6 +1099,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if k == "obs_host" || k == "obs_port" || k == "obs_password" {
 			obsKick = true
+		}
+		if k == "composer_name_size" {
+			v = clampPlotNameSize(v)
 		}
 		_ = s.setSetting(k, v)
 		if k == "autostart" {
