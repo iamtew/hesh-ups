@@ -3204,6 +3204,23 @@ func TestPlacementLock(t *testing.T) {
 	}
 }
 
+func TestMultiSelect(t *testing.T) {
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, "function shiftSelect") || !strings.Contains(js, "e.shiftKey) shiftSelect") {
+		t.Fatal("shift-click")
+	}
+	if !strings.Contains(js, "Align left") || !strings.Contains(js, "function alignSelected") {
+		t.Fatal("align")
+	}
+	if !strings.Contains(js, `group-slot").disabled = selectedIds().length > 1`) {
+		t.Fatal("group")
+	}
+	paint := strings.Index(js, `name.className = "chrome-name"`)
+	if paint < 0 || !strings.Contains(js[paint-160:paint], "s.id === sel") {
+		t.Fatal("plot name for one slot")
+	}
+}
+
 func TestExportImportCollection(t *testing.T) {
 	s, ts := testSrv(t)
 	putLogo(t, s, ts)

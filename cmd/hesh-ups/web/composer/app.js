@@ -1,6 +1,43 @@
 (function () {
   var state = { canvas: { w: 1920, h: 1080 }, slots: [], obs: { connected: false, scenes: [] } };
   var sel = null;
+  var selMore = [];
+
+  function selectedIds() {
+    var ids = [];
+    if (sel && slotById(sel)) ids.push(sel);
+    selMore.forEach(function (id) {
+      if (id !== sel && slotById(id) && ids.indexOf(id) < 0) ids.push(id);
+    });
+    return ids;
+  }
+
+  function inSel(id) {
+    return selectedIds().indexOf(id) >= 0;
+  }
+
+  function onlySel(id) {
+    sel = id || null;
+    selMore = [];
+  }
+
+  // Shift-click adds or removes one slot. A plain click stays one slot.
+  function shiftSelect(id) {
+    if (!id || !slotById(id)) return;
+    if (id === sel) {
+      if (!selMore.length) { sel = null; return; }
+      sel = selMore[0];
+      selMore = selMore.slice(1);
+      return;
+    }
+    var at = selMore.indexOf(id);
+    if (at >= 0) {
+      selMore.splice(at, 1);
+      return;
+    }
+    if (sel) selMore.push(sel);
+    sel = id;
+  }
   var hoverId = "";
   var drag = null;
   var layerDrag = null;
@@ -631,9 +668,9 @@
   // The name is painted above the box and may hang outside the stage. It takes
   // the pointer so the event still reaches #boxes; the rect below is the hit.
   function nameHit(s, x, y) {
-    if (!s || s.id !== sel) return false;
-    var el = boxes.querySelector(".chrome-name");
-    if (!el || !el.parentElement || el.parentElement.dataset.id !== s.id) return false;
+    if (!s || !inSel(s.id)) return false;
+    var el = boxes.querySelector('.box[data-id="' + s.id + '"] > .chrome-name');
+    if (!el) return false;
     var nr = el.getBoundingClientRect();
     var sr = stage.getBoundingClientRect();
     if (sr.width <= 0 || sr.height <= 0 || nr.width <= 0 || nr.height <= 0) return false;
@@ -799,7 +836,7 @@
       }
       if (switched) {
         textOverlay.hidden = true;
-        if (sel && !(s.slots || []).some(function (sl) { return sl.id === sel; })) sel = null;
+        if (sel && !(s.slots || []).some(function (sl) { return sl.id === sel; })) onlySel(null);
         forgetHistory();
       }
       state = s;
@@ -1127,7 +1164,7 @@
           return fetch("/api/slots/" + encodeURIComponent(from) + collectionQuery(), { method: "DELETE" });
         });
       }).then(function () {
-        if (!sel || sel === from || sel === body.id) sel = body.id;
+        if (!sel || sel === from || sel === body.id) onlySel(body.id);
         if (!body.parent_id) return load();
         var live = slotById(body.id);
         if (live) {
@@ -1498,8 +1535,8 @@
     var host = !!(sel && slotById(sel) && slotById(sel).parent_id === s.id);
     var filled = slotFilled(s);
     el.className = "box popup"
-      + (s.id === sel ? " sel" : "")
-      + (burstSlot(s) && s.id === hoverId && s.id !== sel ? " hover" : "")
+      + (inSel(s.id) ? " sel" : "")
+      + (burstSlot(s) && s.id === hoverId && !inSel(s.id) ? " hover" : "")
       + (live ? " live" : "")
       + (filled ? " filled" : " plot")
       + (s.media_kind === "group" ? " group" : "")
@@ -1548,7 +1585,7 @@
       fitFill(el, s);
     }
     if (burstSlot(s)) add(cannonNode(s));
-    if (s.id === sel) {
+    if (s.id === sel || selMore.indexOf(s.id) >= 0) {
       var name = document.createElement("div");
       name.className = "chrome-name";
       name.textContent = s.label || s.id;
@@ -1798,10 +1835,10 @@
       });
     });
     return chain.then(function () {
-      sel = nextSel || null;
+      onlySel(nextSel);
       return load();
     }).then(function () {
-      if (nextSel && !slotById(nextSel)) sel = null;
+      if (nextSel && !slotById(nextSel)) onlySel(null);
     }).catch(function () {
       ok = false;
       return load();
@@ -1963,7 +2000,7 @@
     };
     trackWrite(before, sel0, afterWrites(function () {
       return putSlot(group).then(function () { return putSlot(child); }).then(function () {
-        sel = id;
+        onlySel(id);
         delete layerFold[id];
         saveLayerFold();
         return load();
@@ -2011,7 +2048,7 @@
       return chain.then(function () {
         return fetch("/api/slots/" + encodeURIComponent(g.id) + overlayQuery(), { method: "DELETE" });
       }).then(function () {
-        sel = nextSel;
+        onlySel(nextSel);
         return load();
       });
     }).catch(function () { return load(); }));
@@ -2142,6 +2179,7 @@
   }
 
   function beginRename(id) {
+    if (selectedIds().length > 1) return;
     var s = slotById(id);
     if (!s) return;
     if (rename && rename.id === id && document.getElementById("layer-rename")) {
@@ -2158,7 +2196,7 @@
     closeSlotMenu();
     layerDrag = null;
     layerDragMoved = false;
-    sel = s.id;
+    onlySel(s.id);
     rename = { id: s.id, saved: s.label || "" };
     render();
     var input = document.getElementById("layer-rename");
@@ -2201,7 +2239,7 @@
     function layerRow(s) {
       var li = document.createElement("li");
       var cls = [];
-      if (s.id === sel) cls.push("sel");
+      if (inSel(s.id)) cls.push("sel");
       if (s.media_kind === "group") cls.push("group");
       if (s.parent_id) cls.push("child");
       if (sel && slotById(sel) && slotById(sel).parent_id === s.id) cls.push("host");
@@ -2259,7 +2297,8 @@
           render();
           return;
         }
-        sel = s.id;
+        if (e.shiftKey) shiftSelect(s.id);
+        else onlySel(s.id);
         render();
       });
       li.appendChild(row);
@@ -2312,10 +2351,21 @@
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
     if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || "")) && !(renameHad && rename && rename.id === sel)) paintInspector();
     var cur = slotById(sel);
-    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind) || isLocked(cur);
-    document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group" || isLocked(cur) || membersOf(cur.id).some(isLocked);
-    document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
+    var many = selectedIds().length > 1;
+    document.getElementById("group-slot").disabled = selectedIds().length > 1 || !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind) || isLocked(cur);
+    document.getElementById("ungroup-slot").disabled = many || !cur || cur.media_kind !== "group" || isLocked(cur) || membersOf(cur.id).some(isLocked);
+    document.getElementById("dup-slot").disabled = many || !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur || isLocked(cur);
+    if (many) {
+      document.getElementById("del-slot").disabled = !selectedIds().some(function (id) {
+        var sl = slotById(id);
+        return sl && !isLocked(sl);
+      });
+    }
+    ["left", "right", "top", "bottom", "center"].forEach(function (edge) {
+      var b = document.getElementById("align-" + edge);
+      if (b) b.disabled = selectedIds().length < 2;
+    });
     var on = !!cur;
     var fire = on && !cur.parent_id;
     var fileReady = !needsFile(cur);
@@ -3053,7 +3103,7 @@
       return;
     }
     if (id === "f-parent") {
-      sel = s.parent_id;
+      onlySel(s.parent_id);
       render();
       return;
     }
@@ -3415,7 +3465,7 @@
       var nextId = rowR && rowR.parentElement && rowR.parentElement.dataset.id;
       finishLayerRename(takeLayerRename());
       if (nextId) {
-        sel = nextId;
+        onlySel(nextId);
         setHover("");
       }
       eatRowClick = true;
@@ -3439,9 +3489,10 @@
     if (!row || !list.contains(row)) return;
     var id = row.parentElement.dataset.id;
     if (!id) return;
+    if (e.shiftKey) return;
     layerDrag = { id: id, x: e.clientX, y: e.clientY, on: false };
     layerDragMoved = false;
-    sel = id;
+    onlySel(id);
     setHover("");
     row.setPointerCapture(e.pointerId);
   });
@@ -3556,7 +3607,7 @@
       var on = isOn(s);
       slotMenu.innerHTML =
         menuRow("eye", on ? "eye" : "eye-off", on ? "Hide" : "Show", "", false, false) +
-        menuRow("rename", "letter-t", "Rename", "F2", false, false) +
+        menuRow("rename", "letter-t", "Rename", "F2", selectedIds().length > 1, false) +
         menuRow("group", "folder", "Group", "", document.getElementById("group-slot").disabled, false) +
         menuRow("ungroup", "folder-minus", "Ungroup", "", document.getElementById("ungroup-slot").disabled, false) +
         menuRow("dup", "copy", "Duplicate", "Ctrl+D", document.getElementById("dup-slot").disabled, false) +
@@ -3628,7 +3679,7 @@
     if (!id) return;
     e.preventDefault();
     e.stopPropagation();
-    sel = id;
+    onlySel(id);
     setHover("");
     render();
     openSlotMenu(e.clientX, e.clientY, "slot");
@@ -3642,7 +3693,7 @@
       openSlotMenu(e.clientX, e.clientY, "add");
       return;
     }
-    sel = s.id;
+    onlySel(s.id);
     setHover("");
     render();
     openSlotMenu(e.clientX, e.clientY, "slot");
@@ -3701,7 +3752,7 @@
     }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       return r.json().then(function (sl) {
-        sel = sl.id;
+        onlySel(sl.id);
         dropRedo();
         return load();
       });
@@ -3748,7 +3799,7 @@
       }),
     }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
-      sel = id;
+      onlySel(id);
       dropRedo();
       return load();
     });
@@ -3783,7 +3834,7 @@
     if (!id || (state.overlay && state.overlay.id === id)) return;
     state.overlay = { id: id };
     try { sessionStorage.setItem("hesh-ups-overlay", id); } catch (e) { /* private mode */ }
-    sel = null;
+    onlySel(null);
     forgetHistory();
     load();
   });
@@ -3797,28 +3848,52 @@
     fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate" + overlayQuery(), { method: "POST" }).then(function (r) {
       if (!r.ok) return errMsg(r).then(setStatus);
       return r.json().then(function (sl) {
-        sel = sl.id;
+        onlySel(sl.id);
         setStatus("Duplicated " + sl.id);
         return load().then(function () { remember(before, sel0); });
       });
     }).catch(function () { setStatus("Duplicate failed"); });
   });
   document.getElementById("del-slot").addEventListener("click", function () {
-    var s = slotById(sel);
-    if (!s || isLocked(s)) return;
+    var ids = selectedIds().filter(function (id) {
+      var sl = slotById(id);
+      return sl && !isLocked(sl);
+    });
+    if (!ids.length) return;
     var before = snapAll();
     var sel0 = sel;
-    fetch("/api/slots/" + encodeURIComponent(s.id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
-      return r.json().then(function (body) {
-        sel = null;
-        if (body && body.also_on && body.also_on.length) {
-          var label = (state.overlay && state.overlay.label) || "this overlay";
-          setStatus("Removed from " + label + ". Still on " + body.also_on.join(", "));
-        }
-        return load().then(function () { remember(before, sel0); });
+    var chain = Promise.resolve();
+    ids.forEach(function (id) {
+      chain = chain.then(function () {
+        return fetch("/api/slots/" + encodeURIComponent(id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
+          return r.json().then(function (body) {
+            if (ids.length === 1 && body && body.also_on && body.also_on.length) {
+              var label = (state.overlay && state.overlay.label) || "this overlay";
+              setStatus("Removed from " + label + ". Still on " + body.also_on.join(", "));
+            }
+          });
+        });
       });
     });
+    chain.then(function () {
+      onlySel(null);
+      return load().then(function () { remember(before, sel0); });
+    });
   });
+  var alignBar = document.createElement("div");
+  alignBar.id = "align-bar";
+  ["left", "right", "top", "bottom", "center"].forEach(function (edge) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = "align-" + edge;
+    var word = edge.charAt(0).toUpperCase() + edge.slice(1);
+    b.textContent = "Align " + edge;
+    b.setAttribute("aria-label", "Align " + word);
+    b.disabled = true;
+    b.addEventListener("click", function () { alignSelected(edge); });
+    alignBar.appendChild(b);
+  });
+  document.querySelector(".layers-head").insertAdjacentElement("afterend", alignBar);
 
   function openSurface(surface) {
     var body = { surface: surface };
@@ -3940,13 +4015,7 @@
     }
   }
 
-  function nudgeSelected(key, shift) {
-    var s = slotById(sel);
-    if (!s || isLocked(s)) return;
-    var step = shift ? 10 : 1;
-    var dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
-    var dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
-    if (!dx && !dy) return;
+  function nudgeOne(s, dx, dy) {
     if (burstSlot(s)) {
       var pt = clampPoint(s.x + dx, s.y + dy);
       s.x = Math.round(pt.x);
@@ -3967,27 +4036,90 @@
     paintNudge(s);
   }
 
+  function nudgeSelected(key, shift) {
+    var step = shift ? 10 : 1;
+    var dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
+    var dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
+    if (!dx && !dy) return;
+    var ids = selectedIds();
+    ids.forEach(function (id) {
+      var s = slotById(id);
+      if (!s || isLocked(s)) return;
+      if (s.parent_id && ids.indexOf(s.parent_id) >= 0) return;
+      nudgeOne(s, dx, dy);
+    });
+  }
+
   function saveNudge() {
-    var s = slotById(sel);
-    if (!s) return;
     var before = nudgeBefore;
     var sel0 = nudgeSel0;
     nudgeBefore = null;
     nudgeSel0 = null;
-    var p;
-    if (s.parent_id) {
-      refitGroup(s.parent_id);
-      var batch = [s];
-      var g = slotById(s.parent_id);
-      if (g && batch.indexOf(g) < 0) batch.push(g);
-      membersOf(s.parent_id).forEach(function (c) {
-        if (batch.indexOf(c) < 0) batch.push(c);
-      });
-      p = putChain(batch);
-    } else {
-      p = saveSlot(s);
-    }
-    trackWrite(before, sel0, p);
+    var batch = [];
+    var ids = selectedIds();
+    ids.forEach(function (id) {
+      var s = slotById(id);
+      if (!s || isLocked(s)) return;
+      if (s.parent_id && ids.indexOf(s.parent_id) >= 0) return;
+      if (s.parent_id) {
+        refitGroup(s.parent_id);
+        var g = slotById(s.parent_id);
+        if (g && batch.indexOf(g) < 0) batch.push(g);
+        membersOf(s.parent_id).forEach(function (c) {
+          if (batch.indexOf(c) < 0) batch.push(c);
+        });
+      }
+      if (batch.indexOf(s) < 0) batch.push(s);
+    });
+    if (!batch.length) return;
+    trackWrite(before, sel0, putChain(batch));
+  }
+
+  function alignSelected(edge) {
+    var ids = selectedIds();
+    var slots = [];
+    ids.forEach(function (id) {
+      var s = slotById(id);
+      if (!s || isLocked(s)) return;
+      if (s.parent_id && ids.indexOf(s.parent_id) >= 0) return;
+      slots.push(s);
+    });
+    if (slots.length < 2) return;
+    var before = snapAll();
+    var sel0 = sel;
+    var rects = slots.map(absRect);
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    rects.forEach(function (r) {
+      if (r.x < minX) minX = r.x;
+      if (r.y < minY) minY = r.y;
+      if (r.x + r.w > maxX) maxX = r.x + r.w;
+      if (r.y + r.h > maxY) maxY = r.y + r.h;
+    });
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var batch = [];
+    slots.forEach(function (s, i) {
+      var r = rects[i];
+      var nx = r.x, ny = r.y;
+      if (edge === "left") nx = minX;
+      else if (edge === "right") nx = maxX - r.w;
+      else if (edge === "top") ny = minY;
+      else if (edge === "bottom") ny = maxY - r.h;
+      else { nx = cx - r.w / 2; ny = cy - r.h / 2; }
+      if (s.parent_id) {
+        var par = slotById(s.parent_id);
+        s.x = Math.round(nx - (par ? par.x : 0));
+        s.y = Math.round(ny - (par ? par.y : 0));
+        refitGroup(s.parent_id);
+        var g = slotById(s.parent_id);
+        if (g && batch.indexOf(g) < 0) batch.push(g);
+      } else {
+        s.x = Math.round(nx);
+        s.y = Math.round(ny);
+      }
+      if (batch.indexOf(s) < 0) batch.push(s);
+      paintNudge(s);
+    });
+    trackWrite(before, sel0, putChain(batch));
   }
 
   var nudgeHeld = {};
@@ -3998,6 +4130,11 @@
     "ungroup-slot": { name: "Ungroup", key: "", text: "Lifts members out and removes the group." },
     "dup-slot": { name: "Duplicate", key: "Ctrl+D", text: "Copies this slot onto this overlay." },
     "del-slot": { name: "Trash", key: "Delete", text: "Takes this slot off this overlay." },
+    "align-left": { name: "Align left", key: "", text: "Lines the selected boxes up on the left." },
+    "align-right": { name: "Align right", key: "", text: "Lines the selected boxes up on the right." },
+    "align-top": { name: "Align top", key: "", text: "Lines the selected boxes up on the top." },
+    "align-bottom": { name: "Align bottom", key: "", text: "Lines the selected boxes up on the bottom." },
+    "align-center": { name: "Align center", key: "", text: "Lines the selected boxes up on their center." },
     "add-slot": { name: "Add slot", key: "", text: "Opens New and Add existing." },
     "empty-hint": { name: "Add slot", key: "", text: "Opens New and Add existing." },
     "f-save": { name: "Save", key: "Ctrl+S", text: "Writes the slot." },
@@ -4326,12 +4463,12 @@
         setHints(false);
         return;
       }
-      if (!sel) return;
-      sel = null;
+      if (!sel && !selMore.length) return;
+      onlySel(null);
       render();
       return;
     }
-    if (e.key === "F2" && !e.repeat && !typingTarget(e) && !deskDialogOpen() && slotById(sel)) {
+    if (e.key === "F2" && !e.repeat && !typingTarget(e) && !deskDialogOpen() && slotById(sel) && selectedIds().length < 2) {
       e.preventDefault();
       beginRename(sel);
       return;
@@ -4366,7 +4503,10 @@
       return;
     }
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-    if (!slotById(sel) || drag || isLocked(slotById(sel))) return;
+    if (!slotById(sel) || drag || (isLocked(slotById(sel)) && selectedIds().every(function (id) {
+      var sl = slotById(id);
+      return !sl || isLocked(sl);
+    }))) return;
     e.preventDefault();
     if (!nudgeDirty) {
       nudgeBefore = snapAll();
@@ -4393,7 +4533,7 @@
       var hit = frontSlotAt(p0.x, p0.y);
       finishLayerRename(takeLayerRename());
       if (hit) {
-        sel = hit.id;
+        onlySel(hit.id);
         setHover("");
       }
       render();
@@ -4418,10 +4558,16 @@
       s = front;
       if (!s) return;
       handle = handleOn(s, p.x, p.y) || "move";
-      if (sel !== s.id) {
-        sel = s.id;
-        render();
-      }
+    }
+    if (ev.shiftKey) {
+      shiftSelect(s.id);
+      setHover("");
+      render();
+      return;
+    }
+    if (sel !== s.id || selMore.length) {
+      onlySel(s.id);
+      render();
     }
     if (isLocked(s)) return;
     var r = absRect(s);
@@ -4582,7 +4728,7 @@
     plotUpAt = Date.now();
     if (!armed) {
       if (pickFront && frontId && frontId !== sel) {
-        sel = frontId;
+        onlySel(frontId);
         render();
       }
       hoverFromPointer(ev);
@@ -4620,8 +4766,8 @@
       var nr = absRect(s);
       if (!(p.x >= nr.x && p.y >= nr.y && p.x <= nr.x + nr.w && p.y <= nr.y + nr.h)) return;
     }
-    if (sel !== s.id) {
-      sel = s.id;
+    if (sel !== s.id || selMore.length) {
+      onlySel(s.id);
       render();
     }
     if (!document.getElementById("f-text")) paintInspector();

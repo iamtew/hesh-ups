@@ -9,7 +9,7 @@ Rename, Plot name, and Keys have shipped.
 Side-chat dispatch. One chat per item. Start a wave when the previous wave has committed. Code files do not overlap inside a wave. `docs/SPEC.md` and `docs/md/composer.md` do: merge them.
 
 1. **Lock** and **Last fire** — shipped
-2. **Multi-select** and **Export** — Export shipped
+2. **Multi-select** and **Export** — shipped
 3. **Opacity** and **Solo audio**
 4. **Play**
 5. **Paste**
@@ -197,7 +197,7 @@ Rejected. Do not bring these back:
 
 ## Multi-select
 
-Decided. Not built.
+Shipped.
 
 `sel` in `web/composer/app.js` is one id or null. A click sets it. Escape clears it after Rename, a menu, a dialog, the text editor, and Hints. The plot draws one name, and only for `sel`. SPEC already says a later multi-select shows each selected slot's name. Nudge, Trash, Group, Ungroup, Duplicate, and Rename assume one slot. One undo step (`dropRedo`).
 
