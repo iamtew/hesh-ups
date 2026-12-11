@@ -3601,3 +3601,31 @@ func TestTimeLeft(t *testing.T) {
 		t.Fatal("snapshot restarts the full duration", left)
 	}
 }
+
+func TestLayerFind(t *testing.T) {
+	html := mustRead(t, "web/composer/index.html")
+	find := strings.Index(html, `id="layer-find"`)
+	list := strings.Index(html, `id="layer-list"`)
+	if find < 0 || list < find || !strings.Contains(html[find-40:find], "Find") {
+		t.Fatal("layer-list Find field")
+	}
+	if !strings.Contains(html, `id="emote-find"`) {
+		t.Fatal("emotes Find")
+	}
+	js := mustRead(t, "web/composer/app.js")
+	start := strings.Index(js, "function layerHit(")
+	end := strings.Index(js, "function layerListed(")
+	if start < 0 || end < start {
+		t.Fatal("layer filter")
+	}
+	hit := js[start:end]
+	if !strings.Contains(hit, "s.label") || !strings.Contains(hit, "s.id") {
+		t.Fatal("filter reads label and id")
+	}
+	if !strings.Contains(js, `addEventListener("input", applyLayerFind)`) || !strings.Contains(js, "if (layerQuery()) return;") {
+		t.Fatal("find rebuilds the plot or reorders hidden rows")
+	}
+	if strings.Contains(mustRead(t, "web/triggers/index.html"), "layer-find") {
+		t.Fatal("triggers layer find")
+	}
+}

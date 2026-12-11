@@ -14,7 +14,7 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 4. **Play** — shipped
 5. **Paste** — shipped
 6. **Time left** — shipped
-7. **Find**
+7. **Find** — shipped
 
 **Lock** before **Multi-select** so nudge and Trash skip a locked slot in that same pass. **Opacity** before **Play** so the plot fill already has solidity. **Last fire** before **Solo audio** so both can edit `show` in that order. **Export** and **Solo audio** before **Find** so the file menu and Settings are in `index.html` before the layer field.
 
@@ -99,13 +99,13 @@ Rejected. Do not bring these back:
 
 ## Find
 
-Decided. Not built.
+Shipped.
 
 The layer list is every slot on this overlay (`web/composer/app.js`, the list of `.row`). Settings → Emotes already has **Find** for that grid. The plot draws every enabled slot. Selection is `sel`.
 
 **Find** filters the layer list. Same word as Emotes.
 
-- A text field at the top of the layer list. Rows whose label and id do not contain the text are hidden. Clear the field and the full list is back.
+- A text field at the top of the layer list. Rows whose label and id do not contain the text are hidden. Clear the field and the full list is back. While the field has text, a row drag does not reorder. The row being renamed stays visible.
 - The plot does not hide. A hidden row can stay selected. Fire, Update, and Stop stay on the selection.
 - This window only. Not a setting, not the database. Not on Triggers.
 

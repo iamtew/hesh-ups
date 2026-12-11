@@ -1418,6 +1418,40 @@
     return state.slots.filter(function (c) { return c.parent_id === id; }).sort(function (a, b) { return b.z - a.z; });
   }
 
+  function layerQuery() {
+    var el = document.getElementById("layer-find");
+    return el ? el.value.trim().toLowerCase() : "";
+  }
+
+  function layerHit(s, q) {
+    return String(s.label || "").toLowerCase().indexOf(q) >= 0 || String(s.id || "").toLowerCase().indexOf(q) >= 0;
+  }
+
+  // A group stays when a member matches, so that row is still reachable.
+  // The row being renamed stays too, or F2 on a hidden selection has nothing to edit.
+  function layerListed(s, q) {
+    if (!q || layerHit(s, q)) return true;
+    if (rename && rename.id === s.id) return true;
+    var renaming = rename && slotById(rename.id);
+    if (renaming && renaming.parent_id === s.id) return true;
+    return s.media_kind === "group" && membersOf(s.id).some(function (c) { return layerHit(c, q); });
+  }
+
+  function applyLayerFind() {
+    var q = layerQuery();
+    var tops = list.querySelectorAll(":scope > li");
+    for (var i = 0; i < tops.length; i++) {
+      var li = tops[i];
+      var s = slotById(li.dataset.id);
+      li.hidden = !(!q || !s || layerListed(s, q));
+      var kids = li.querySelectorAll(":scope > ul.members > li");
+      for (var k = 0; k < kids.length; k++) {
+        var c = slotById(kids[k].dataset.id);
+        kids[k].hidden = !!(q && c && !layerHit(c, q) && !(rename && rename.id === c.id));
+      }
+    }
+  }
+
   function placeBox(el, s) {
     if (burstSlot(s) && !s.parent_id) {
       el.style.left = (s.x / state.canvas.w * 100) + "%";
@@ -2613,6 +2647,7 @@
     var ordered = state.slots.filter(function (s) { return !s.parent_id; }).sort(function (a, b) { return b.z - a.z; });
     list.innerHTML = "";
     ordered.forEach(function (s) { list.appendChild(layerRow(s)); });
+    applyLayerFind();
     boxes.innerHTML = "";
     ordered.forEach(function (s) { addBox(s, boxes); });
     if (rename && slotById(rename.id) && sel === rename.id) {
@@ -3794,6 +3829,8 @@
     var id = row.parentElement.dataset.id;
     if (!id) return;
     if (e.shiftKey) return;
+    // Hidden siblings still have a z. Reordering the visible rows would bury the slot among them.
+    if (layerQuery()) return;
     layerDrag = { id: id, x: e.clientX, y: e.clientY, on: false };
     layerDragMoved = false;
     onlySel(id);
@@ -4208,6 +4245,7 @@
     alignBar.appendChild(b);
   });
   document.querySelector(".layers-head").insertAdjacentElement("afterend", alignBar);
+  document.getElementById("layer-find").addEventListener("input", applyLayerFind);
 
   function openSurface(surface) {
     var body = { surface: surface };
