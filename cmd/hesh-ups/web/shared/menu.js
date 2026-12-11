@@ -319,7 +319,8 @@
   document.getElementById("file-col-export").addEventListener("click", function () {
     hideMenu();
     var id = activeCollection.id;
-    var name = (activeCollection.label || "collection") + ".hesh";
+    var name = String(activeCollection.label || "collection").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "collection";
+    name += ".hesh";
     var picked = window.showSaveFilePicker
       ? window.showSaveFilePicker({ suggestedName: name })
       : Promise.resolve(null);
@@ -333,10 +334,11 @@
             });
           }
           var a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
+          var url = URL.createObjectURL(blob);
+          a.href = url;
           a.download = name;
           a.click();
-          URL.revokeObjectURL(a.href);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         });
       });
     }).catch(function (err) {
