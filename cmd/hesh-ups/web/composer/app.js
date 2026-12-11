@@ -4683,7 +4683,10 @@
       else sessionStorage.removeItem("hesh-ups-hints");
     } catch (err) { /* private mode */ }
     var b = document.getElementById("hints");
-    if (b) b.setAttribute("aria-pressed", hintsOn ? "true" : "false");
+    if (b) {
+      b.setAttribute("aria-pressed", hintsOn ? "true" : "false");
+      b.classList.toggle("sel", hintsOn);
+    }
     var leg = document.getElementById("plot-legend");
     if (leg) leg.hidden = !hintsOn;
     if (!hintsOn) hideHouseTip();

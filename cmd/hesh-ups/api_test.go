@@ -2408,7 +2408,7 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if press < 0 || !strings.Contains(comp[press:press+180], "closeSlotMenu()") || !strings.Contains(comp[press:press+180], "slotMenu.contains(e.target)") {
 		t.Fatal("a press outside the slot menu closes it before the plot rebuilds")
 	}
-	if !strings.Contains(html, `id="hints"`) || !strings.Contains(html, "> Hints") || !strings.Contains(html, `id="plot-legend"`) || !strings.Contains(comp, "hesh-ups-hints") || !strings.Contains(comp, "house-tip") || !strings.Contains(composerCSS, "#house-tip") {
+	if !strings.Contains(html, `id="hints"`) || !strings.Contains(html, `aria-label="Hints"`) || !strings.Contains(html, `icons.svg#tabler-question-mark`) || strings.Contains(html, `</svg> Hints`) || !strings.Contains(html, `id="plot-legend"`) || !strings.Contains(comp, "hesh-ups-hints") || !strings.Contains(comp, `b.classList.toggle("sel", hintsOn)`) || !strings.Contains(comp, "house-tip") || !strings.Contains(composerCSS, "#house-tip") {
 		t.Fatal("composer Hints and house tip")
 	}
 	gridAt := strings.Index(html, `id="grid-toggles"`)

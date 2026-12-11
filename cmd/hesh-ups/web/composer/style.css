@@ -87,11 +87,7 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #grid-toggles label, #grid-toggles .grid-label { display: flex; align-items: center; gap: 6px; margin: 0; }
 #grid-toggles label { cursor: pointer; }
-#bar #hints {
-  margin-left: auto;
-  background: transparent; border-color: transparent; color: var(--muted); padding: 0 2px;
-}
-#hints[aria-pressed="true"] { color: var(--accent); border-color: transparent; }
+#bar #hints { margin-left: auto; }
 #obs-pill { border-radius: 999px; }
 #obs-pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 6px #e5484d; }
 #obs-pill.up .dot { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
