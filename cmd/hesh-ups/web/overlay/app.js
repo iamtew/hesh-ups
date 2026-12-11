@@ -229,7 +229,10 @@
     n.setAttribute("data-motion", mot);
     n.setAttribute("data-from", edge);
     n.style.setProperty("--motion-ms", ms + "ms");
-    n.style.setProperty("--op", solid(lk));
+    // Opacity on an ancestor blanks <video> in WebView2 and OBS. The slot stays
+    // fully solid; the video element carries the number.
+    var kind = n.getAttribute("data-kind");
+    n.style.setProperty("--op", kind === "video" || kind === "audio" ? "1" : solid(lk));
   }
 
   function solid(look) {
@@ -249,6 +252,22 @@
     if (on) {
       n._look = meta.look || n._look;
       applyMotion(n, n._look, "in");
+      if (meta.media_kind === "video") {
+        var vid = n.querySelector(":scope > video");
+        if (vid) vid.style.opacity = solid(n._look);
+      }
+      if (meta.media_kind === "group") {
+        Array.prototype.forEach.call(n.children, function (child) {
+          if (!child.classList || !child.classList.contains("member")) return;
+          var m = slots[child.getAttribute("data-id")];
+          if (!m) return;
+          child.style.opacity = m.media_kind === "video" ? "1" : solid(m.look);
+          if (m.media_kind === "video") {
+            var mv = child.querySelector("video");
+            if (mv) mv.style.opacity = solid(m.look);
+          }
+        });
+      }
     }
     if (meta.media_kind === "confetti" || (meta.media_kind === "emote" && (meta.look || {}).style === "burst")) {
       n.style.left = "0px";
@@ -295,6 +314,7 @@
       el.muted = false;
       el._heshVol = vol;
       el.volume = vol;
+      if (kind === "video") el.style.opacity = solid(msg.look);
       el.src = (msg.media_url || "") + (msg.seq != null ? "?s=" + msg.seq : "");
       if (msg.playback === "loop") el.loop = true;
       if (msg.playback !== "loop") {
@@ -457,7 +477,7 @@
         child.style.width = (m.w || 32) + "px";
         child.style.height = (m.h || 32) + "px";
         child.style.zIndex = String(m.z || 0);
-        child.style.opacity = solid(m.look);
+        child.style.opacity = m.media_kind === "video" ? "1" : solid(m.look);
         var ended = null;
         if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop" && !holdClock(msg)) {
           ended = function () {
@@ -520,6 +540,7 @@
       if (el && el.getAttribute("src") === next) {
         el._heshVol = vol;
         el.volume = vol;
+        if (kind === "video") el.style.opacity = solid(msg.look);
         return;
       }
       host.querySelectorAll("video, audio").forEach(function (m) {
@@ -544,7 +565,7 @@
     }
     var kind = msg.media_kind;
     n.setAttribute("data-kind", kind || "");
-    n.style.setProperty("--op", solid(msg.look));
+    n.style.setProperty("--op", kind === "video" || kind === "audio" ? "1" : solid(msg.look));
     if (kind === "confetti" || kind === "emote") return;
     if (kind === "group") {
       var once = 0;
@@ -576,7 +597,7 @@
         child.style.width = (m.w || 32) + "px";
         child.style.height = (m.h || 32) + "px";
         child.style.zIndex = String(m.z || 0);
-        child.style.opacity = solid(m.look);
+        child.style.opacity = m.media_kind === "video" ? "1" : solid(m.look);
         var ended = null;
         if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop" && !holdClock(msg)) {
           ended = function () {

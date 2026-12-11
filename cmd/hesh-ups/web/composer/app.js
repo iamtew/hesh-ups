@@ -1584,7 +1584,12 @@
       var op = s.look && s.look.opacity != null ? +s.look.opacity : 100;
       if (!(op >= 0)) op = 100;
       if (op > 100) op = 100;
-      fill.style.opacity = String(op / 100);
+      if (s.media_kind === "video") {
+        var vid = fill.querySelector("video");
+        if (vid) vid.style.opacity = String(op / 100);
+      } else {
+        fill.style.opacity = String(op / 100);
+      }
       if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
       fitFill(el, s);
     }

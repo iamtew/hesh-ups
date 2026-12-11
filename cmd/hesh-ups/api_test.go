@@ -3328,7 +3328,8 @@ func TestOpacity(t *testing.T) {
 	if !strings.Contains(js, `sliderRow("f-opacity", "Opacity"`) || !strings.Contains(js, "fill.style.opacity") {
 		t.Fatal("composer opacity")
 	}
-	if !strings.Contains(mustRead(t, "web/overlay/app.js"), `setProperty("--op"`) || !strings.Contains(mustRead(t, "web/overlay/style.css"), "var(--op, 1)") {
+	ov := mustRead(t, "web/overlay/app.js")
+	if !strings.Contains(ov, `setProperty("--op"`) || !strings.Contains(mustRead(t, "web/overlay/style.css"), "var(--op, 1)") || !strings.Contains(ov, "el.style.opacity = solid(msg.look)") {
 		t.Fatal("overlay opacity")
 	}
 }
