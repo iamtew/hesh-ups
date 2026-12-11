@@ -8,6 +8,7 @@
   var list = document.getElementById("list");
   var empty = document.getElementById("empty");
   var lastFire = document.getElementById("last-fire");
+  var lastFireKey = "";
 
   function icon(name) {
     return '<svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-' + name + '"></use></svg>';
@@ -180,6 +181,12 @@
     var rows = (events || []).filter(function (e) {
       return e && e.result === "ok" && (e.action === "show" || e.action === "update");
     });
+    var key = rows.map(function (e) {
+      var slot = byId[e.slot_id];
+      return [e.id, e.action, e.slot_id, (slot && slot.label) || "", slot ? "1" : "0", e.detail].join("\t");
+    }).join("\n");
+    if (key === lastFireKey) return;
+    lastFireKey = key;
     lastFire.innerHTML = "";
     if (!rows.length) return;
     var h = document.createElement("h2");

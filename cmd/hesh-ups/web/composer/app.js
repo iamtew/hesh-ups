@@ -402,6 +402,19 @@
     if (!g || g.media_kind !== "group" || isLocked(g)) return [];
     var kids = membersOf(id);
     if (!kids.length) return [];
+    if (kids.some(isLocked)) {
+      // A locked member keeps its x,y, so the group origin stays too.
+      var farX = 1, farY = 1;
+      kids.forEach(function (c) {
+        var rx = Math.round(c.x + c.w), ry = Math.round(c.y + c.h);
+        if (rx > farX) farX = rx;
+        if (ry > farY) farY = ry;
+      });
+      if (g.w === farX && g.h === farY) return [];
+      g.w = farX;
+      g.h = farY;
+      return [g];
+    }
     var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     kids.forEach(function (c) {
       var ax = g.x + c.x, ay = g.y + c.y;
@@ -1924,7 +1937,7 @@
 
   function groupSelected() {
     var s = slotById(sel);
-    if (!s || s.parent_id || s.media_kind === "group" || topFx(s.media_kind)) return;
+    if (!s || s.parent_id || s.media_kind === "group" || topFx(s.media_kind) || isLocked(s)) return;
     var before = snapAll();
     var sel0 = sel;
     var label = freshSlotLabel();
@@ -1960,7 +1973,7 @@
 
   function ungroupSelected() {
     var g = slotById(sel);
-    if (!g || g.media_kind !== "group") return;
+    if (!g || g.media_kind !== "group" || isLocked(g) || membersOf(g.id).some(isLocked)) return;
     var kids = membersOf(g.id).map(copySlot);
     var tops = siblingsOf("").filter(function (c) { return c.id !== g.id; });
     var at = siblingsOf("").findIndex(function (c) { return c.id === g.id; });
@@ -2299,8 +2312,8 @@
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
     if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || "")) && !(renameHad && rename && rename.id === sel)) paintInspector();
     var cur = slotById(sel);
-    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind);
-    document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group";
+    document.getElementById("group-slot").disabled = !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind) || isLocked(cur);
+    document.getElementById("ungroup-slot").disabled = !cur || cur.media_kind !== "group" || isLocked(cur) || membersOf(cur.id).some(isLocked);
     document.getElementById("dup-slot").disabled = !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur || isLocked(cur);
     var on = !!cur;
@@ -4351,7 +4364,7 @@
       return;
     }
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-    if (!slotById(sel) || drag) return;
+    if (!slotById(sel) || drag || isLocked(slotById(sel))) return;
     e.preventDefault();
     if (!nudgeDirty) {
       nudgeBefore = snapAll();

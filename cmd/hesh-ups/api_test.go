@@ -3101,6 +3101,33 @@ func TestLastFireDetail(t *testing.T) {
 	}
 }
 
+func TestLockedGroupKind(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "volume": 100, "enabled": true, "locked": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100,
+		"enabled": true, "locked": true,
+	})
+	if res.StatusCode != 409 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	for _, raw := range st["slots"].([]any) {
+		m := raw.(map[string]any)
+		if m["id"] == "box" && m["media_kind"] != "group" {
+			t.Fatal(m["media_kind"])
+		}
+	}
+}
+
 func TestPlacementLock(t *testing.T) {
 	s, ts := testSrv(t)
 	putLogo(t, s, ts)
@@ -3148,6 +3175,10 @@ func TestPlacementLock(t *testing.T) {
 	if !strings.Contains(nudge, "isLocked") {
 		t.Fatal("nudge")
 	}
+	arrow := strings.Index(js, `e.key !== "ArrowLeft"`)
+	if !strings.Contains(js[arrow:arrow+240], "isLocked(slotById(sel))") {
+		t.Fatal("arrow key still saves a locked slot")
+	}
 	drag := js[strings.Index(js, `boxes.addEventListener("pointerdown"`):strings.Index(js, `boxes.addEventListener("pointermove"`)]
 	if !strings.Contains(drag, "isLocked") {
 		t.Fatal("drag")
@@ -3159,5 +3190,15 @@ func TestPlacementLock(t *testing.T) {
 	handles := js[boxAt : boxAt+strings.Index(js[boxAt:], "var ordered")]
 	if !strings.Contains(handles, "!isLocked(s)") {
 		t.Fatal("resize")
+	}
+	refit := js[strings.Index(js, "function refitGroup"):strings.Index(js, "function placeGroup")]
+	if !strings.Contains(refit, "kids.some(isLocked)") {
+		t.Fatal("refit moves a locked member")
+	}
+	if !strings.Contains(js, "topFx(s.media_kind) || isLocked(s)") {
+		t.Fatal("group on a locked slot")
+	}
+	if !strings.Contains(js, "isLocked(g) || membersOf(g.id).some(isLocked)") {
+		t.Fatal("ungroup a locked box")
 	}
 }

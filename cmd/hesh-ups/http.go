@@ -689,6 +689,10 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	old, had := s.slotContent(id)
+	if had && old.MediaKind == "group" && sl.MediaKind != "group" && s.placementLocked(id) {
+		writeErr(w, 409, "locked", "Locked")
+		return
+	}
 	if err := s.upsertSlot(sl); err != nil {
 		if errors.Is(err, errLocked) {
 			writeErr(w, 409, "locked", "Locked")
