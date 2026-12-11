@@ -2398,6 +2398,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "activeElement !== sp") || !strings.Contains(comp, "e.detail > 1") || !strings.Contains(comp, "eatRowClick") {
 		t.Fatal("rename keeps a cleared label, does not arm a drag on the second click, and does not toggle the eye twice")
 	}
+	finishRename := comp[strings.Index(comp, "function finishLayerRename"):strings.Index(comp, "function endLayerRename")]
+	typedAt := strings.Index(finishRename, "s.label = job.typed")
+	formAt := strings.Index(finishRename, "withForm")
+	if typedAt < 0 || formAt < 0 || typedAt > formAt {
+		t.Fatal("layer rename must store the typed label before the id ask repaints")
+	}
 	if !strings.Contains(html, `id="slot-menu"`) || !strings.Contains(composerCSS, "#slot-menu") || !strings.Contains(comp, `openSlotMenu`) || !strings.Contains(comp, `"Hide"`) || !strings.Contains(comp, `"Add slot"`) {
 		t.Fatal("layer row and plot open a compact slot menu")
 	}

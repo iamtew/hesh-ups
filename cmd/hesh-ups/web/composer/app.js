@@ -2458,6 +2458,10 @@
       return;
     }
     lab.value = job.typed;
+    // The id ask is async. endLayerRename repaints the inspector from the slot
+    // before readForm runs, so the typed label has to be on the slot or the
+    // save keeps the old label with the new id.
+    s.label = job.typed;
     withForm(s, function (body) {
       s.label = body.label;
       return persist(s, body).catch(function () { return load(); });
