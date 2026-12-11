@@ -1068,6 +1068,125 @@
     }).catch(function () { setStatus("Upload failed"); });
   }
 
+  function pictureExt(file) {
+    var t = (file && file.type) || "";
+    if (t === "image/png") return ".png";
+    if (t === "image/jpeg" || t === "image/jpg") return ".jpg";
+    if (t === "image/webp") return ".webp";
+    if (t === "image/gif") return ".gif";
+    var n = String((file && file.name) || "").toLowerCase();
+    if (/\.png$/.test(n)) return ".png";
+    if (/\.jpe?g$/.test(n)) return ".jpg";
+    if (/\.webp$/.test(n)) return ".webp";
+    if (/\.gif$/.test(n)) return ".gif";
+    return "";
+  }
+
+  function isClipAV(file) {
+    var t = (file && file.type) || "";
+    if (t.indexOf("video/") === 0 || t.indexOf("audio/") === 0) return true;
+    return /\.(mp4|webm|mp3|wav|ogg)$/.test(String((file && file.name) || "").toLowerCase());
+  }
+
+  // A picture only. Video, audio, a URL, or text is not a picture.
+  function clipboardPicture(cd) {
+    if (!cd) return null;
+    // A copied link often carries a thumbnail. That is a URL, not a picture to store.
+    var types = cd.types;
+    if (types && [].indexOf.call(types, "text/uri-list") >= 0) return null;
+    if (cd.items) {
+      for (var u = 0; u < cd.items.length; u++) {
+        if (cd.items[u].type === "text/uri-list") return null;
+      }
+    }
+    function pick(list) {
+      for (var k = 0; k < list.length; k++) if (isClipAV(list[k])) return "av";
+      for (var n = 0; n < list.length; n++) if (pictureExt(list[n])) return list[n];
+      return null;
+    }
+    var list = [];
+    if (cd.files) {
+      for (var i = 0; i < cd.files.length; i++) list.push(cd.files[i]);
+    }
+    var found = pick(list);
+    if (found === "av") return null;
+    if (found) return found;
+    // files can be a dummy entry while the picture sits on items.
+    if (cd.items) {
+      for (var j = 0; j < cd.items.length; j++) {
+        var it = cd.items[j];
+        if (it.kind !== "file") continue;
+        var got = it.getAsFile();
+        if (got) list.push(got);
+      }
+    }
+    found = pick(list);
+    if (found === "av" || !found) return null;
+    return found;
+  }
+
+  // Server keeps the basename and the extension. A clipboard name is often "blob" or has a space.
+  function pasteUploadName(file) {
+    var ext = pictureExt(file);
+    if (!ext) return "paste.png";
+    var base = String(file.name || "").replace(/^.*[\\/]/, "");
+    var lower = base.toLowerCase();
+    var known = lower.endsWith(ext) || (ext === ".jpg" && lower.endsWith(".jpeg"));
+    if (known && /^[A-Za-z0-9._-]+$/.test(base)) return base;
+    return "paste" + ext;
+  }
+
+  // One paste at a time. The target is the selection at Ctrl+V, not whatever is selected when the upload returns.
+  var pasteQueue = Promise.resolve();
+
+  function dropFresh(id) {
+    return fetch("/api/slots/" + encodeURIComponent(id) + overlayQuery(), { method: "DELETE" }).then(function () {
+      return load();
+    }, function () {}).catch(function () {});
+  }
+
+  // Paste. One image or gif keeps the file. Any other selection adds an image slot first.
+  function pastePicture(file) {
+    if (!file) return;
+    var s = slotById(sel);
+    var target = selectedIds().length < 2 && s && (s.media_kind === "image" || s.media_kind === "gif") ? s.id : "";
+    var nest = target ? null : addParent();
+    var run = pasteQueue.then(function () {
+      var ready = target ? Promise.resolve(target) : addSlot("image", nest);
+      return ready.then(function (id) {
+        if (!id) return;
+        var cur = slotById(id);
+        if (!cur || !(cur.media_kind === "image" || cur.media_kind === "gif")) {
+          if (!target) return dropFresh(id);
+          return;
+        }
+        var fd = new FormData();
+        fd.append("file", file, pasteUploadName(file));
+        return fetch("/api/media", { method: "POST", body: fd }).then(function (r) {
+          if (!r.ok) return errMsg(r).then(function (msg) {
+            setStatus(msg);
+            if (!target) return dropFresh(id);
+          });
+          return r.json().then(function (m) {
+            var slot = slotById(id);
+            if (!m.path || !slot || !(slot.media_kind === "image" || slot.media_kind === "gif")) {
+              setStatus("Upload failed");
+              if (!target) return dropFresh(id);
+              return;
+            }
+            return assignMedia(slot, m.path, m.kind).catch(function () {
+              if (!target) return dropFresh(id);
+            });
+          });
+        }).catch(function () {
+          setStatus("Upload failed");
+          if (!target) return dropFresh(id);
+        });
+      });
+    }).catch(function () { setStatus("Upload failed"); });
+    pasteQueue = run.then(function () {}, function () {});
+  }
+
   function resetLookKnobs(s) {
     var look = s.look || {};
     look.font = "inter";
@@ -3931,10 +4050,11 @@
     }).catch(function () { setStatus("Add failed"); });
   }
 
-  function addSlot(kind) {
+  function addSlot(kind, nest) {
     closeAdd();
-    if (topFx(kind) && addParent()) return;
-    var parent = topFx(kind) ? null : addParent();
+    // A passed nest (including null) is the parent from the click that asked. Omitted keeps addParent().
+    var parent = arguments.length < 2 ? (topFx(kind) ? null : addParent()) : nest;
+    if (topFx(kind) && parent) return Promise.resolve(null);
     var label = freshSlotLabel();
     var id, x, y, w, h, z, parentId, dur;
     if (parent) {
@@ -3956,7 +4076,7 @@
       parentId = "";
       dur = DEFAULT_DURATION_MS;
     }
-    fetch("/api/slots/" + id, {
+    return fetch("/api/slots/" + id, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -3970,10 +4090,10 @@
         collection_id: state.collection && state.collection.id,
       }),
     }).then(function (r) {
-      if (!r.ok) return errMsg(r).then(setStatus);
+      if (!r.ok) return errMsg(r).then(function (msg) { setStatus(msg); return null; });
       onlySel(id);
       dropRedo();
-      return load();
+      return load().then(function () { return id; });
     });
   }
 
@@ -4584,6 +4704,14 @@
     var sb = document.getElementById("sb-overlay");
     escapeHadShell = (!!ask && !ask.hidden) || (!!settings && !settings.hidden) || (!!sb && !sb.hidden);
   }, true);
+
+  document.addEventListener("paste", function (e) {
+    if (typingTarget(e) || deskDialogOpen() || rename) return;
+    var file = clipboardPicture(e.clipboardData);
+    if (!file) return;
+    e.preventDefault();
+    pastePicture(file);
+  });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && rename && !e.isComposing) {

@@ -86,6 +86,7 @@ File menu **Help** still opens this page. **Hints** on the canvas row shows name
 | --- | --- | --- | --- |
 | Save | Ctrl+S | Layers. In the text editor it saves and stays | Writes the slot. |
 | Duplicate | Ctrl+D | Layers header, when that button is enabled | Copies this slot onto this overlay. |
+| Paste | Ctrl+V | Not in a field | Puts a picture from the clipboard on the selected image or gif, or adds an image slot. |
 | Undo | Ctrl+Z | Not in a field. One layout step. A reload forgets it | Puts the last layout edit back. |
 | Redo | Ctrl+Y | Not in a field. One layout step | Applies that layout edit again. |
 | Trash | Delete | Layers header. Backspace does the same | Takes this slot off this overlay. |

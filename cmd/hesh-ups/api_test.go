@@ -2558,6 +2558,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "uploadPickedFile") || !strings.Contains(comp, "dragover") {
 		t.Fatal("composer file row must pick or drop")
 	}
+	pasteAt := strings.Index(comp, "function pastePicture(")
+	pasteEnd := strings.Index(comp, "function resetLookKnobs(")
+	if pasteAt < 0 || pasteEnd < pasteAt {
+		t.Fatal("Paste")
+	}
+	pasteFn := comp[pasteAt:pasteEnd]
+	if !strings.Contains(pasteFn, `"/api/media"`) || !strings.Contains(pasteFn, `addSlot("image"`) || !strings.Contains(pasteFn, `media_kind === "image"`) || !strings.Contains(pasteFn, `media_kind === "gif"`) {
+		t.Fatal("Paste posts /api/media and adds an image slot when the selection is not an image or gif")
+	}
+	if !strings.Contains(comp, "clipboardPicture") || !strings.Contains(comp, `typingTarget(e) || deskDialogOpen() || rename`) {
+		t.Fatal("Paste reads a picture and leaves a focused field alone")
+	}
 	slotSec := strings.Index(comp, `inspSec("slot", "Slot"`)
 	nextSec := strings.Index(comp[slotSec+1:], `inspSec(`)
 	slotBody := ""

@@ -12,7 +12,7 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 2. **Multi-select** and **Export** — shipped
 3. **Opacity** and **Solo audio** — shipped
 4. **Play** — shipped
-5. **Paste**
+5. **Paste** — shipped
 6. **Time left**
 7. **Find**
 
@@ -147,7 +147,7 @@ Rejected. Do not bring these back:
 
 ## Paste
 
-Decided. Not built.
+Shipped.
 
 `uploadPickedFile` in `web/composer/app.js` POSTs the file to `POST /api/media` (`handleUpload`) and calls `assignMedia` on `sel`. It returns without uploading when nothing is selected. Drop only hits `.file-drop`. `addSlot("image")` creates an image slot. Clipboard today is `navigator.clipboard.writeText` for copy URLs.
 
