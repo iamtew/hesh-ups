@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"database/sql"
@@ -3200,5 +3201,79 @@ func TestPlacementLock(t *testing.T) {
 	}
 	if !strings.Contains(js, "isLocked(g) || membersOf(g.id).some(isLocked)") {
 		t.Fatal("ungroup a locked box")
+	}
+}
+
+func TestExportImportCollection(t *testing.T) {
+	s, ts := testSrv(t)
+	putLogo(t, s, ts)
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "spare.png"), png1x1, 0644); err != nil {
+		t.Fatal(err)
+	}
+	var n0 int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM collections`).Scan(&n0); err != nil {
+		t.Fatal(err)
+	}
+	res, b := doJSON(t, "POST", ts+"/api/collections/import", "nope")
+	if res.StatusCode != 400 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM collections`).Scan(&n); err != nil || n != n0 {
+		t.Fatal(n, err)
+	}
+	resGet, err := http.Get(ts + "/api/collections/main/export")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zipBytes, _ := io.ReadAll(resGet.Body)
+	resGet.Body.Close()
+	if resGet.StatusCode != 200 {
+		t.Fatal(resGet.StatusCode, string(zipBytes))
+	}
+	zr, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	for _, f := range zr.File {
+		names[f.Name] = true
+	}
+	if !names["collection.json"] || !names["media/logo.png"] || names["media/spare.png"] {
+		t.Fatal(names)
+	}
+	if err := os.Remove(filepath.Join(s.mediaDir, "logo.png")); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodPost, ts+"/api/collections/import", bytes.NewReader(zipBytes))
+	resPost, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resPost.Body)
+	resPost.Body.Close()
+	if resPost.StatusCode != 200 {
+		t.Fatal(resPost.StatusCode, string(body))
+	}
+	var imported Collection
+	if json.Unmarshal(body, &imported) != nil || imported.Label != "Main copy" || imported.ID == "" {
+		t.Fatal(string(body))
+	}
+	if s.activeCollection() != "main" {
+		t.Fatal(s.activeCollection())
+	}
+	var path string
+	if err := s.db.QueryRow(`SELECT media_path FROM slots WHERE collection_id=? AND id=?`, imported.ID, "logo").Scan(&path); err != nil || path != "logo.png" {
+		t.Fatal(path, err)
+	}
+	got, err := os.ReadFile(filepath.Join(s.mediaDir, "logo.png"))
+	if err != nil || !bytes.Equal(got, png1x1) {
+		t.Fatal(err)
+	}
+	for _, page := range []string{"web/composer/index.html", "web/triggers/index.html"} {
+		html := mustRead(t, page)
+		if !strings.Contains(html, "file-col-export") || !strings.Contains(html, "> Export") || !strings.Contains(html, "file-col-import") || !strings.Contains(html, "> Import") {
+			t.Fatal(page)
+		}
 	}
 }

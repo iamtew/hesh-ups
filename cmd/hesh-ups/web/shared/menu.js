@@ -316,6 +316,57 @@
   document.getElementById("file-col-dup").addEventListener("click", function () {
     collectionCall("/api/collections/" + encodeURIComponent(activeCollection.id) + "/duplicate", "POST");
   });
+  document.getElementById("file-col-export").addEventListener("click", function () {
+    hideMenu();
+    var id = activeCollection.id;
+    var name = (activeCollection.label || "collection") + ".hesh";
+    var picked = window.showSaveFilePicker
+      ? window.showSaveFilePicker({ suggestedName: name })
+      : Promise.resolve(null);
+    picked.then(function (handle) {
+      return fetch("/api/collections/" + encodeURIComponent(id) + "/export").then(function (r) {
+        if (!r.ok) return r.json().then(function (e) { throw new Error((e && e.message) || "Export failed"); });
+        return r.blob().then(function (blob) {
+          if (handle) {
+            return handle.createWritable().then(function (w) {
+              return w.write(blob).then(function () { return w.close(); });
+            });
+          }
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = name;
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+      });
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") return;
+      note(err.message || "Export failed");
+    });
+  });
+  var importFile = document.createElement("input");
+  importFile.type = "file";
+  importFile.accept = ".hesh,.zip";
+  importFile.hidden = true;
+  document.body.appendChild(importFile);
+  document.getElementById("file-col-import").addEventListener("click", function () {
+    hideMenu();
+    importFile.value = "";
+    importFile.click();
+  });
+  importFile.addEventListener("change", function () {
+    var f = importFile.files && importFile.files[0];
+    if (!f) return;
+    fetch("/api/collections/import", { method: "POST", body: f }).then(function (r) {
+      if (!r.ok) return r.json().then(function (e) { throw new Error((e && e.message) || "Import failed"); });
+      return r.json();
+    }).then(function (c) {
+      note("Imported " + ((c && c.label) || "collection"));
+      if (window.heshReload) return window.heshReload();
+    }).catch(function (err) {
+      note(err.message || "Import failed");
+    });
+  });
   document.getElementById("file-col-rename").addEventListener("click", function () {
     hideMenu();
     window.heshAsk({

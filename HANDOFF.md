@@ -9,7 +9,7 @@ Rename, Plot name, and Keys have shipped.
 Side-chat dispatch. One chat per item. Start a wave when the previous wave has committed. Code files do not overlap inside a wave. `docs/SPEC.md` and `docs/md/composer.md` do: merge them.
 
 1. **Lock** and **Last fire** — shipped
-2. **Multi-select** and **Export**
+2. **Multi-select** and **Export** — Export shipped
 3. **Opacity** and **Solo audio**
 4. **Play**
 5. **Paste**
@@ -49,7 +49,7 @@ Rejected. Do not bring these back:
 
 ## Export collection
 
-Decided. Not built.
+Shipped.
 
 `POST /api/collections/{id}/duplicate` (`duplicateCollection` in `collections.go`) copies slots, placements, canvas, and the OBS scene collection lock into a new collection and does not activate. The file menu row is **Duplicate collection** (`file-col-dup` in `web/composer/index.html` and `web/triggers/index.html`). Media files live in `media/` next to the DB and are shared by every collection. Paths on the slot are relative.
 

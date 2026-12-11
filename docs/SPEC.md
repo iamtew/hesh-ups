@@ -492,6 +492,10 @@ Implementer: freeze Fetch URL field names in `cmd/hesh-ups/testdata/streamerbot/
 
 `POST /api/collections/{id}/duplicate` — copy every slot (same slot ids, shared media paths), the canvas, and the OBS scene collection lock into `{label} copy`, then `{label} copy 2`. Not activated.
 
+`GET /api/collections/{id}/export` — one `.hesh` zip of that collection: slots, overlays, placements, and the media files those slots reference. Not the rest of `media/`. Unknown → `404` `unknown_collection`.
+
+`POST /api/collections/import` — body is that zip. Adds a collection and does not activate. A taken label uses the duplicate suffix (`copy`, then `copy 2`). Bad or truncated file → `400` `invalid_collection`, nothing written.
+
 `POST /api/collections/{id}/activate` — Stop all, set active, copy that canvas into `canvas_w` / `canvas_h`, broadcast overlay config. Already active does not stop. Unknown → `404` `unknown_collection`.
 
 `DELETE /api/collections/{id}` — delete that collection and its slots. Media files stay. The last collection is `400` `invalid_collection` (`last collection`). Deleting the one that is on switches to the next collection in the list first (Stop all, that canvas), then deletes. A missing `active_collection` on startup is pointed at the first collection, and its sticky rows are dropped.

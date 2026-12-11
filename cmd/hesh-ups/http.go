@@ -164,6 +164,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/collections", s.handleCollections)
 	mux.HandleFunc("PUT /api/collections/{id}", s.handlePutCollection)
 	mux.HandleFunc("POST /api/collections/{id}/duplicate", s.handleDuplicateCollection)
+	mux.HandleFunc("GET /api/collections/{id}/export", s.handleExportCollection)
+	mux.HandleFunc("POST /api/collections/import", s.handleImportCollection)
 	mux.HandleFunc("POST /api/collections/{id}/activate", s.handleActivateCollection)
 	mux.HandleFunc("DELETE /api/collections/{id}", s.handleDeleteCollection)
 	mux.HandleFunc("GET /api/youtube", s.handleYouTube)

@@ -4,7 +4,7 @@ Open it from the tray while you are live: click **Triggers**. The brand menu is 
 
 This is the list of every top-level slot in the collection that is on. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here. When the list is empty, **Composer** opens that window. Open **Streamer.bot import** on this bar so Streamer.bot can Fire and Stop. See [Streamer.bot](streamerbot.md). **Copy fire URL** is the fallback.
 
-**Collection** on the bar is that set. Picking another name runs **Stop all**, then this list is the other set. If a popup is on air, it asks in the app first. Delete collection asks too. The same trigger name can exist in two collections; Fire hits the one that is on. The brand menu matches Composer: **New collection**, **Duplicate collection**, **Rename collection**, **Delete collection**. New and Duplicate do not switch. Delete of the one that is on switches to another collection. The last one stays.
+**Collection** on the bar is that set. Picking another name runs **Stop all**, then this list is the other set. If a popup is on air, it asks in the app first. Delete collection asks too. The same trigger name can exist in two collections; Fire hits the one that is on. The brand menu matches Composer: **New collection**, **Duplicate collection**, **Export**, **Import**, **Rename collection**, **Delete collection**. **Export** saves this collection as one file. **Import** adds a collection from that file and does not switch. New and Duplicate do not switch. Delete of the one that is on switches to another collection. The last one stays.
 
 | Control | What it does |
 | --- | --- |

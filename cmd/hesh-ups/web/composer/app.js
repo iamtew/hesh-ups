@@ -4034,6 +4034,8 @@
     "copy-overlay-menu": { name: "Copy overlay URL", key: "", text: "Copies that link." },
     "file-col-new": { name: "New collection", key: "", text: "Asks for a name and adds a collection." },
     "file-col-dup": { name: "Duplicate collection", key: "", text: "Asks for a name and copies this collection." },
+    "file-col-export": { name: "Export", key: "", text: "Saves this collection as one file." },
+    "file-col-import": { name: "Import", key: "", text: "Adds a collection from a file." },
     "file-col-rename": { name: "Rename collection", key: "", text: "Asks for a new name." },
     "file-col-delete": { name: "Delete collection", key: "", text: "Asks, then deletes this collection." },
     "file-ov-new": { name: "New overlay", key: "", text: "Adds an empty overlay at this canvas size." },
