@@ -229,6 +229,14 @@
     n.setAttribute("data-motion", mot);
     n.setAttribute("data-from", edge);
     n.style.setProperty("--motion-ms", ms + "ms");
+    n.style.setProperty("--op", solid(lk));
+  }
+
+  function solid(look) {
+    var n = look && look.opacity != null ? +look.opacity : 100;
+    if (!(n >= 0)) n = 100;
+    if (n > 100) n = 100;
+    return String(n / 100);
   }
 
   function place(id) {
@@ -449,6 +457,7 @@
         child.style.width = (m.w || 32) + "px";
         child.style.height = (m.h || 32) + "px";
         child.style.zIndex = String(m.z || 0);
+        child.style.opacity = solid(m.look);
         var ended = null;
         if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop" && !holdClock(msg)) {
           ended = function () {
@@ -535,6 +544,7 @@
     }
     var kind = msg.media_kind;
     n.setAttribute("data-kind", kind || "");
+    n.style.setProperty("--op", solid(msg.look));
     if (kind === "confetti" || kind === "emote") return;
     if (kind === "group") {
       var once = 0;
@@ -566,6 +576,7 @@
         child.style.width = (m.w || 32) + "px";
         child.style.height = (m.h || 32) + "px";
         child.style.zIndex = String(m.z || 0);
+        child.style.opacity = solid(m.look);
         var ended = null;
         if ((m.media_kind === "video" || m.media_kind === "audio") && m.playback !== "loop" && !holdClock(msg)) {
           ended = function () {

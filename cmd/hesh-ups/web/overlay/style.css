@@ -41,7 +41,7 @@ html.is-preview body {
 
 .slot.is-on,
 .slot[data-motion].is-on {
-  opacity: 1;
+  opacity: var(--op, 1);
   transform: none;
 }
 

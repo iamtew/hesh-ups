@@ -38,9 +38,9 @@ Each slot is one kind, chosen when you add it. The panel only shows the controls
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel plus HEX), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
-| **image** / **gif** | A file (pick or drop) under **Media** |
-| **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media** |
+| **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Opacity** (how solid, 0–100; full when unset). **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel plus HEX), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls) |
+| **image** / **gif** | A file (pick or drop) under **Media**, and **Opacity** |
+| **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media**. Video also has **Opacity** |
 | **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
 | **emote** | **Style** Rain or Burst, **Emotes** One / These / All on, **Linger**, Density, Speed, Size. Burst also has Aim and Spread. Pictures come from Settings → **Emotes**. The fire link only fires this slot. |
 

@@ -48,6 +48,8 @@ type Look struct {
 	Linger      bool     `json:"linger,omitempty"`  // emote: stay and settle; default off
 	Faces       string   `json:"faces,omitempty"`   // emote: one | these | all
 	Emotes      []string `json:"emotes,omitempty"`  // emote: set/code, set is channel or global
+	Opacity     int      `json:"opacity,omitempty"` // text, image, gif, video: 0–100; omitted is 100
+	opacitySet  bool
 }
 
 func defaultLook() Look {
@@ -57,6 +59,7 @@ func defaultLook() Look {
 		Align: "center", VAlign: "middle", Fit: "shrink",
 		Motion: "fade", MotionOut: "fade", MotionMS: 200, motionMSSet: true,
 		MotionFrom: "bottom", MotionTo: "bottom",
+		Opacity: 100,
 	}
 }
 
@@ -103,6 +106,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Linger     bool     `json:"linger"`
 		Faces      string   `json:"faces"`
 		Emotes     []string `json:"emotes"`
+		Opacity    *int     `json:"opacity"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
@@ -119,6 +123,12 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 	if r.MotionMS != nil {
 		ms = *r.MotionMS
 	}
+	op := 100
+	opSet := false
+	if r.Opacity != nil {
+		op = *r.Opacity
+		opSet = true
+	}
 	*l = Look{
 		Font: r.Font, FontSize: r.FontSize, FontWeight: r.FontWeight,
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
@@ -128,6 +138,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Primary: r.Primary, Accent: r.Accent,
 		Aim: aim, aimSet: r.Aim != nil, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
 		Style: r.Style, Linger: r.Linger, Faces: r.Faces, Emotes: r.Emotes,
+		Opacity: op, opacitySet: opSet,
 	}.norm()
 	return nil
 }
@@ -138,7 +149,8 @@ func (l Look) empty() bool {
 		l.MotionOut == "" && !l.motionMSSet && l.MotionFrom == "" && l.MotionTo == "" &&
 		l.Primary == "" && l.Accent == "" &&
 		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0 &&
-		l.Style == "" && !l.Linger && l.Faces == "" && len(l.Emotes) == 0
+		l.Style == "" && !l.Linger && l.Faces == "" && len(l.Emotes) == 0 &&
+		!l.opacitySet
 }
 
 func (l Look) norm() Look {
@@ -223,7 +235,25 @@ func (l Look) norm() Look {
 	if len(l.Emotes) > 0 {
 		d.Emotes = append([]string(nil), l.Emotes...)
 	}
+	d.Opacity = 100
+	if l.opacitySet {
+		d.Opacity = l.Opacity
+		if d.Opacity < 0 {
+			d.Opacity = 0
+		}
+		if d.Opacity > 100 {
+			d.Opacity = 100
+		}
+		d.opacitySet = d.Opacity != 100
+	}
 	return d
+}
+
+// stripOpacity drops the knob on kinds that do not use it. Omitted stays fully visible.
+func (l Look) stripOpacity() Look {
+	l.Opacity = 100
+	l.opacitySet = false
+	return l
 }
 
 // confettiLook fills cannon defaults. 0 on spread, density, speed, and size means unset.
@@ -336,6 +366,7 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Linger     bool     `json:"linger,omitempty"`
 		Faces      string   `json:"faces,omitempty"`
 		Emotes     []string `json:"emotes,omitempty"`
+		Opacity    *int     `json:"opacity,omitempty"`
 	}
 	o := lookJSON{
 		Font: l.Font, FontSize: l.FontSize, FontWeight: l.FontWeight,
@@ -349,6 +380,10 @@ func (l Look) MarshalJSON() ([]byte, error) {
 	if l.aimSet {
 		a := l.Aim
 		o.Aim = &a
+	}
+	if l.opacitySet {
+		op := l.Opacity
+		o.Opacity = &op
 	}
 	return json.Marshal(o)
 }

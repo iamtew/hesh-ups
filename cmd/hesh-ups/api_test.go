@@ -3294,3 +3294,41 @@ func TestExportImportCollection(t *testing.T) {
 		}
 	}
 }
+
+func TestOpacity(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/banner", map[string]any{
+		"id": "banner", "label": "Banner", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var saved Slot
+	if json.Unmarshal(b, &saved) != nil || saved.Look.Opacity != 100 || strings.Contains(string(b), `"opacity"`) {
+		t.Fatal("omitted stays fully visible", string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/pic", map[string]any{
+		"id": "pic", "label": "Pic", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "image", "media_path": "", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"opacity": 40},
+	})
+	if res.StatusCode != 200 || json.Unmarshal(b, &saved) != nil || saved.Look.Opacity != 40 || !strings.Contains(string(b), `"opacity":40`) {
+		t.Fatal("image opacity", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
+		"id": "pop", "label": "Pop", "x": 0, "y": 0, "w": 40, "h": 40, "z": 1,
+		"media_kind": "confetti", "playback": "once", "enabled": true,
+		"look": map[string]any{"opacity": 40},
+	})
+	if res.StatusCode != 200 || json.Unmarshal(b, &saved) != nil || saved.Look.Opacity != 100 || strings.Contains(string(b), `"opacity"`) {
+		t.Fatal("confetti drops opacity", res.StatusCode, string(b))
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, `sliderRow("f-opacity", "Opacity"`) || !strings.Contains(js, "fill.style.opacity") {
+		t.Fatal("composer opacity")
+	}
+	if !strings.Contains(mustRead(t, "web/overlay/app.js"), `setProperty("--op"`) || !strings.Contains(mustRead(t, "web/overlay/style.css"), "var(--op, 1)") {
+		t.Fatal("overlay opacity")
+	}
+}

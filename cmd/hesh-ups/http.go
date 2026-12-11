@@ -686,6 +686,9 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	default:
 		sl.Look = sl.Look.stripConfetti().stripEmote()
 	}
+	if sl.MediaKind != "text" && sl.MediaKind != "image" && sl.MediaKind != "gif" && sl.MediaKind != "video" {
+		sl.Look = sl.Look.stripOpacity()
+	}
 	if key, msg := s.validSlot(sl); key != "" {
 		writeErr(w, 400, key, msg)
 		return

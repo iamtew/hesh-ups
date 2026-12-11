@@ -1581,6 +1581,10 @@
         if (theme !== "plain" && fx[theme] && fx[theme].start) fx[theme].start(wrap);
       }
       add(fill);
+      var op = s.look && s.look.opacity != null ? +s.look.opacity : 100;
+      if (!(op >= 0)) op = 100;
+      if (op > 100) op = 100;
+      fill.style.opacity = String(op / 100);
       if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
       fitFill(el, s);
     }
@@ -2658,6 +2662,12 @@
     return fieldRow("File", '<span class="prop-track">' + input + '<span class="file-name">' + esc(path) + "</span></span>", "file-drop");
   }
 
+  function opacityRow(s) {
+    var lk = s.look || {};
+    var n = lk.opacity != null ? lk.opacity : 100;
+    return sliderRow("f-opacity", "Opacity", n, 0, 100, '<span class="unit">%</span>');
+  }
+
   function sliderRow(id, label, value, min, max, unitHtml) {
     return '<label class="prop slider" style="--p:' + sliderPct(value, min, max) + '%">' +
       '<span class="prop-name">' + label + "</span>" +
@@ -2744,7 +2754,8 @@
       }
       html += inspSec("text", "Text",
         '<label class="stack">Text <textarea id="f-text">' + esc(s.text_template || "") + "</textarea></label>" +
-        '<label class="stack">YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>', true);
+        '<label class="stack">YouTube URL or ID <input id="f-youtube" type="text" spellcheck="false" autocomplete="off" placeholder="youtube.com/playlist?list=… or watch?v=…" value="' + esc(s.youtube || "") + '"></label>' +
+        opacityRow(s), true);
       html += inspSec("theme", "Theme",
         menuRow("f-theme", "Theme", themeOpts) +
         themeColors, true);
@@ -2778,6 +2789,7 @@
         ], s.playback || "once") +
           sliderRow("f-vol", "Volume", s.volume, 0, 100, '<span class="unit">%</span>');
       }
+      if (kind === "image" || kind === "gif" || kind === "video") mediaInner += opacityRow(s);
       html += inspSec("media", "Media", mediaInner, true);
     }
     if (kind === "confetti") {
@@ -2939,6 +2951,9 @@
       motion_ms: Math.min(2000, Math.max(0, Math.round(+val("f-motion-ms", prev.motion_ms != null ? prev.motion_ms : 200)) || 0)),
       motion_from: val("f-motion-from", prev.motion_from || "bottom"),
       motion_to: val("f-motion-to", prev.motion_to || "bottom"),
+      opacity: document.getElementById("f-opacity")
+        ? Math.min(100, Math.max(0, Math.round(+val("f-opacity", prev.opacity != null ? prev.opacity : 100))))
+        : undefined,
       mark: (prev.mark && MARKS.indexOf(String(prev.mark).toLowerCase()) >= 0) ? prev.mark : undefined,
       primary: themeColorValue("f-primary", "primary", prev),
       accent: themeColorValue("f-accent", "accent", prev),
@@ -3294,7 +3309,7 @@
       return;
     }
     if (id === "f-label" || id === "f-text" || id === "f-theme" ||
-        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" ||
+        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size") {
       applyInspectorPreview();
     }
@@ -3319,7 +3334,7 @@
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
-      "f-style": 1, "f-faces": 1, "f-linger": 1 };
+      "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1 };
     if (!persistIds[field]) return;
     var s = slotById(sel);
     if (!s) return;
