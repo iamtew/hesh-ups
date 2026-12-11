@@ -2513,6 +2513,15 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if strings.Contains(menu, "window.confirm") || strings.Contains(menu, "window.prompt") || !strings.Contains(menu, "heshAsk") {
 		t.Fatal("name and delete use the in-app dialog")
 	}
+	if strings.Contains(comp, "confirm(") {
+		t.Fatal("composer must not use the browser confirm")
+	}
+	if !strings.Contains(menu, "heshFail") || !strings.Contains(comp, "heshFail") || !strings.Contains(trigJS, "heshFail") {
+		t.Fatal("failures use the in-app dialog")
+	}
+	if !strings.Contains(menu, `okBtn.textContent === "Delete"`) || !strings.Contains(mustRead(t, "web/shared/menu.css"), "#ask-ok.danger") {
+		t.Fatal("Delete uses the danger button")
+	}
 	if !strings.Contains(html, `id="settings-ok"`) || !strings.Contains(html, `id="settings-cancel"`) || !strings.Contains(trig, `id="settings-ok"`) {
 		t.Fatal("settings OK commits and Cancel discards")
 	}

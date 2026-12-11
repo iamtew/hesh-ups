@@ -47,10 +47,17 @@
     if (done) done(val);
   }
 
+  // alert: message, OK only. field: name. Otherwise confirm. Delete is the danger action.
+  function dismissAsk() {
+    finishAsk(askOverlay._alert ? true : null);
+  }
+
   window.heshAsk = function (opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
       if (askOverlay._finish) finishAsk(null);
+      var alertOnly = !!opts.alert && !opts.field;
+      askOverlay._alert = alertOnly;
       document.getElementById("ask-title").textContent = opts.title || "";
       var msg = document.getElementById("ask-msg");
       msg.textContent = opts.message || "";
@@ -59,16 +66,24 @@
       var input = document.getElementById("ask-input");
       field.hidden = !opts.field;
       input.value = opts.field ? (opts.value || "") : "";
-      document.getElementById("ask-ok").textContent = opts.ok || "OK";
+      document.getElementById("ask-cancel").hidden = alertOnly;
+      document.getElementById("ask-x").hidden = alertOnly;
+      var okBtn = document.getElementById("ask-ok");
+      okBtn.textContent = opts.ok || "OK";
+      okBtn.classList.toggle("danger", okBtn.textContent === "Delete");
       askOverlay._finish = resolve;
       askOverlay.hidden = false;
       if (opts.field) {
         input.focus();
         input.select();
       } else {
-        document.getElementById("ask-ok").focus();
+        okBtn.focus();
       }
     });
+  };
+
+  window.heshFail = function (msg) {
+    return window.heshAsk({ title: msg || "Failed", alert: true });
   };
 
   document.getElementById("ask-ok").addEventListener("click", function () {
@@ -77,9 +92,9 @@
     else finishAsk(true);
   });
   document.getElementById("ask-cancel").addEventListener("click", function () { finishAsk(null); });
-  document.getElementById("ask-x").addEventListener("click", function () { finishAsk(null); });
+  document.getElementById("ask-x").addEventListener("click", function () { dismissAsk(); });
   askOverlay.addEventListener("click", function (e) {
-    if (e.target === askOverlay) finishAsk(null);
+    if (e.target === askOverlay) dismissAsk();
   });
   document.getElementById("ask-input").addEventListener("keydown", function (e) {
     if (e.key !== "Enter") return;
@@ -155,14 +170,14 @@
     }).then(function () {
       note("Copied Streamer.bot import");
     }).catch(function (err) {
-      note((err && err.message) || "Copy failed");
+      window.heshFail((err && err.message) || "Copy failed");
     });
   };
 
   var sbSaveBusy = false;
   window.heshSaveSBImport = function (kind, id) {
     if (sbSaveBusy) {
-      note("Save As is already open");
+      window.heshFail("Save As is already open");
       return Promise.resolve();
     }
     sbSaveBusy = true;
@@ -178,9 +193,9 @@
     }).then(function (d) {
       if (d && d.cancelled) return;
       if (d && d.ok) note("Saved Streamer.bot import");
-      else note("Save failed");
+      else window.heshFail("Save failed");
     }).catch(function (err) {
-      note((err && err.message) || "Save failed");
+      window.heshFail((err && err.message) || "Save failed");
     }).finally(function () {
       sbSaveBusy = false;
     });
@@ -209,7 +224,7 @@
       if (surface === "overlay" && window.heshOverlayPath) url = location.origin + window.heshOverlayPath();
       copyText(url).then(function () {
         note(copied[surface] || "Copied");
-      }).catch(function () { note("Copy failed"); });
+      }).catch(function () { window.heshFail("Copy failed"); });
       return;
     }
   });
@@ -277,7 +292,7 @@
       }
       if (window.heshReload) return window.heshReload();
     }).catch(function (err) {
-      note(err.message || "Collection failed");
+      window.heshFail(err.message || "Collection failed");
       if (window.heshReload) window.heshReload();
     });
   }
@@ -343,7 +358,7 @@
       });
     }).catch(function (err) {
       if (err && err.name === "AbortError") return;
-      note(err.message || "Export failed");
+      window.heshFail(err.message || "Export failed");
     });
   });
   var importFile = document.createElement("input");
@@ -366,7 +381,7 @@
       note("Imported " + ((c && c.label) || "collection"));
       if (window.heshReload) return window.heshReload();
     }).catch(function (err) {
-      note(err.message || "Import failed");
+      window.heshFail(err.message || "Import failed");
     });
   });
   document.getElementById("file-col-rename").addEventListener("click", function () {
@@ -409,7 +424,7 @@
       }).then(function (o) {
         if (o && o.id && window.heshUseOverlay) window.heshUseOverlay(o.id);
         if (window.heshReload) return window.heshReload();
-      }).catch(function (err) { note(err.message || "Overlay failed"); });
+      }).catch(function (err) { window.heshFail(err.message || "Overlay failed"); });
       });
     });
     document.getElementById("file-ov-rename").addEventListener("click", function () {
@@ -421,7 +436,7 @@
           if (label == null || !String(label).trim()) return;
           collectionCall("/api/overlays/" + encodeURIComponent(id), "PUT", { label: String(label).trim() });
         });
-      }).catch(function () { note("Overlay failed"); });
+      }).catch(function () { window.heshFail("Overlay failed"); });
     });
     document.getElementById("file-ov-delete").addEventListener("click", function () {
       currentOverlayID().then(function (id) {
@@ -435,7 +450,7 @@
           if (!yes) return;
           collectionCall("/api/overlays/" + encodeURIComponent(id), "DELETE");
         });
-      }).catch(function () { note("Overlay failed"); });
+      }).catch(function () { window.heshFail("Overlay failed"); });
     });
   }
 
@@ -448,7 +463,7 @@
   document.getElementById("file-col-delete").addEventListener("click", function () {
     hideMenu();
     if (collectionCount < 2) {
-      note("Can't delete the last collection");
+      window.heshFail("Can't delete the last collection");
       return;
     }
     var name = activeCollection.label || "this collection";
@@ -745,7 +760,7 @@
         fillObsMeta(obs, activeCollection);
       });
     }).catch(function () {
-      note("Could not load settings");
+      window.heshFail("Could not load settings");
     });
   }
 
@@ -917,7 +932,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (!askOverlay.hidden) {
-      finishAsk(null);
+      dismissAsk();
       e.stopImmediatePropagation();
       return;
     }

@@ -619,7 +619,7 @@ Look: **house designer chrome** (same as Border Studio / Show Credits), not a we
 
 If `/api/state` polling fails, a full-window down banner: application not running.
 
-Saving a label that changes the id replaces the slot (old fire URL 404s). Warn.
+Saving a label that changes the id replaces the slot (old fire URL 404s). Composer asks **Change id**, then **Continue**. Composer and Triggers use that same dialog for confirms, names, and failures. **Delete** is the danger button. Success stays on the status line. Overlay preview has no dialog.
 
 Overlay page: vanilla `web/overlay/index.html` (+ css/js). No frameworks. Transparent in OBS; studio navy in tray/browser (`html.is-preview`); not this chrome.
 

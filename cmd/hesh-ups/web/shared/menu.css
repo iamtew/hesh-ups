@@ -167,6 +167,8 @@
   border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; font: inherit;
 }
 #ask-overlay .settings-actions { justify-content: flex-end; margin-bottom: 0; }
+#ask-ok.danger,
+#ask-ok.danger:hover { color: #e5484d; border-color: #e5484d; }
 
 body.admin button {
   transition: border-color 80ms, background-color 80ms;

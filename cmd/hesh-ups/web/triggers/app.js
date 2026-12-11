@@ -34,6 +34,11 @@
     }
   }
 
+  function fail(msg) {
+    if (window.heshFail) window.heshFail(msg);
+    else setStatus(msg);
+  }
+
   function linksOf(id) {
     var s = byId[id];
     return (s && s.links) || null;
@@ -237,10 +242,10 @@
     if (row.dataset.action === "update") path += "/update";
     var search = q.toString();
     fetch(path + (search ? "?" + search : ""), { method: "POST" }).then(function (r) {
-      if (!r.ok) return errMsg(r).then(setStatus);
+      if (!r.ok) return errMsg(r).then(fail);
       setStatus("Fired " + id);
       return load();
-    }).catch(function () { setStatus("Fire failed"); });
+    }).catch(function () { fail("Fire failed"); });
   }
 
   lastFire.addEventListener("click", function (e) {
@@ -260,32 +265,32 @@
     var act = btn.getAttribute("data-act");
     if (act === "fire") {
       var fire = linksOf(id);
-      if (!fire || !fire.fire) { setStatus("Fire failed"); return; }
+      if (!fire || !fire.fire) { fail("Fire failed"); return; }
       window.heshPopupPost(fire.fire).then(function (r) {
-        if (!r.ok) return errMsg(r).then(setStatus);
+        if (!r.ok) return errMsg(r).then(fail);
         setStatus("Fired " + id);
         return load();
-      }).catch(function () { setStatus("Fire failed"); });
+      }).catch(function () { fail("Fire failed"); });
       return;
     }
     if (act === "update") {
       var upd = linksOf(id);
-      if (!upd || !upd.update) { setStatus("Update failed"); return; }
+      if (!upd || !upd.update) { fail("Update failed"); return; }
       window.heshPopupPost(upd.update).then(function (r) {
-        if (!r.ok) return errMsg(r).then(setStatus);
+        if (!r.ok) return errMsg(r).then(fail);
         setStatus("Updated " + id);
         return load();
-      }).catch(function () { setStatus("Update failed"); });
+      }).catch(function () { fail("Update failed"); });
       return;
     }
     if (act === "stop") {
       var stop = linksOf(id);
-      if (!stop || !stop.stop) { setStatus("Stop failed"); return; }
+      if (!stop || !stop.stop) { fail("Stop failed"); return; }
       window.heshPopupPost(stop.stop).then(function (r) {
-        if (!r.ok) return errMsg(r).then(setStatus);
+        if (!r.ok) return errMsg(r).then(fail);
         setStatus("Stopped " + id);
         return load();
-      }).catch(function () { setStatus("Stop failed"); });
+      }).catch(function () { fail("Stop failed"); });
       return;
     }
     if (act === "copy-fire" || act === "copy-update" || act === "copy-stop") {
@@ -293,8 +298,8 @@
       var key = act === "copy-fire" ? "copy_fire" : act === "copy-update" ? "copy_update" : "copy_stop";
       var label = act === "copy-fire" ? "Copied fire URL" : act === "copy-update" ? "Copied update URL" : "Copied stop URL";
       var abs = copied && window.heshPopupAbs(copied[key]);
-      if (!abs) { setStatus("Copy failed"); return; }
-      copyText(abs).then(function () { setStatus(label); }).catch(function () { setStatus("Copy failed"); });
+      if (!abs) { fail("Copy failed"); return; }
+      copyText(abs).then(function () { setStatus(label); }).catch(function () { fail("Copy failed"); });
     }
   });
 
@@ -331,7 +336,7 @@
     var kind = sbKind();
     if (kind !== "slot") return { kind: "pack" };
     if (!sbSlot.value) {
-      setStatus("No fireable slots");
+      fail("No fireable slots");
       return null;
     }
     return { kind: "slot", id: sbSlot.value };
@@ -381,7 +386,7 @@
     list.querySelectorAll(".row:not(.off)").forEach(function (row) {
       ids.push(row.dataset.id);
     });
-    if (!ids.length) { setStatus("Nothing to fire"); return; }
+    if (!ids.length) { fail("Nothing to fire"); return; }
     window.heshAsk({
       title: "Fire all",
       message: "Fire all? Every slot that is on will show.",
@@ -395,17 +400,17 @@
       })).then(function () {
         setStatus("Fired all");
         return load();
-      }).catch(function () { setStatus("Fire all failed"); });
+      }).catch(function () { fail("Fire all failed"); });
     });
   });
 
   document.getElementById("btn-stop-all").addEventListener("click", function () {
-    if (!stopAll) { setStatus("Stop all failed"); return; }
+    if (!stopAll) { fail("Stop all failed"); return; }
     window.heshPopupPost(stopAll).then(function (r) {
-      if (!r.ok) return errMsg(r).then(setStatus);
+      if (!r.ok) return errMsg(r).then(fail);
       setStatus("Stopped all");
       return load();
-    }).catch(function () { setStatus("Stop all failed"); });
+    }).catch(function () { fail("Stop all failed"); });
   });
 
   fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {

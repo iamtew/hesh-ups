@@ -546,6 +546,11 @@
     }
   }
 
+  function fail(msg) {
+    if (window.heshFail) window.heshFail(msg);
+    else setStatus(msg);
+  }
+
   function linksOf(s) {
     if (!s) return null;
     var top = slotById(fireId(s)) || s;
@@ -881,7 +886,7 @@
       return r.json().then(function (body) {
         if (!r.ok) {
           var msg = (body && body.message) || "Save failed";
-          setStatus(msg);
+          fail(msg);
           var err = new Error(msg);
           err.save = true;
           throw err;
@@ -1055,17 +1060,17 @@
     var fd = new FormData();
     fd.append("file", file);
     fetch("/api/media", { method: "POST", body: fd }).then(function (r) {
-      if (!r.ok) return errMsg(r).then(setStatus);
+      if (!r.ok) return errMsg(r).then(fail);
       return r.json().then(function (m) {
         if (!m.path) {
-          setStatus("Upload failed");
+          fail("Upload failed");
           return;
         }
         var s = slotById(sel);
         if (!s) return;
         return assignMedia(s, m.path, m.kind);
       });
-    }).catch(function () { setStatus("Upload failed"); });
+    }).catch(function () { fail("Upload failed"); });
   }
 
   function pictureExt(file) {
@@ -1164,13 +1169,13 @@
         fd.append("file", file, pasteUploadName(file));
         return fetch("/api/media", { method: "POST", body: fd }).then(function (r) {
           if (!r.ok) return errMsg(r).then(function (msg) {
-            setStatus(msg);
+            fail(msg);
             if (!target) return dropFresh(id);
           });
           return r.json().then(function (m) {
             var slot = slotById(id);
             if (!m.path || !slot || !(slot.media_kind === "image" || slot.media_kind === "gif")) {
-              setStatus("Upload failed");
+              fail("Upload failed");
               if (!target) return dropFresh(id);
               return;
             }
@@ -1179,11 +1184,11 @@
             });
           });
         }).catch(function () {
-          setStatus("Upload failed");
+          fail("Upload failed");
           if (!target) return dropFresh(id);
         });
       });
-    }).catch(function () { setStatus("Upload failed"); });
+    }).catch(function () { fail("Upload failed"); });
     pasteQueue = run.then(function () {}, function () {});
   }
 
@@ -1259,7 +1264,7 @@
       return saveSlot(s);
     }
     return mediaDurationMs(s.media_kind, s.media_path).then(function (ms) {
-      if (ms == null) setStatus("Could not read duration");
+      if (ms == null) fail("Could not read duration");
       else s.duration_ms = ms;
       return saveSlot(s);
     });
@@ -1645,8 +1650,7 @@
     applyInspectorPreview();
     var s = slotById(sel);
     if (!s) return;
-    var body = readForm(s);
-    if (body) persist(s, body).catch(function () {});
+    withForm(s, function (body) { return persist(s, body); }).catch(function () {});
   }
 
   function slotLive(s) {
@@ -2138,7 +2142,7 @@
           if (r.ok) return;
           return r.json().then(function (body) {
             var msg = (body && body.message) || "Undo failed";
-            setStatus(msg);
+            fail(msg);
             var err = new Error(msg);
             err.save = true;
             throw err;
@@ -2454,14 +2458,15 @@
       return;
     }
     lab.value = job.typed;
-    var body = readForm(s);
-    if (!body) {
+    withForm(s, function (body) {
+      s.label = body.label;
+      return persist(s, body).catch(function () { return load(); });
+    }).then(function (body) {
+      if (body) return;
       savedLabel();
       applyInspectorPreview();
-      return;
-    }
-    s.label = body.label;
-    persist(s, body).catch(function () { return load(); });
+      render();
+    });
   }
 
   function endLayerRename(commit) {
@@ -2924,9 +2929,7 @@
   function persistLookNow() {
     var s = slotById(sel);
     if (!s) return;
-    var body = readForm(s);
-    if (!body) return;
-    persist(s, body).catch(function () {});
+    withForm(s, function (body) { return persist(s, body); }).catch(function () {});
   }
 
   function pickFont(id) {
@@ -3340,28 +3343,48 @@
     return look;
   }
 
-  function readForm(s) {
+  // Id change asks. readForm stays sync and uses the id idRename already accepted.
+  function idRename(s) {
+    if (!s) return Promise.resolve(null);
+    if (s.parent_id) return Promise.resolve(s.id);
+    var labelEl = document.getElementById("f-label");
+    var nid = slotSlug(labelEl ? labelEl.value : "");
+    if (!nid) {
+      fail("Label needs a letter or number");
+      return Promise.resolve(null);
+    }
+    if (nid === "stop_all" || (nid !== s.id && slotById(nid))) {
+      fail("Id already used");
+      return Promise.resolve(null);
+    }
+    if (nid === s.id) return Promise.resolve(s.id);
+    return window.heshAsk({
+      title: "Change id",
+      message: "Changing id creates a new slot; the old URL will 404. Continue?",
+      ok: "Continue",
+    }).then(function (yes) {
+      if (!yes) {
+        if (labelEl) labelEl.value = s.label || "";
+        applyInspectorPreview();
+        return null;
+      }
+      return nid;
+    });
+  }
+
+  function withForm(s, fn) {
+    return idRename(s).then(function (nid) {
+      if (nid == null) return null;
+      var body = readForm(s, nid);
+      if (!body) return null;
+      return Promise.resolve(fn(body)).then(function () { return body; });
+    });
+  }
+
+  function readForm(s, nid) {
     var durEl = document.getElementById("f-dur");
     var label = document.getElementById("f-label").value;
-    var nid = s.id;
-    if (!s.parent_id) {
-      nid = slotSlug(label);
-      if (!nid) {
-        setStatus("Label needs a letter or number");
-        return null;
-      }
-      if (nid === "stop_all" || (nid !== s.id && slotById(nid))) {
-        setStatus("Id already used");
-        return null;
-      }
-      if (nid !== s.id) {
-        if (!confirm("Changing id creates a new slot; the old URL will 404. Continue?")) {
-          document.getElementById("f-label").value = s.label || "";
-          applyInspectorPreview();
-          return null;
-        }
-      }
-    }
+    nid = nid || s.id;
     var kind = s.media_kind || "text";
     var body = {
       id: nid,
@@ -3413,8 +3436,7 @@
       } else {
         btn.classList.toggle("off");
       }
-      var picked = readForm(s);
-      if (picked) persist(s, picked).catch(function () {});
+      withForm(s, function (picked) { return persist(s, picked); }).catch(function () {});
       return;
     }
     if (btn && btn.getAttribute("data-palette-del") != null) {
@@ -3424,8 +3446,7 @@
       s.look = lookFromForm(s);
       s.look.colors = kept;
       paintInspector();
-      var trimmed = readForm(s);
-      if (trimmed) persist(s, trimmed).catch(function () {});
+      withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
       return;
     }
     if (id === "f-palette-add") {
@@ -3439,8 +3460,7 @@
       s.look = lookFromForm(s);
       s.look.colors = have;
       paintInspector();
-      var added = readForm(s);
-      if (added) persist(s, added).catch(function () {});
+      withForm(s, function (added) { return persist(s, added); }).catch(function () {});
       return;
     }
     if (btn && btn.classList.contains("color-swatch")) {
@@ -3456,10 +3476,11 @@
       return;
     }
     if (btn && btn.classList.contains("swatch")) {
-      var body = readForm(s);
-      if (!body) return;
-      body.look.mark = btn.getAttribute("data-mark");
-      persist(s, body).then(function () { return load(); }).catch(function () {});
+      var mark = btn.getAttribute("data-mark");
+      withForm(s, function (body) {
+        body.look.mark = mark;
+        return persist(s, body).then(function () { return load(); });
+      }).catch(function () {});
       return;
     }
     if (id === "f-parent") {
@@ -3468,19 +3489,16 @@
       return;
     }
     if (id === "f-save") {
-      var body = readForm(s);
-      if (!body) return;
-      persist(s, body).catch(function () {});
+      withForm(s, function (body) { return persist(s, body); }).catch(function () {});
     }
     if (id === "f-test") {
-      var fired = readForm(s);
-      if (!fired) return;
-      persist(s, fired).then(function () {
+      withForm(s, function (fired) {
+      return persist(s, fired).then(function () {
         var links = linksOf(slotById(fired.id) || fired);
         if (!links || !links.fire) throw new Error("links");
         return window.heshPopupPost(links.fire);
       }).then(function (r) {
-        if (!r.ok) return errMsg(r).then(setStatus);
+        if (!r.ok) return errMsg(r).then(fail);
         var fid = fireId(fired);
         var fs = slotById(fid);
         if (fs) {
@@ -3494,27 +3512,28 @@
         var sticky = (fired.duration_ms == null || fired.duration_ms <= 0) && fired.media_kind !== "video" && fired.media_kind !== "audio" && fired.media_kind !== "group" && !ends;
         setStatus(sticky ? "Fired (sticky — Stop to end)" : "Fired " + fid);
       }).catch(function (err) {
-        if (!err || !err.save) setStatus("Fire failed");
+        if (!err || !err.save) fail("Fire failed");
+      });
       });
     }
     if (id === "f-update") {
-      var upd = readForm(s);
-      if (!upd) return;
-      persist(s, upd).then(function () {
+      withForm(s, function (upd) {
+      return persist(s, upd).then(function () {
         var links = linksOf(slotById(upd.id) || upd);
         if (!links || !links.update) throw new Error("links");
         return window.heshPopupPost(links.update);
       }).then(function (r) {
-        if (!r.ok) return errMsg(r).then(setStatus);
+        if (!r.ok) return errMsg(r).then(fail);
         setStatus("Updated " + fireId(upd));
         return load();
       }).catch(function (err) {
-        if (!err || !err.save) setStatus("Update failed");
+        if (!err || !err.save) fail("Update failed");
+      });
       });
     }
     if (id === "f-stop") {
       var stopLinks = linksOf(s);
-      if (!stopLinks || !stopLinks.stop) { setStatus("Stop failed"); return; }
+      if (!stopLinks || !stopLinks.stop) { fail("Stop failed"); return; }
       window.heshPopupPost(stopLinks.stop).then(function (r) {
         if (r.ok) {
           var hid = slotById(fireId(s));
@@ -3525,20 +3544,20 @@
             stopEmotePreview(hid.id);
           }
           setStatus("Stopped " + fireId(s));
-        } else errMsg(r).then(setStatus);
-      }).catch(function () { setStatus("Stop failed"); });
+        } else errMsg(r).then(fail);
+      }).catch(function () { fail("Stop failed"); });
     }
     if (id === "f-copy") {
       var fireLinks = linksOf(s);
       var fireAbs = fireLinks && window.heshPopupAbs(fireLinks.copy_fire);
-      if (!fireAbs) { setStatus("Copy failed"); return; }
-      copyText(fireAbs).then(function () { setStatus("Copied fire URL"); }).catch(function () { setStatus("Copy failed"); });
+      if (!fireAbs) { fail("Copy failed"); return; }
+      copyText(fireAbs).then(function () { setStatus("Copied fire URL"); }).catch(function () { fail("Copy failed"); });
     }
     if (id === "f-copy-update") {
       var updLinks = linksOf(s);
       var updAbs = updLinks && window.heshPopupAbs(updLinks.copy_update);
-      if (!updAbs) { setStatus("Copy failed"); return; }
-      copyText(updAbs).then(function () { setStatus("Copied update URL"); }).catch(function () { setStatus("Copy failed"); });
+      if (!updAbs) { fail("Copy failed"); return; }
+      copyText(updAbs).then(function () { setStatus("Copied update URL"); }).catch(function () { fail("Copy failed"); });
     }
   });
   document.getElementById("font-pop").addEventListener("click", function (e) {
@@ -3569,8 +3588,7 @@
       var src = document.getElementById("text-source");
       if (src) textDraft = src.value;
     }
-    var body = readForm(s);
-    if (body) persist(s, body).catch(function () {});
+    withForm(s, function (body) { return persist(s, body); }).catch(function () {});
   });
   inspector.addEventListener("click", function (e) {
     var play = e.target.closest && e.target.closest("#motion-play");
@@ -3689,9 +3707,6 @@
     if (!persistIds[field]) return;
     var s = slotById(sel);
     if (!s) return;
-    var body = readForm(s);
-    if (!body) return;
-    applyInspectorPreview();
     var geom = field === "f-x" || field === "f-y" || field === "f-w" || field === "f-h";
     if (geom && isLocked(s)) return;
     var before = geom ? geomBefore : null;
@@ -3700,7 +3715,10 @@
       geomBefore = null;
       geomSel0 = null;
     }
-    var p = persist(s, body).catch(function () {});
+    var p = withForm(s, function (body) {
+      applyInspectorPreview();
+      return persist(s, body);
+    }).catch(function () {});
     if (geom) trackWrite(before || snapAll(), sel0, p);
   });
   document.addEventListener("dragover", function (e) {
@@ -4119,13 +4137,13 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then(function (r) {
-      if (!r.ok) return errMsg(r).then(setStatus);
+      if (!r.ok) return errMsg(r).then(fail);
       return r.json().then(function (sl) {
         onlySel(sl.id);
         dropRedo();
         return load();
       });
-    }).catch(function () { setStatus("Add failed"); });
+    }).catch(function () { fail("Add failed"); });
   }
 
   function addSlot(kind, nest) {
@@ -4168,7 +4186,7 @@
         collection_id: state.collection && state.collection.id,
       }),
     }).then(function (r) {
-      if (!r.ok) return errMsg(r).then(function (msg) { setStatus(msg); return null; });
+      if (!r.ok) return errMsg(r).then(function (msg) { fail(msg); return null; });
       onlySel(id);
       dropRedo();
       return load().then(function () { return id; });
@@ -4216,13 +4234,13 @@
     var before = snapAll();
     var sel0 = sel;
     fetch("/api/slots/" + encodeURIComponent(s.id) + "/duplicate" + overlayQuery(), { method: "POST" }).then(function (r) {
-      if (!r.ok) return errMsg(r).then(setStatus);
+      if (!r.ok) return errMsg(r).then(fail);
       return r.json().then(function (sl) {
         onlySel(sl.id);
         setStatus("Duplicated " + sl.id);
         return load().then(function () { remember(before, sel0); });
       });
-    }).catch(function () { setStatus("Duplicate failed"); });
+    }).catch(function () { fail("Duplicate failed"); });
   });
   document.getElementById("del-slot").addEventListener("click", function () {
     var ids = selectedIds().filter(function (id) {
@@ -4255,7 +4273,7 @@
       return load().then(function () { remember(before, sel0); });
     }).catch(function () {
       onlySel(null);
-      setStatus("Trash failed");
+      fail("Trash failed");
       return load();
     });
   });
@@ -4273,13 +4291,13 @@
   document.getElementById("btn-triggers").addEventListener("click", function () { openSurface("triggers"); });
   document.getElementById("btn-overlay").addEventListener("click", function () { openSurface("overlay"); });
   document.getElementById("copy-triggers").addEventListener("click", function () {
-    copyText(origin() + "/triggers/").then(function () { setStatus("Copied triggers URL"); }).catch(function () { setStatus("Copy failed"); });
+    copyText(origin() + "/triggers/").then(function () { setStatus("Copied triggers URL"); }).catch(function () { fail("Copy failed"); });
   });
   document.getElementById("copy-overlay").addEventListener("click", function () {
-    copyText(origin() + overlayPath()).then(function () { setStatus("Copied overlay URL"); }).catch(function () { setStatus("Copy failed"); });
+    copyText(origin() + overlayPath()).then(function () { setStatus("Copied overlay URL"); }).catch(function () { fail("Copy failed"); });
   });
   document.getElementById("stop-all").addEventListener("click", function () {
-    if (!state.stop_all) { setStatus("Stop all failed"); return; }
+    if (!state.stop_all) { fail("Stop all failed"); return; }
     window.heshPopupPost(state.stop_all).then(function (r) {
       if (r.ok) {
         state.slots.forEach(function (sl) {
@@ -4288,8 +4306,8 @@
         });
         state.slots.filter(function (sl) { return !sl.parent_id; }).forEach(paintSlotTree);
         setStatus("Stopped all");
-      } else errMsg(r).then(setStatus);
-    }).catch(function () { setStatus("Stop all failed"); });
+      } else errMsg(r).then(fail);
+    }).catch(function () { fail("Stop all failed"); });
   });
   document.getElementById("btn720").addEventListener("click", function () {
     fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1280", canvas_h: "720", overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
