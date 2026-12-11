@@ -2580,6 +2580,19 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 		!strings.Contains(comp, `sliderRow("f-motion-ms", "Time"`) || !strings.Contains(comp, `"pop"`) {
 		t.Fatal("Motion is In, Out, Time, and slide From / To")
 	}
+	inBtn := strings.Index(comp, `choiceRow("f-motion", "In"`)
+	playAt := strings.Index(comp, `id="motion-play">Play<`)
+	if inBtn < 0 || playAt < inBtn || playAt > tr {
+		t.Fatal("Play sits in Motion with In and Out")
+	}
+	fn := strings.Index(comp, "function playMotion(")
+	fnEnd := strings.Index(comp, "function applyInspectorPreview(")
+	if fn < 0 || fnEnd < fn {
+		t.Fatal("playMotion")
+	}
+	if strings.Contains(comp[fn:fnEnd], "links.fire") || strings.Contains(comp[fn:fnEnd], "broadcastLive") {
+		t.Fatal("Play does not fire")
+	}
 	chunk := comp[tr:]
 	if end := strings.Index(chunk, "inspector.innerHTML"); end > 0 {
 		chunk = chunk[:end]

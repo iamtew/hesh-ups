@@ -17,13 +17,16 @@
   }
 
   function onlySel(id) {
-    sel = id || null;
+    var next = id || null;
+    if (next !== sel || selMore.length) stopMotionPlay();
+    sel = next;
     selMore = [];
   }
 
   // Shift-click adds or removes one slot. A plain click stays one slot.
   function shiftSelect(id) {
     if (!id || !slotById(id)) return;
+    stopMotionPlay();
     if (id === sel) {
       if (!selMore.length) { sel = null; return; }
       sel = selMore[0];
@@ -1593,6 +1596,7 @@
       if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
       fitFill(el, s);
     }
+    if (motionPlay && motionPlay.id === s.id) showPhase(motionPlay, motionPlay.phase, true);
     if (burstSlot(s)) add(cannonNode(s));
     if (s.id === sel || selMore.indexOf(s.id) >= 0) {
       var name = document.createElement("div");
@@ -1606,6 +1610,139 @@
       tag.textContent = s.media_kind === "group" ? "GROUP" : "IN " + ((parent && (parent.label || parent.id)) || s.parent_id);
       add(tag);
     }
+  }
+
+  // Plot only. In, then Out. OBS does not see it.
+  var motionPlay = null;
+
+  function motionTarget(s) {
+    var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
+    if (!el) return null;
+    if (s.media_kind === "group" || s.media_kind === "audio") return el;
+    var fill = el.querySelector(":scope > .box-fill");
+    if (!fill) return el;
+    if (s.media_kind === "video") {
+      var vid = fill.querySelector("video");
+      if (vid) return vid;
+    }
+    return fill;
+  }
+
+  // Transform on an ancestor blanks video in this WebView. Same skip as the overlay.
+  function groupSkipsMotion(s) {
+    if (!s || s.media_kind !== "group") return false;
+    return membersOf(s.id).some(function (m) {
+      return m.media_kind === "video" || m.media_kind === "audio";
+    });
+  }
+
+  function clearMotionNode(n, prev) {
+    if (!n) return;
+    n.classList.remove("is-on");
+    n.removeAttribute("data-motion");
+    n.removeAttribute("data-from");
+    n.removeAttribute("data-flat");
+    n.style.removeProperty("--motion-ms");
+    n.style.removeProperty("--op");
+    n.style.removeProperty("--play-z");
+    if (prev != null) n.style.opacity = prev;
+  }
+
+  function stopMotionPlay() {
+    var job = motionPlay;
+    if (!job) return;
+    motionPlay = null;
+    if (job.timer) clearTimeout(job.timer);
+    clearMotionNode(job.node, job.prev);
+  }
+
+  function showPhase(job, phase, keep) {
+    var s = slotById(job.id);
+    if (!s) {
+      stopMotionPlay();
+      return;
+    }
+    var n = motionTarget(s);
+    if (!n) return;
+    if (job.node !== n) {
+      clearMotionNode(job.node, job.prev);
+      job.prev = n.style.opacity;
+      job.node = n;
+    }
+    job.phase = phase;
+    var mot = phase === "out" ? (job.out || job.inn || "fade") : (job.inn || "fade");
+    var edge = phase === "out" ? (job.to || "bottom") : (job.from || "bottom");
+    n.setAttribute("data-motion", mot);
+    n.setAttribute("data-from", edge);
+    n.style.setProperty("--motion-ms", job.ms + "ms");
+    var op = 100;
+    if (s.media_kind !== "group" && s.media_kind !== "audio" && s.look && s.look.opacity != null) {
+      op = +s.look.opacity;
+      if (!(op >= 0)) op = 100;
+      if (op > 100) op = 100;
+    }
+    n.style.setProperty("--op", String(op / 100));
+    if (n.classList.contains("box")) {
+      var z = s.w ? n.clientWidth / s.w : 1;
+      n.style.setProperty("--play-z", isFinite(z) && z > 0 ? String(z) : "1");
+    }
+    var flat = groupSkipsMotion(s);
+    if (flat) n.setAttribute("data-flat", "1");
+    else n.removeAttribute("data-flat");
+    n.style.opacity = "";
+    // A video or audio member blanks if this box transforms or fades. Stay put.
+    if (flat) {
+      n.classList.add("is-on");
+      return;
+    }
+    if (phase === "out") {
+      n.classList.remove("is-on");
+      return;
+    }
+    if (keep) {
+      n.classList.add("is-on");
+      return;
+    }
+    n.classList.remove("is-on");
+    void n.offsetWidth;
+    n.classList.add("is-on");
+  }
+
+  function playMotion() {
+    var s = slotById(sel);
+    if (!s || s.parent_id || s.media_kind === "confetti" || s.media_kind === "emote") return;
+    stopMotionPlay();
+    var lk = s.look || {};
+    var inn = val("f-motion", lk.motion || "fade");
+    var job = {
+      id: s.id,
+      ms: Math.min(2000, Math.max(0, Math.round(+val("f-motion-ms", lk.motion_ms != null ? lk.motion_ms : 200)) || 0)),
+      inn: inn,
+      out: val("f-motion-out", lk.motion_out || inn),
+      from: val("f-motion-from", lk.motion_from || "bottom"),
+      to: val("f-motion-to", lk.motion_to || "bottom"),
+      phase: "in",
+      timer: null,
+      node: null,
+      prev: "",
+    };
+    motionPlay = job;
+    showPhase(job, "in", false);
+    if (motionPlay !== job) return;
+    if (!job.node) {
+      motionPlay = null;
+      return;
+    }
+    var settle = job.ms + 20;
+    job.timer = setTimeout(function () {
+      if (motionPlay !== job) return;
+      showPhase(job, "out", false);
+      if (motionPlay !== job) return;
+      job.timer = setTimeout(function () {
+        if (motionPlay !== job) return;
+        stopMotionPlay();
+      }, settle);
+    }, job.ms);
   }
 
   function applyInspectorPreview() {
@@ -2219,6 +2356,7 @@
   function render() {
     selMore = selMore.filter(function (id) { return id !== sel && slotById(id); });
     if (sel && !slotById(sel)) sel = selMore.length ? selMore.shift() : null;
+    if (motionPlay && !slotById(motionPlay.id)) stopMotionPlay();
     if (rename && sel !== rename.id) finishLayerRename(takeLayerRename());
     var renameTyped = "";
     var renameHad = false;
@@ -2868,6 +3006,7 @@
           choiceRow("f-motion-out", "Out", MOTION_TYPES, out) +
           (out === "slide" ? choiceRow("f-motion-to", "To", MOTION_EDGES, lookNow.motion_to || "bottom") : "") +
           sliderRow("f-motion-ms", "Time", lookNow.motion_ms != null ? lookNow.motion_ms : 200, 0, 2000, '<span class="unit">ms</span>') +
+          '<button type="button" id="motion-play">Play</button>' +
           dur +
           '<p class="muted">In and Out run for Time. Slide uses From and To. Video, audio, and a group that contains them show at full size with no motion. Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>';
       html += inspSec("motion", "Motion", motionInner, false);
@@ -3240,6 +3379,12 @@
     if (body) persist(s, body).catch(function () {});
   });
   inspector.addEventListener("click", function (e) {
+    var play = e.target.closest && e.target.closest("#motion-play");
+    if (play) {
+      e.preventDefault();
+      playMotion();
+      return;
+    }
     var choice = e.target.closest && e.target.closest("[data-choice]");
     if (!choice || !inspector.contains(choice)) return;
     var group = choice.closest(".choice");

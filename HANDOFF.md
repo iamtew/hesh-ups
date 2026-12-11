@@ -11,7 +11,7 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 1. **Lock** and **Last fire** — shipped
 2. **Multi-select** and **Export** — shipped
 3. **Opacity** and **Solo audio** — shipped
-4. **Play**
+4. **Play** — shipped
 5. **Paste**
 6. **Time left**
 7. **Find**
@@ -122,7 +122,7 @@ Rejected. Do not bring these back:
 
 ## Play
 
-Decided. Not built.
+Shipped.
 
 Motion is `look.motion`, `motion_out`, `motion_ms`, `motion_from`, `motion_to`. The overlay applies them with `data-motion` and `--motion-ms` in `web/overlay/app.js` and `web/overlay/style.css`. Composer selection fills the box in canvas pixels and does not play that entrance. Fire posts `links.fire` and `broadcastLive`.
 

@@ -44,7 +44,7 @@ Each slot is one kind, chosen when you add it. The panel only shows the controls
 | **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
 | **emote** | **Style** Rain or Burst, **Emotes** One / These / All on, **Linger**, Density, Speed, Size. Burst also has Aim and Spread. Pictures come from Settings → **Emotes**. The fire link only fires this slot. |
 
-Slots you can fire also pick **Motion**: **In** and **Out** (fade, slide, scale, or pop), **Time** (how long those run, milliseconds), and **Duration** (how long it stays). Slide also picks **From** and **To** (top, bottom, left, or right).
+Slots you can fire also pick **Motion**: **In** and **Out** (fade, slide, scale, or pop), **Time** (how long those run, milliseconds), **Play**, and **Duration** (how long it stays). Slide also picks **From** and **To** (top, bottom, left, or right). **Play** runs In, then Out, on the plot. A group plays the group box. Confetti and emote have no **Play**. OBS does not see it, and it does not fire.
 
 ## Groups
 

@@ -555,6 +555,42 @@ body.admin input[type="checkbox"] { width: auto; }
   overflow: hidden;
   pointer-events: none;
 }
+/* Same attributes as the overlay slot. The fill is canvas pixels, then zoomed. */
+.box-fill[data-motion],
+.box[data-motion],
+.box-fill video[data-motion] {
+  opacity: 0;
+  transition: opacity var(--motion-ms, 200ms) ease, transform var(--motion-ms, 200ms) ease;
+}
+.box-fill[data-motion="slide"][data-from="top"],
+.box-fill video[data-motion="slide"][data-from="top"] { transform: translateY(-24px); }
+.box[data-motion="slide"][data-from="top"] { transform: translateY(calc(-24px * var(--play-z, 1))); }
+.box-fill[data-motion="slide"][data-from="bottom"],
+.box-fill[data-motion="slide"]:not([data-from]),
+.box-fill video[data-motion="slide"][data-from="bottom"],
+.box-fill video[data-motion="slide"]:not([data-from]) { transform: translateY(24px); }
+.box[data-motion="slide"][data-from="bottom"],
+.box[data-motion="slide"]:not([data-from]) { transform: translateY(calc(24px * var(--play-z, 1))); }
+.box-fill[data-motion="slide"][data-from="left"],
+.box-fill video[data-motion="slide"][data-from="left"] { transform: translateX(-24px); }
+.box[data-motion="slide"][data-from="left"] { transform: translateX(calc(-24px * var(--play-z, 1))); }
+.box-fill[data-motion="slide"][data-from="right"],
+.box-fill video[data-motion="slide"][data-from="right"] { transform: translateX(24px); }
+.box[data-motion="slide"][data-from="right"] { transform: translateX(calc(24px * var(--play-z, 1))); }
+.box-fill[data-motion="scale"],
+.box[data-motion="scale"],
+.box-fill video[data-motion="scale"] { transform: scale(0.92); }
+.box-fill[data-motion="pop"],
+.box[data-motion="pop"],
+.box-fill video[data-motion="pop"] { transform: scale(0.5); }
+.box-fill[data-motion].is-on,
+.box[data-motion].is-on,
+.box-fill video[data-motion].is-on {
+  opacity: var(--op, 1);
+  transform: none;
+}
+.box[data-flat="1"][data-motion] { transition: none; }
+#motion-play { margin-top: 6px; }
 .box.plot {
   outline: 1px dashed var(--mark);
   background: rgba(255, 255, 255, 0.04);
