@@ -3957,7 +3957,8 @@
     slotMenu.style.visibility = "";
   }
 
-  function menuRow(act, ic, label, shortcut, disabled, sep) {
+  // Slot menu item. menuRow builds inspector selects; a second function with that name replaces it.
+  function slotMenuRow(act, ic, label, shortcut, disabled, sep) {
     return '<button type="button" role="menuitem" data-act="' + act + '"' +
       (disabled ? " disabled" : "") +
       (sep ? ' class="sep"' : "") + ">" +
@@ -3969,17 +3970,17 @@
   function openSlotMenu(x, y, kind) {
     hideFileMenu();
     if (kind === "add") {
-      slotMenu.innerHTML = menuRow("add", "plus", "Add slot", "", false, false);
+      slotMenu.innerHTML = slotMenuRow("add", "plus", "Add slot", "", false, false);
     } else {
       var s = slotById(sel);
       var on = isOn(s);
       slotMenu.innerHTML =
-        menuRow("eye", on ? "eye" : "eye-off", on ? "Hide" : "Show", "", false, false) +
-        menuRow("rename", "letter-t", "Rename", "F2", selectedIds().length > 1, false) +
-        menuRow("group", "folder", "Group", "", document.getElementById("group-slot").disabled, false) +
-        menuRow("ungroup", "folder-minus", "Ungroup", "", document.getElementById("ungroup-slot").disabled, false) +
-        menuRow("dup", "copy", "Duplicate", "Ctrl+D", document.getElementById("dup-slot").disabled, false) +
-        menuRow("trash", "trash", "Trash", "Delete", document.getElementById("del-slot").disabled, true);
+        slotMenuRow("eye", on ? "eye" : "eye-off", on ? "Hide" : "Show", "", false, false) +
+        slotMenuRow("rename", "letter-t", "Rename", "F2", selectedIds().length > 1, false) +
+        slotMenuRow("group", "folder", "Group", "", document.getElementById("group-slot").disabled, false) +
+        slotMenuRow("ungroup", "folder-minus", "Ungroup", "", document.getElementById("ungroup-slot").disabled, false) +
+        slotMenuRow("dup", "copy", "Duplicate", "Ctrl+D", document.getElementById("dup-slot").disabled, false) +
+        slotMenuRow("trash", "trash", "Trash", "Delete", document.getElementById("del-slot").disabled, true);
     }
     placeSlotMenu(x, y);
     var items = slotMenuItems();

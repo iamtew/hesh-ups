@@ -130,3 +130,16 @@ func TestThemeColorVars(t *testing.T) {
 		}
 	}
 }
+
+func TestThemeMenuIsSelect(t *testing.T) {
+	js := mustRead(t, "web/composer/app.js")
+	if strings.Count(js, "function menuRow(") != 1 {
+		t.Fatal("menuRow")
+	}
+	if !strings.Contains(js, `menuRow("f-theme", "Theme"`) || !strings.Contains(js, "<select id=") {
+		t.Fatal("theme select")
+	}
+	if !strings.Contains(js, "function slotMenuRow(") {
+		t.Fatal("slot menu")
+	}
+}
