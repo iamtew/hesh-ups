@@ -4055,6 +4055,11 @@
     if (slotMenu.hidden || slotMenu.contains(e.target)) return;
     closeSlotMenu();
   });
+  // Plot pointerdown selects and rebuilds the boxes, so the click never arrives.
+  document.addEventListener("pointerdown", function (e) {
+    if (slotMenu.hidden || slotMenu.contains(e.target)) return;
+    closeSlotMenu();
+  }, true);
   document.addEventListener("contextmenu", function () {
     closeSlotMenu();
   });
