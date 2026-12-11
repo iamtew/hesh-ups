@@ -2189,7 +2189,7 @@
         ? '<button type="button" class="chev' + (folded ? "" : " open") + '" data-chev="' + esc(s.id) + '" aria-label="' + (folded ? "Expand" : "Collapse") + '" aria-expanded="' + (folded ? "false" : "true") + '"></button>'
         : "";
       row.innerHTML =
-        '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "disable" : "enable") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
+        '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "Hide" : "Show") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
         '<span class="kind" style="background:' + esc(markOf(s)) + '">' + icon(kindIcon(s)) + "</span>" +
         '<span class="layer-name"></span>' + chev;
       var nameEl = row.querySelector(".layer-name");
@@ -2202,7 +2202,7 @@
         layerDragMoved = false;
         beginRename(s.id);
       });
-      if (needsFile(s)) row.title = "Pick a file";
+      if (needsFile(s)) row.setAttribute("data-house", "pick-file");
       row.addEventListener("click", function (e) {
         if (eatRowClick) { eatRowClick = false; return; }
         if (e.target.closest("#layer-rename")) return;
@@ -2292,6 +2292,7 @@
     document.querySelectorAll("[data-add-kind]").forEach(function (btn) {
       btn.disabled = inGroup && topFx(btn.getAttribute("data-add-kind"));
     });
+    paintChips();
   }
 
   var INSP_OPEN_KEY = "hesh-ups-insp";
@@ -2357,7 +2358,7 @@
     opt = opt || {};
     hex = hex || "#ffffff";
     var resetBtn = opt.reset
-      ? '<button type="button" class="insp-reset" data-reset="' + opt.reset + '" title="Reset" aria-label="Reset ' + label + '">' + icon("refresh") + "</button>"
+      ? '<button type="button" class="insp-reset" data-reset="' + opt.reset + '" aria-label="Reset ' + label + '">' + icon("refresh") + "</button>"
       : "";
     var defAttr = opt.themeDefault ? ' data-theme-default="' + esc(opt.themeDefault) + '"' : "";
     return fieldRow(label,
@@ -2597,7 +2598,7 @@
     var open = inspOpen[id];
     if (open == null) open = openDefault;
     var reset = (id === "font" || id === "motion" || id === "confetti" || id === "emote")
-      ? '<button type="button" class="insp-reset" data-reset="' + id + '" title="Reset" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
+      ? '<button type="button" class="insp-reset" data-reset="' + id + '" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
   }
@@ -2610,6 +2611,7 @@
       document.getElementById("inspector-pane").classList.remove("in-group", "member");
       inspector.innerHTML = '<p class="muted">Select a slot</p>';
       inspector.dataset.slot = "";
+      paintChips();
       return;
     }
     var kind = s.media_kind || "text";
@@ -2637,7 +2639,7 @@
       textRow("f-id", "Id", s.id, { readonly: true }) +
       (kind === "group" ? "" : fieldRow("Color",
         '<span class="mark-controls"><span class="swatches">' + sw + "</span>" +
-        '<button type="button" class="insp-reset" data-reset="color" title="Reset" aria-label="Reset Color">' + icon("refresh") + "</button></span>",
+        '<button type="button" class="insp-reset" data-reset="color" aria-label="Reset Color">' + icon("refresh") + "</button></span>",
         "wrap")), true);
     if (kind === "text") {
       var lk = s.look || {};
@@ -2824,6 +2826,7 @@
         });
       });
     }
+    paintChips();
   }
 
   function val(id, fallback) {
@@ -3950,6 +3953,236 @@
   var nudgeHeld = {};
   var nudgeDirty = false;
 
+  var HOUSE = {
+    "group-slot": { name: "Group", key: "", text: "Puts this slot in a new group." },
+    "ungroup-slot": { name: "Ungroup", key: "", text: "Lifts members out and removes the group." },
+    "dup-slot": { name: "Duplicate", key: "Ctrl+D", text: "Copies this slot onto this overlay." },
+    "del-slot": { name: "Trash", key: "Delete", text: "Takes this slot off this overlay." },
+    "add-slot": { name: "Add slot", key: "", text: "Opens New and Add existing." },
+    "empty-hint": { name: "Add slot", key: "", text: "Opens New and Add existing." },
+    "f-save": { name: "Save", key: "Ctrl+S", text: "Writes the slot." },
+    "f-test": { name: "Fire", key: "", text: "Puts this slot on stream." },
+    "f-update": { name: "Update", key: "", text: "Changes the live slot without playing In again." },
+    "f-stop": { name: "Stop", key: "", text: "Takes this slot off stream." },
+    "f-copy": { name: "Copy fire URL", key: "", text: "Copies that link." },
+    "f-copy-update": { name: "Copy update URL", key: "", text: "Copies that link." },
+    "copy-triggers": { name: "Copy triggers URL", key: "", text: "Copies that link." },
+    "copy-overlay": { name: "Copy overlay URL", key: "", text: "Copies that link." },
+    "btn720": { name: "720p", key: "", text: "Sets this overlay's canvas." },
+    "btn1080": { name: "1080p", key: "", text: "Sets this overlay's canvas." },
+    "grid-thirds": { name: "thirds", key: "", text: "Grid lines on the plot only." },
+    "grid-fifths": { name: "fifths", key: "", text: "Grid lines on the plot only." },
+    "grid-center": { name: "center", key: "", text: "Grid lines on the plot only." },
+    "grid-safe": { name: "safe", key: "", text: "Grid lines on the plot only." },
+    "snap": { name: "Snap", key: "", text: "Locks edges and centers to the grid and other slots." },
+    "hints": { name: "Hints", key: "", text: "Shows names, keys, and what each control does." },
+    "stop-all": { name: "Stop all", key: "", text: "Takes every slot off stream." },
+    "obs-pill": { name: "OBS pill", key: "", text: "Opens Settings on OBS." },
+    "btn-triggers": { name: "Triggers", key: "", text: "Opens that window." },
+    "btn-overlay": { name: "Overlay preview", key: "", text: "Opens that window." },
+    "collection": { name: "Collection", key: "", text: "The popup set that is on." },
+    "overlay": { name: "Overlay", key: "", text: "The canvas you are editing." },
+    "pick-file": { name: "Pick a file", key: "", text: "" },
+    "open-composer": { name: "Open window", key: "", text: "Opens Composer." },
+    "browser-composer": { name: "Open in browser", key: "", text: "Opens Composer in the browser." },
+    "copy-composer": { name: "Copy composer URL", key: "", text: "Copies that link." },
+    "open-triggers": { name: "Open window", key: "", text: "Opens Triggers." },
+    "browser-triggers": { name: "Open in browser", key: "", text: "Opens Triggers in the browser." },
+    "copy-triggers-menu": { name: "Copy triggers URL", key: "", text: "Copies that link." },
+    "open-overlay": { name: "Open window", key: "", text: "Opens Overlay preview." },
+    "browser-overlay": { name: "Open in browser", key: "", text: "Opens Overlay preview in the browser." },
+    "copy-overlay-menu": { name: "Copy overlay URL", key: "", text: "Copies that link." },
+    "file-col-new": { name: "New collection", key: "", text: "Asks for a name and adds a collection." },
+    "file-col-dup": { name: "Duplicate collection", key: "", text: "Asks for a name and copies this collection." },
+    "file-col-rename": { name: "Rename collection", key: "", text: "Asks for a new name." },
+    "file-col-delete": { name: "Delete collection", key: "", text: "Asks, then deletes this collection." },
+    "file-ov-new": { name: "New overlay", key: "", text: "Adds an empty overlay at this canvas size." },
+    "file-ov-rename": { name: "Rename overlay", key: "", text: "Asks for a new name." },
+    "file-ov-delete": { name: "Delete overlay", key: "", text: "Asks, then deletes this overlay." },
+    "file-settings": { name: "Settings", key: "", text: "Opens OBS, App, and Emotes." },
+    "file-help": { name: "Help", key: "", text: "Opens Pages on Composer." },
+    "file-close": { name: "Close", key: "", text: "Closes this window." },
+    "file-quit": { name: "Exit", key: "", text: "Quits the app." }
+  };
+
+  var hintsOn = false;
+  var escapeHadShell = false;
+  var tipTimer = 0;
+  var tipTarget = null;
+  var tipX = 0;
+  var tipY = 0;
+  var houseTip = document.createElement("div");
+  houseTip.id = "house-tip";
+  houseTip.hidden = true;
+  houseTip.innerHTML = '<div class="house-top"><span class="house-name"></span><span class="kbd"></span></div><div class="house-text"></div>';
+  document.body.appendChild(houseTip);
+
+  function houseCopy(el) {
+    if (!el || el.nodeType !== 1) return null;
+    if (el.closest("#slot-menu") || el.closest("#house-tip")) return null;
+    if (el.closest("#add-overlay") || el.closest("#settings-overlay") || el.closest("#text-overlay") || el.closest("#ask-overlay")) return null;
+    if (el.hasAttribute("data-eye")) {
+      return { name: el.getAttribute("aria-label") === "Hide" ? "Hide" : "Show", key: "", text: "The eye: hides this slot on this overlay, or shows it." };
+    }
+    if (el.hasAttribute("data-chev")) {
+      return { name: el.getAttribute("aria-label") || "Expand", key: "", text: "Folds or opens the group's members in the list." };
+    }
+    if (el.classList.contains("insp-reset")) {
+      return { name: "Reset", key: "", text: "Restores that section's defaults." };
+    }
+    if (el.hasAttribute("data-add-kind") && el.closest("#layer-add")) {
+      return { name: el.getAttribute("data-add-kind"), key: "", text: "Adds a slot of that kind." };
+    }
+    var key = el.getAttribute("data-house") || "";
+    if (!key && el.id && HOUSE[el.id]) key = el.id;
+    if (key && HOUSE[key]) return HOUSE[key];
+    return null;
+  }
+
+  function tipHost(node) {
+    var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+    while (el && el !== document.body) {
+      if (houseCopy(el)) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function buttonText(el) {
+    var t = "";
+    var i;
+    for (i = 0; i < el.childNodes.length; i++) {
+      if (el.childNodes[i].nodeType === 3) t += el.childNodes[i].textContent;
+    }
+    return t.replace(/\s+/g, " ").trim();
+  }
+
+  function paintChips() {
+    document.querySelectorAll(".hint-chip").forEach(function (n) { n.remove(); });
+    document.querySelectorAll(".hint-host").forEach(function (n) { n.classList.remove("hint-host"); });
+    if (!hintsOn) return;
+    document.querySelectorAll("button").forEach(function (el) {
+      if (el.closest("#file-menu")) return;
+      var copy = houseCopy(el);
+      if (!copy || !copy.name || buttonText(el)) return;
+      el.classList.add("hint-host");
+      var chip = document.createElement("span");
+      chip.className = "hint-chip";
+      chip.textContent = copy.name;
+      if (copy.key) {
+        var k = document.createElement("span");
+        k.className = "kbd";
+        k.textContent = copy.key;
+        chip.appendChild(k);
+      }
+      el.appendChild(chip);
+    });
+  }
+
+  function hideHouseTip() {
+    clearTimeout(tipTimer);
+    tipTimer = 0;
+    tipTarget = null;
+    houseTip.hidden = true;
+  }
+
+  function fillTip(copy) {
+    houseTip.querySelector(".house-name").textContent = copy.name || "";
+    var kbd = houseTip.querySelector(".kbd");
+    kbd.hidden = !copy.key;
+    kbd.textContent = copy.key || "";
+    var text = houseTip.querySelector(".house-text");
+    text.hidden = !copy.text;
+    text.textContent = copy.text || "";
+  }
+
+  function moveTip(x, y) {
+    houseTip.hidden = false;
+    houseTip.style.left = "0px";
+    houseTip.style.top = "0px";
+    var w = houseTip.offsetWidth;
+    var h = houseTip.offsetHeight;
+    var left = x + 14;
+    var top = y + 16;
+    if (left + w > window.innerWidth) left = x - w - 8;
+    if (top + h > window.innerHeight) top = y - h - 8;
+    if (left < 4) left = 4;
+    if (top < 4) top = 4;
+    houseTip.style.left = left + "px";
+    houseTip.style.top = top + "px";
+  }
+
+  function tipsBlocked() {
+    if (drag || layerDrag || rename) return true;
+    if (slotMenu && !slotMenu.hidden) return true;
+    if (deskDialogOpen()) return true;
+    return false;
+  }
+
+  function armTip(host) {
+    if (tipsBlocked()) { hideHouseTip(); return; }
+    var copy = houseCopy(host);
+    if (!copy) { hideHouseTip(); return; }
+    if (host === tipTarget && !houseTip.hidden) {
+      moveTip(tipX, tipY);
+      return;
+    }
+    if (host === tipTarget && tipTimer) return;
+    clearTimeout(tipTimer);
+    tipTimer = 0;
+    tipTarget = host;
+    if (hintsOn) {
+      fillTip(copy);
+      moveTip(tipX, tipY);
+      return;
+    }
+    houseTip.hidden = true;
+    tipTimer = setTimeout(function () {
+      tipTimer = 0;
+      if (tipTarget !== host || tipsBlocked()) return;
+      var under = document.elementFromPoint(tipX, tipY);
+      if (!under || tipHost(under) !== host) return;
+      fillTip(houseCopy(host));
+      moveTip(tipX, tipY);
+    }, 400);
+  }
+
+  function setHints(on) {
+    hintsOn = !!on;
+    try {
+      if (hintsOn) sessionStorage.setItem("hesh-ups-hints", "1");
+      else sessionStorage.removeItem("hesh-ups-hints");
+    } catch (err) { /* private mode */ }
+    var b = document.getElementById("hints");
+    if (b) b.setAttribute("aria-pressed", hintsOn ? "true" : "false");
+    var leg = document.getElementById("plot-legend");
+    if (leg) leg.hidden = !hintsOn;
+    paintChips();
+    if (!hintsOn) hideHouseTip();
+  }
+
+  document.getElementById("hints").addEventListener("click", function () {
+    setHints(!hintsOn);
+  });
+  try { setHints(sessionStorage.getItem("hesh-ups-hints") === "1"); } catch (err) { setHints(false); }
+  document.addEventListener("pointermove", function (e) {
+    tipX = e.clientX;
+    tipY = e.clientY;
+    var host = tipHost(e.target);
+    if (!host) { hideHouseTip(); return; }
+    armTip(host);
+  });
+  document.addEventListener("pointerdown", function () { hideHouseTip(); });
+  window.addEventListener("blur", hideHouseTip);
+  document.addEventListener("keydown", function (e) {
+    escapeHadShell = false;
+    if (e.key !== "Escape") return;
+    var ask = document.getElementById("ask-overlay");
+    var settings = document.getElementById("settings-overlay");
+    var sb = document.getElementById("sb-overlay");
+    escapeHadShell = (!!ask && !ask.hidden) || (!!settings && !settings.hidden) || (!!sb && !sb.hidden);
+  }, true);
+
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && rename && !e.isComposing) {
       e.preventDefault();
@@ -4001,7 +4234,16 @@
         cancelTextEditor();
         return;
       }
-      if (deskDialogOpen() || typingTarget(e)) return;
+      if (deskDialogOpen() || typingTarget(e) || escapeHadShell) return;
+      var fileMenu = document.getElementById("file-menu");
+      if (fileMenu && !fileMenu.hidden) {
+        hideFileMenu();
+        return;
+      }
+      if (hintsOn) {
+        setHints(false);
+        return;
+      }
       if (!sel) return;
       sel = null;
       render();

@@ -4,7 +4,7 @@ It opens when the app starts unless you uncheck **Composer** under Settings → 
 
 The brand menu has one row each for **Composer**, **Triggers**, and **Overlay preview**. The name is **Open window**. The icons on the right are **Open in browser** and the copy URL. The same menu is on Triggers. Paste **Copy overlay URL** into an OBS Browser Source, **Copy triggers URL** into OBS **Docks → Custom Browser Docks**.
 
-The top row **Triggers** and **Overlay preview** still open those windows. Overlay preview and **Copy overlay URL** follow the overlay you are looking at. **Copy triggers URL** is unchanged. **720p**, **1080p**, **Grid** (a grid icon), and **Snap** (a magnet) sit on the row under that. Arrow keys nudge the selected box 1px (Shift is 10). Delete trashes it. Ctrl+D duplicates the selected top-level slot. Ctrl+Z undoes the last layout edit. Ctrl+Y redoes it. One step. A reload forgets it. Escape closes Rename, then clears the selection. An empty canvas shows **Add slot**, which opens the add dialog.
+The top row **Triggers** and **Overlay preview** still open those windows. Overlay preview and **Copy overlay URL** follow the overlay you are looking at. **Copy triggers URL** is unchanged. **720p**, **1080p**, **Grid** (a grid icon), **Snap** (a magnet), and **Hints** (a question mark) sit on the row under that. Hints shows names on the desk and the sentence when you point at a control. It stays off until you turn it on, and only for this window. The list is [Keys](#keys). Arrow keys nudge the selected box 1px (Shift is 10). Delete trashes it. Ctrl+D duplicates the selected top-level slot. Ctrl+Z undoes the last layout edit. Ctrl+Y redoes it. One step. A reload forgets it. Escape closes Rename, then a menu, a dialog, or the text editor, then Hints, then the selection. An empty canvas shows **Add slot**, which opens the add dialog.
 
 **Collection** on the top bar is the popup set that is on. One at a time. Picking another name runs **Stop all**, then Composer, Triggers, and `/overlay/` show that set. If a popup is on air, it asks first. The brand menu has **New collection**, **Duplicate collection**, **Rename collection**, and **Delete collection**, then **New overlay**, **Rename overlay**, and **Delete overlay**. New and Duplicate do not switch. Two collections cannot share a name. Delete collection and Delete overlay ask in the app. New and Rename do too. A switch while something is on air asks. The last overlay cannot be deleted. Deleting the one that is on switches to another collection and stops what is on air. The last collection cannot be deleted. Media files stay. The same trigger name can exist in two collections; the link hits whichever is on. A save from the collection you were just looking at does not land on the new one. **Collection** and **Overlay** are icon chips on the top bar, folder then stack. **Overlay** is the canvas you are editing. Switching it does not stop what is on air. Each overlay is its own URL. **Copy overlay URL** for the first one is `/overlay/`. The others are `/overlay/{id}/`. Paste each into its own OBS Browser Source and stack them. **720p**, **1080p**, and **Match OBS** save the canvas of the overlay you are looking at. **Create / update Browser Source** still updates the one named source on `/overlay/`.
 
@@ -75,3 +75,65 @@ Click **Text**, or double-click the text box on the canvas, to edit in a blur pa
 **Fire** uses the same link Streamer.bot will use (`user=Ada`, plus `playlist` or `yt` if **YouTube URL or ID** is set). Put `{title}`, `{channel}`, `{playlist_title}`, or `{ticker}` in the template. **Update** is the `/update` link. **Stop** is next to them. Open Triggers **Streamer.bot import** for Streamer.bot. **Copy fire URL** is the fallback. See [Streamer.bot](streamerbot.md) and [Triggers](triggers.md).
 
 **Stop all** is on the top bar. OBS password, OBS scene collection lock, **Match OBS**, which scenes get the sources, **Front** / **Back**, and **Create / update Browser Source** live in Settings, not on the slot.
+
+## Keys
+
+File menu **Help** still opens this page. **Hints** on the canvas row shows names on the desk and the sentence on hover. The tip, the chip, the slot menu, and this table are the same words. The chip is the name and the key. The sentence stays in the tip.
+
+| Action | Key | Where | Sentence |
+| --- | --- | --- | --- |
+| Save | Ctrl+S | Layers. In the text editor it saves and stays | Writes the slot. |
+| Duplicate | Ctrl+D | Layers header, when that button is enabled | Copies this slot onto this overlay. |
+| Undo | Ctrl+Z | Not in a field. One layout step. A reload forgets it | Puts the last layout edit back. |
+| Redo | Ctrl+Y | Not in a field. One layout step | Applies that layout edit again. |
+| Trash | Delete | Layers header. Backspace does the same | Takes this slot off this overlay. |
+| Nudge | Arrows | Selected slot | Moves the slot 1px. |
+| Nudge | Shift+Arrow | Selected slot | Moves the slot 10px. |
+| Rename | F2 | Selected slot, not in a field or a dialog. The slot menu shows F2 | Edits the label on the layer row. |
+| Group | | Layers header | Puts this slot in a new group. |
+| Ungroup | | Layers header | Lifts members out and removes the group. |
+| Add slot | | Layers header, and an empty plot | Opens New and Add existing. |
+| Hide / Show | | The eye on the layer row | The eye: hides this slot on this overlay, or shows it. |
+| Expand / Collapse | | The chevron on a group row | Folds or opens the group's members in the list. |
+| text, image, gif, video, audio, confetti, emote | | Under the layer list | Adds a slot of that kind. |
+| Fire | | Layers footer | Puts this slot on stream. |
+| Update | | Layers footer | Changes the live slot without playing In again. |
+| Stop | | Layers footer | Takes this slot off stream. |
+| Copy fire URL | | Layers footer | Copies that link. |
+| Copy update URL | | Layers footer | Copies that link. |
+| Copy triggers URL | | Next to Triggers, and the file menu | Copies that link. |
+| Copy overlay URL | | Next to Overlay preview, and the file menu | Copies that link. |
+| Copy composer URL | | File menu | Copies that link. |
+| 720p | | Canvas row | Sets this overlay's canvas. |
+| 1080p | | Canvas row | Sets this overlay's canvas. |
+| thirds, fifths, center, safe | | Canvas row | Grid lines on the plot only. |
+| Snap | | Canvas row | Locks edges and centers to the grid and other slots. |
+| Hints | | Canvas row, after Snap | Shows names, keys, and what each control does. |
+| Stop all | | Top bar | Takes every slot off stream. |
+| OBS pill | | Top bar | Opens Settings on OBS. |
+| Reset | | Font, Motion, Confetti, Emote, and Color | Restores that section's defaults. |
+| Open window | | File menu, Composer | Opens Composer. |
+| Open window | | File menu, Triggers | Opens Triggers. |
+| Open window | | File menu, Overlay preview | Opens Overlay preview. |
+| Open in browser | | File menu, Composer | Opens Composer in the browser. |
+| Open in browser | | File menu, Triggers | Opens Triggers in the browser. |
+| Open in browser | | File menu, Overlay preview | Opens Overlay preview in the browser. |
+| New collection | | File menu | Asks for a name and adds a collection. |
+| Duplicate collection | | File menu | Asks for a name and copies this collection. |
+| Rename collection | | File menu | Asks for a new name. |
+| Delete collection | | File menu | Asks, then deletes this collection. |
+| New overlay | | File menu | Adds an empty overlay at this canvas size. |
+| Rename overlay | | File menu | Asks for a new name. |
+| Delete overlay | | File menu | Asks, then deletes this overlay. |
+| Settings | | File menu | Opens OBS, App, and Emotes. |
+| Help | | File menu | Opens Pages on Composer. |
+| Close | | File menu | Closes this window. |
+| Exit | | File menu | Quits the app. |
+| Triggers | | Top bar | Opens that window. |
+| Overlay preview | | Top bar | Opens that window. |
+| Collection | | Top bar | The popup set that is on. |
+| Overlay | | Top bar | The canvas you are editing. |
+| Pick a file | | A layer row that still needs a file | Pick a file. |
+| Slot menu | Arrows | The open slot menu | Moves the row. |
+| Slot menu | Enter | The open slot menu | Runs the row. |
+| Esc | Esc | Rename, then a menu, a dialog, or the text editor, then Hints, then the selection | Closes whichever of those is in front. |

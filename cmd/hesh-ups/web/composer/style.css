@@ -87,6 +87,10 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #grid-toggles label, #grid-toggles .grid-label { display: flex; align-items: center; gap: 6px; margin: 0; }
 #grid-toggles label { cursor: pointer; }
+#hints {
+  background: transparent; border-color: transparent; color: var(--muted); padding: 0 2px;
+}
+#hints[aria-pressed="true"] { color: var(--accent); border-color: transparent; }
 #obs-pill { border-radius: 999px; }
 #obs-pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 6px #e5484d; }
 #obs-pill.up .dot { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
@@ -661,6 +665,27 @@ body.admin input[type="checkbox"] { width: auto; }
 #slot-menu .icon { width: 16px; height: 16px; }
 #slot-menu .kbd { margin-left: auto; color: var(--muted); font-size: 12px; }
 #slot-menu button.sep { border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); }
+#house-tip {
+  position: fixed; z-index: 45; max-width: 240px; padding: 6px 8px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: 0 8px 24px #0008; pointer-events: none; font-size: 12px;
+}
+#house-tip .house-top { display: flex; align-items: center; gap: 8px; }
+#house-tip .kbd { margin-left: auto; color: var(--muted); }
+#house-tip .house-text { margin-top: 2px; }
+.hint-host { position: relative; }
+.hint-chip {
+  position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%);
+  pointer-events: none; white-space: nowrap; z-index: 6;
+  padding: 0 4px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--r); color: var(--text); font-size: 11px; line-height: 16px;
+}
+.hint-chip .kbd { color: var(--muted); margin-left: 4px; }
+#bar .hint-chip { bottom: auto; top: calc(100% + 4px); }
+#plot-legend {
+  position: absolute; left: 8px; right: 8px; bottom: 6px; margin: 0;
+  text-align: center; pointer-events: none; color: var(--muted); font-size: 12px; z-index: 3;
+}
 .box.cannon.hover .cannon { color: var(--accent); }
 #inspector .palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
 #inspector .palette-chip { position: relative; display: inline-flex; }

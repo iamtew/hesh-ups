@@ -150,38 +150,38 @@
             </button>
             <div id="file-menu" hidden>
               <div class="file-surface">
-                <button type="button" data-surface="composer" data-act="window" title="Open window">
+                <button type="button" data-surface="composer" data-act="window" data-house="open-composer">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-layout-board"></use></svg>
                   Composer
                 </button>
-                <button type="button" data-surface="composer" data-act="browser" title="Open in browser" aria-label="Open in browser">
+                <button type="button" data-surface="composer" data-act="browser" data-house="browser-composer" aria-label="Open in browser">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-world"></use></svg>
                 </button>
-                <button type="button" data-surface="composer" data-act="copy" title="Copy composer URL" aria-label="Copy composer URL">
+                <button type="button" data-surface="composer" data-act="copy" data-house="copy-composer" aria-label="Copy composer URL">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
                 </button>
               </div>
               <div class="file-surface">
-                <button type="button" data-surface="triggers" data-act="window" title="Open window">
+                <button type="button" data-surface="triggers" data-act="window" data-house="open-triggers">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-app-window"></use></svg>
                   Triggers
                 </button>
-                <button type="button" data-surface="triggers" data-act="browser" title="Open in browser" aria-label="Open in browser">
+                <button type="button" data-surface="triggers" data-act="browser" data-house="browser-triggers" aria-label="Open in browser">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-world"></use></svg>
                 </button>
-                <button type="button" data-surface="triggers" data-act="copy" title="Copy triggers URL" aria-label="Copy triggers URL">
+                <button type="button" data-surface="triggers" data-act="copy" data-house="copy-triggers-menu" aria-label="Copy triggers URL">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
                 </button>
               </div>
               <div class="file-surface">
-                <button type="button" data-surface="overlay" data-act="window" title="Open window">
+                <button type="button" data-surface="overlay" data-act="window" data-house="open-overlay">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-stack-2"></use></svg>
                   Overlay preview
                 </button>
-                <button type="button" data-surface="overlay" data-act="browser" title="Open in browser" aria-label="Open in browser">
+                <button type="button" data-surface="overlay" data-act="browser" data-house="browser-overlay" aria-label="Open in browser">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-world"></use></svg>
                 </button>
-                <button type="button" data-surface="overlay" data-act="copy" title="Copy overlay URL" aria-label="Copy overlay URL">
+                <button type="button" data-surface="overlay" data-act="copy" data-house="copy-overlay-menu" aria-label="Copy overlay URL">
                   <svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-copy"></use></svg>
                 </button>
               </div>
@@ -229,12 +229,12 @@
               <div id="file-version"></div>
             </div>
           </div>
-          <label class="collection-pick">
+          <label class="collection-pick" data-house="collection">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-folder"></use></svg>
             <span class="pick-name">Collection</span>
             <select id="collection"></select>
           </label>
-          <label class="overlay-pick">
+          <label class="overlay-pick" data-house="overlay">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-stack-2"></use></svg>
             <span class="pick-name">Overlay</span>
             <select id="overlay"></select>
@@ -246,7 +246,7 @@
             <button type="button" id="btn-triggers">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-app-window"></use></svg> Triggers
             </button>
-            <button type="button" id="copy-triggers" title="Copy triggers URL" aria-label="Copy triggers URL">
+            <button type="button" id="copy-triggers" aria-label="Copy triggers URL">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-copy"></use></svg>
             </button>
           </span>
@@ -254,14 +254,14 @@
             <button type="button" id="btn-overlay">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-stack-2"></use></svg> Overlay preview
             </button>
-            <button type="button" id="copy-overlay" title="Copy overlay URL" aria-label="Copy overlay URL">
+            <button type="button" id="copy-overlay" aria-label="Copy overlay URL">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-copy"></use></svg>
             </button>
           </span>
           <button type="button" id="stop-all">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-player-stop"></use></svg> Stop all
           </button>
-          <button type="button" id="obs-pill" title="OBS connection settings">
+          <button type="button" id="obs-pill">
             <span class="dot" aria-hidden="true"></span>
             <span id="obs-pill-text">OBS offline</span>
           </button>
@@ -276,11 +276,14 @@
           </button>
           <div id="grid-toggles">
             <span class="grid-label"><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-grid-3x3"></use></svg> Grid:</span>
-            <label><input type="checkbox" id="grid-thirds" /> thirds</label>
-            <label><input type="checkbox" id="grid-fifths" /> fifths</label>
-            <label><input type="checkbox" id="grid-center" /> center</label>
-            <label><input type="checkbox" id="grid-safe" /> safe</label>
-            <label><input type="checkbox" id="snap" /><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-magnet"></use></svg> Snap</label>
+            <label data-house="grid-thirds"><input type="checkbox" id="grid-thirds" /> thirds</label>
+            <label data-house="grid-fifths"><input type="checkbox" id="grid-fifths" /> fifths</label>
+            <label data-house="grid-center"><input type="checkbox" id="grid-center" /> center</label>
+            <label data-house="grid-safe"><input type="checkbox" id="grid-safe" /> safe</label>
+            <label data-house="snap"><input type="checkbox" id="snap" /><svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-magnet"></use></svg> Snap</label>
+            <button type="button" id="hints" aria-pressed="false" aria-label="Hints">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-question-mark"></use></svg> Hints
+            </button>
           </div>
         </div>
       </div>
@@ -291,16 +294,16 @@
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-stack-2"></use></svg> Layers
             </span>
             <span class="layers-tools">
-              <button type="button" id="group-slot" title="Group" aria-label="Group" disabled>
+              <button type="button" id="group-slot" aria-label="Group" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-folder"></use></svg>
               </button>
-              <button type="button" id="ungroup-slot" title="Ungroup" aria-label="Ungroup" disabled>
+              <button type="button" id="ungroup-slot" aria-label="Ungroup" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-folder-minus"></use></svg>
               </button>
-              <button type="button" id="dup-slot" title="Duplicate (Ctrl+D)" aria-label="Duplicate (Ctrl+D)" disabled>
+              <button type="button" id="dup-slot" aria-label="Duplicate Ctrl+D" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-copy"></use></svg>
               </button>
-              <button type="button" id="del-slot" title="Trash (Delete)" aria-label="Trash (Delete)" disabled>
+              <button type="button" id="del-slot" aria-label="Trash Delete" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-trash"></use></svg>
               </button>
               <button type="button" id="add-slot" aria-label="Add slot" aria-haspopup="dialog" aria-controls="add-overlay">
@@ -310,31 +313,31 @@
           </div>
           <ul id="layer-list"></ul>
           <div id="layer-add">
-            <button type="button" data-add-kind="text" title="text" aria-label="text">
+            <button type="button" data-add-kind="text" aria-label="text">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-letter-t"></use></svg>
             </button>
-            <button type="button" data-add-kind="image" title="image" aria-label="image">
+            <button type="button" data-add-kind="image" aria-label="image">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-photo"></use></svg>
             </button>
-            <button type="button" data-add-kind="gif" title="gif" aria-label="gif">
+            <button type="button" data-add-kind="gif" aria-label="gif">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-gif"></use></svg>
             </button>
-            <button type="button" data-add-kind="video" title="video" aria-label="video">
+            <button type="button" data-add-kind="video" aria-label="video">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-movie"></use></svg>
             </button>
-            <button type="button" data-add-kind="audio" title="audio" aria-label="audio">
+            <button type="button" data-add-kind="audio" aria-label="audio">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-volume"></use></svg>
             </button>
-            <button type="button" data-add-kind="confetti" title="confetti" aria-label="confetti">
+            <button type="button" data-add-kind="confetti" aria-label="confetti">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-confetti"></use></svg>
             </button>
-            <button type="button" data-add-kind="emote" title="emote" aria-label="emote">
+            <button type="button" data-add-kind="emote" aria-label="emote">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-mood-smile"></use></svg>
             </button>
           </div>
           <div id="layer-actions">
             <div class="row">
-              <button type="button" id="f-save" title="Save (Ctrl+S)" disabled>
+              <button type="button" id="f-save" aria-label="Save Ctrl+S" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-device-floppy"></use></svg> Save
               </button>
               <button type="button" id="f-test" disabled>
@@ -348,10 +351,10 @@
               </button>
             </div>
             <div class="row">
-              <button type="button" id="f-copy" title="Copy fire URL" disabled>
+              <button type="button" id="f-copy" aria-label="Copy fire URL" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-link"></use></svg> Copy fire URL
               </button>
-              <button type="button" id="f-copy-update" title="Copy update URL" disabled>
+              <button type="button" id="f-copy-update" aria-label="Copy update URL" disabled>
                 <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-pencil"></use></svg> Copy update URL
               </button>
             </div>
@@ -366,6 +369,7 @@
           <button type="button" id="empty-hint" class="hint">
             <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-plus"></use></svg> Add slot
           </button>
+          <p id="plot-legend" hidden><b>Drag</b> to place · <b>Arrows</b> 1px (<b>Shift</b> 10) · <b>Double-click</b> opens the text editor · <b>Right-click</b> menu · <b>Esc</b> clears</p>
         </div>
         <aside id="inspector-pane" class="win">
           <div class="win-title">Properties</div>

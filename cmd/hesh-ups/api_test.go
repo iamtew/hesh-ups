@@ -2403,6 +2403,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, `list.addEventListener("contextmenu"`) || !strings.Contains(comp, `stage.addEventListener("contextmenu"`) || !strings.Contains(comp, `document.addEventListener("contextmenu"`) {
 		t.Fatal("slot menu is a contextmenu on the layer list and the plot")
 	}
+	if !strings.Contains(html, `id="hints"`) || !strings.Contains(html, "> Hints") || !strings.Contains(html, `id="plot-legend"`) || !strings.Contains(comp, "hesh-ups-hints") || !strings.Contains(comp, "house-tip") || !strings.Contains(composerCSS, "#house-tip") {
+		t.Fatal("composer Hints and house tip")
+	}
+	if strings.Contains(html, `title="Duplicate (Ctrl+D)"`) || strings.Contains(comp, `title="Reset"`) {
+		t.Fatal("native title must not sit next to the house tip")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-question-mark"`) {
+		t.Fatal("hints uses a question mark")
+	}
+	if !strings.Contains(mustRead(t, "../../docs/md/composer.md"), "## Keys") {
+		t.Fatal("composer page needs a Keys section")
+	}
 	if !strings.Contains(comp, `e.key === "ArrowLeft"`) || !strings.Contains(comp, `slotMenu.addEventListener("pointerover"`) {
 		t.Fatal("slot menu arrows must not nudge, and hover moves the row")
 	}
