@@ -3461,3 +3461,59 @@ func TestSoloAudioParallel(t *testing.T) {
 		}
 	}
 }
+
+func TestImportRejectsBadCollection(t *testing.T) {
+	s, ts := testSrv(t)
+	var n0 int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM collections`).Scan(&n0); err != nil {
+		t.Fatal(err)
+	}
+	post := func(pack colPack) int {
+		t.Helper()
+		raw, err := json.Marshal(pack)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		w, err := zw.Create("collection.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		req, _ := http.NewRequest(http.MethodPost, ts+"/api/collections/import", &buf)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	slot := packSlot{ID: "a", Label: "A", MediaKind: "text"}
+	ov := func(places ...packPlace) []packOv {
+		return []packOv{{Label: "Main", CanvasW: 1920, CanvasH: 1080, Placements: places}}
+	}
+	if post(colPack{Label: "Nope", Overlays: []packOv{}}) != 400 {
+		t.Fatal("empty overlays")
+	}
+	if post(colPack{Label: "Nope", Slots: []packSlot{slot}, Overlays: ov(
+		packPlace{SlotID: "a", W: 40, H: 40, Enabled: true},
+		packPlace{SlotID: "a", X: 8, W: 40, H: 40, Enabled: true},
+	)}) != 400 {
+		t.Fatal("duplicate placement")
+	}
+	if post(colPack{Label: "Nope", Slots: []packSlot{slot}, Overlays: ov(
+		packPlace{SlotID: "a", ParentID: "gone", W: 40, H: 40, Enabled: true},
+	)}) != 400 {
+		t.Fatal("missing parent")
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM collections`).Scan(&n); err != nil || n != n0 {
+		t.Fatal(n, err)
+	}
+}

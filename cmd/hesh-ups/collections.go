@@ -558,6 +558,7 @@ func (s *Server) importCollection(b []byte) (Collection, int, string, string) {
 		return Collection{}, 400, "invalid_collection", "invalid collection"
 	}
 	var raw []byte
+	var unpacked int
 	media := map[string][]byte{}
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() {
@@ -566,9 +567,10 @@ func (s *Server) importCollection(b []byte) (Collection, int, string, string) {
 		name := path.Clean(f.Name)
 		if name == "collection.json" {
 			raw, err = readPackEntry(f)
-			if err != nil {
+			if err != nil || unpacked+len(raw) > 256<<20 {
 				return Collection{}, 400, "invalid_collection", "invalid collection"
 			}
+			unpacked += len(raw)
 			continue
 		}
 		if !strings.HasPrefix(name, "media/") {
@@ -582,16 +584,17 @@ func (s *Server) importCollection(b []byte) (Collection, int, string, string) {
 			return Collection{}, 400, "invalid_collection", "invalid collection"
 		}
 		body, err := readPackEntry(f)
-		if err != nil {
+		if err != nil || unpacked+len(body) > 256<<20 {
 			return Collection{}, 400, "invalid_collection", "invalid collection"
 		}
+		unpacked += len(body)
 		media[base] = body
 	}
 	if len(raw) == 0 {
 		return Collection{}, 400, "invalid_collection", "invalid collection"
 	}
 	var pack colPack
-	if json.Unmarshal(raw, &pack) != nil || strings.TrimSpace(pack.Label) == "" || pack.Overlays == nil {
+	if json.Unmarshal(raw, &pack) != nil || strings.TrimSpace(pack.Label) == "" || len(pack.Overlays) == 0 {
 		return Collection{}, 400, "invalid_collection", "invalid collection"
 	}
 	ids := map[string]bool{}
@@ -608,10 +611,12 @@ func (s *Server) importCollection(b []byte) (Collection, int, string, string) {
 		if strings.TrimSpace(o.Label) == "" {
 			return Collection{}, 400, "invalid_collection", "invalid collection"
 		}
+		onOverlay := map[string]bool{}
 		for _, p := range o.Placements {
-			if !ids[p.SlotID] {
+			if !ids[p.SlotID] || onOverlay[p.SlotID] || (p.ParentID != "" && !ids[p.ParentID]) {
 				return Collection{}, 400, "invalid_collection", "invalid collection"
 			}
+			onOverlay[p.SlotID] = true
 		}
 	}
 	label := strings.TrimSpace(pack.Label)
