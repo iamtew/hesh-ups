@@ -2217,6 +2217,8 @@
   }
 
   function render() {
+    selMore = selMore.filter(function (id) { return id !== sel && slotById(id); });
+    if (sel && !slotById(sel)) sel = selMore.length ? selMore.shift() : null;
     if (rename && sel !== rename.id) finishLayerRename(takeLayerRename());
     var renameTyped = "";
     var renameHad = false;
@@ -3884,6 +3886,10 @@
       var sl = slotById(id);
       return sl && !isLocked(sl);
     });
+    ids = ids.filter(function (id) {
+      var sl = slotById(id);
+      return !(sl.parent_id && ids.indexOf(sl.parent_id) >= 0);
+    });
     if (!ids.length) return;
     var before = snapAll();
     var sel0 = sel;
@@ -3892,6 +3898,7 @@
       chain = chain.then(function () {
         return fetch("/api/slots/" + encodeURIComponent(id) + overlayQuery(), { method: "DELETE" }).then(function (r) {
           return r.json().then(function (body) {
+            if (!r.ok) throw new Error((body && body.message) || "Trash failed");
             if (ids.length === 1 && body && body.also_on && body.also_on.length) {
               var label = (state.overlay && state.overlay.label) || "this overlay";
               setStatus("Removed from " + label + ". Still on " + body.also_on.join(", "));
@@ -3903,6 +3910,10 @@
     chain.then(function () {
       onlySel(null);
       return load().then(function () { remember(before, sel0); });
+    }).catch(function () {
+      onlySel(null);
+      setStatus("Trash failed");
+      return load();
     });
   });
   var alignBar = document.createElement("div");
