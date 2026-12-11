@@ -4148,6 +4148,9 @@
         refitGroup(s.parent_id);
         var g = slotById(s.parent_id);
         if (g && batch.indexOf(g) < 0) batch.push(g);
+        membersOf(s.parent_id).forEach(function (c) {
+          if (batch.indexOf(c) < 0) batch.push(c);
+        });
       } else {
         s.x = Math.round(nx);
         s.y = Math.round(ny);
