@@ -23,8 +23,8 @@
     selMore = [];
   }
 
-  // Shift-click adds or removes one slot. A plain click stays one slot.
-  function shiftSelect(id) {
+  // Ctrl-click adds or removes one slot. A plain click stays one slot.
+  function ctrlSelect(id) {
     if (!id || !slotById(id)) return;
     stopMotionPlay();
     if (id === sel) {
@@ -2611,7 +2611,7 @@
           render();
           return;
         }
-        if (e.shiftKey) shiftSelect(s.id);
+        if (e.ctrlKey) ctrlSelect(s.id);
         else onlySel(s.id);
         render();
       });
@@ -2677,11 +2677,6 @@
         return sl && !isLocked(sl);
       });
     }
-    var canAlign = alignSlots().length >= 2;
-    ["left", "right", "top", "bottom", "center"].forEach(function (edge) {
-      var b = document.getElementById("align-" + edge);
-      if (b) b.disabled = !canAlign;
-    });
     var on = !!cur;
     var fire = on && !cur.parent_id;
     var fileReady = !needsFile(cur);
@@ -4231,9 +4226,6 @@
       return load();
     });
   });
-  ["left", "right", "top", "bottom", "center"].forEach(function (edge) {
-    document.getElementById("align-" + edge).addEventListener("click", function () { alignSelected(edge); });
-  });
   document.getElementById("layer-find").addEventListener("input", applyLayerFind);
 
   function openSurface(surface) {
@@ -4419,73 +4411,6 @@
     trackWrite(before, sel0, putChain(batch));
   }
 
-  // Two selected boxes, or the members of one selected group.
-  function alignSlots() {
-    var ids = selectedIds();
-    var slots = [];
-    ids.forEach(function (id) {
-      var s = slotById(id);
-      if (!s || isLocked(s)) return;
-      if (s.parent_id && ids.indexOf(s.parent_id) >= 0) return;
-      slots.push(s);
-    });
-    if (slots.length >= 2) return slots;
-    if (ids.length === 1) {
-      var only = slotById(ids[0]);
-      if (only && only.media_kind === "group") {
-        return membersOf(only.id).filter(function (s) { return !isLocked(s); });
-      }
-    }
-    return slots;
-  }
-
-  function alignSelected(edge) {
-    var slots = alignSlots();
-    if (slots.length < 2) return;
-    var before = snapAll();
-    var sel0 = sel;
-    var rects = slots.map(absRect);
-    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    rects.forEach(function (r) {
-      if (r.x < minX) minX = r.x;
-      if (r.y < minY) minY = r.y;
-      if (r.x + r.w > maxX) maxX = r.x + r.w;
-      if (r.y + r.h > maxY) maxY = r.y + r.h;
-    });
-    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-    var parents = {};
-    slots.forEach(function (s, i) {
-      var r = rects[i];
-      var nx = r.x, ny = r.y;
-      if (edge === "left") nx = minX;
-      else if (edge === "right") nx = maxX - r.w;
-      else if (edge === "top") ny = minY;
-      else if (edge === "bottom") ny = maxY - r.h;
-      else { nx = cx - r.w / 2; ny = cy - r.h / 2; }
-      if (s.parent_id) {
-        var par = slotById(s.parent_id);
-        s.x = Math.round(nx - (par ? par.x : 0));
-        s.y = Math.round(ny - (par ? par.y : 0));
-        parents[s.parent_id] = true;
-      } else {
-        var box = clampCanvas(nx, ny, s.w, s.h);
-        s.x = box.x;
-        s.y = box.y;
-      }
-    });
-    var batch = [];
-    Object.keys(parents).forEach(function (pid) {
-      refitGroup(pid).forEach(function (sl) {
-        if (batch.indexOf(sl) < 0) batch.push(sl);
-      });
-    });
-    slots.forEach(function (s) {
-      if (batch.indexOf(s) < 0) batch.push(s);
-    });
-    batch.forEach(paintNudge);
-    trackWrite(before, sel0, putChain(batch));
-  }
-
   var nudgeHeld = {};
   var nudgeDirty = false;
 
@@ -4494,11 +4419,6 @@
     "ungroup-slot": { name: "Ungroup", key: "", text: "Lifts members out and removes the group." },
     "dup-slot": { name: "Duplicate", key: "Ctrl+D", text: "Copies this slot onto this overlay." },
     "del-slot": { name: "Trash", key: "Delete", text: "Takes this slot off this overlay." },
-    "align-left": { name: "Align left", key: "", text: "Lines the selected boxes up on the left." },
-    "align-right": { name: "Align right", key: "", text: "Lines the selected boxes up on the right." },
-    "align-top": { name: "Align top", key: "", text: "Lines the selected boxes up on the top." },
-    "align-bottom": { name: "Align bottom", key: "", text: "Lines the selected boxes up on the bottom." },
-    "align-center": { name: "Align center", key: "", text: "Lines the selected boxes up on their center." },
     "add-slot": { name: "Add slot", key: "", text: "Opens New and Add existing." },
     "empty-hint": { name: "Add slot", key: "", text: "Opens New and Add existing." },
     "f-save": { name: "Save", key: "Ctrl+S", text: "Writes the slot." },
@@ -4934,8 +4854,8 @@
       if (!s) return;
       handle = handleOn(s, p.x, p.y) || "move";
     }
-    if (ev.shiftKey) {
-      shiftSelect(s.id);
+    if (ev.ctrlKey) {
+      ctrlSelect(s.id);
       setHover("");
       render();
       return;

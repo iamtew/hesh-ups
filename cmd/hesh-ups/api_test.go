@@ -3237,20 +3237,14 @@ func TestPlacementLock(t *testing.T) {
 
 func TestMultiSelect(t *testing.T) {
 	js := mustRead(t, "web/composer/app.js")
-	if !strings.Contains(js, "function shiftSelect") || !strings.Contains(js, "e.shiftKey) shiftSelect") {
-		t.Fatal("shift-click")
+	if !strings.Contains(js, "function ctrlSelect") || !strings.Contains(js, "e.ctrlKey) ctrlSelect") || !strings.Contains(js, "ev.ctrlKey") {
+		t.Fatal("ctrl-click")
 	}
-	if !strings.Contains(js, "Align left") || !strings.Contains(js, "function alignSelected") || !strings.Contains(js, "function alignSlots") {
+	if strings.Contains(js, "function alignSelected") || strings.Contains(js, "Align left") || strings.Contains(js, "shiftSelect") {
 		t.Fatal("align")
 	}
 	html := mustRead(t, "web/composer/index.html")
-	svg := mustRead(t, "web/composer/icons.svg")
-	for _, id := range []string{"align-left", "align-right", "align-top", "align-bottom", "align-center"} {
-		if !strings.Contains(html, `id="`+id+`"`) {
-			t.Fatal(id)
-		}
-	}
-	if !strings.Contains(html, "tabler-layout-align-left") || !strings.Contains(svg, `id="tabler-layout-align-center"`) || !strings.Contains(svg, `id="tabler-lock"`) {
+	if strings.Contains(html, "align-left") || strings.Contains(mustRead(t, "web/composer/icons.svg"), "tabler-layout-align-left") {
 		t.Fatal("align icons")
 	}
 	if !strings.Contains(js, `group-slot").disabled = selectedIds().length > 1`) {

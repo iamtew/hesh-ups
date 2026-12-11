@@ -201,24 +201,24 @@ Shipped.
 
 `sel` in `web/composer/app.js` is one id or null. A click sets it. Escape clears it after Rename, a menu, a dialog, the text editor, and Hints. The plot draws one name, and only for `sel`. SPEC already says a later multi-select shows each selected slot's name. Nudge, Trash, Group, Ungroup, Duplicate, and Rename assume one slot. One undo step (`dropRedo`).
 
-**Multi-select** selects more than one slot. **Align** moves those boxes.
+**Multi-select** selects more than one slot. Ctrl-click adds or removes one. Snap lines a box up.
 
-- Shift-click adds or removes a slot. A click without Shift is one slot, as today. Escape clears the set when it would have cleared `sel`.
+- Ctrl-click adds or removes a slot. A click without Ctrl is one slot. Escape clears the set when it would have cleared `sel`.
 - Each selected slot shows its name. That is the rule already written for this case.
-- Arrow nudge and **Trash** apply to the set. A locked slot is skipped when **Lock** has shipped; until then every selected slot moves and trashes.
-- **Align** is left, right, top, bottom, and center of the selected boxes against each other, not against the canvas. One undo step for the whole align.
+- Arrow nudge and **Trash** apply to the set. A locked slot is skipped.
 - **Rename**, F2, **Group**, **Ungroup**, and **Duplicate** stay disabled when more than one is selected.
 
-**Files:** `cmd/hesh-ups/web/composer/app.js` and `style.css` (names, align), `docs/SPEC.md` selection and Canvas, `docs/md/composer.md`. Not a new server route. Not Triggers.
+**Files:** `cmd/hesh-ups/web/composer/app.js` and `style.css` (names), `docs/SPEC.md` selection and Canvas, `docs/md/composer.md`. Not a new server route. Not Triggers.
 
-**Tests:** `go test`. `api_test.go` greps shift-click adding to the selection, **Align**, and that Group stays disabled when the selection is more than one. The single-select plot-name grep stays true for one slot.
+**Tests:** `go test`. `api_test.go` greps Ctrl-click adding to the selection, and that Group stays disabled when the selection is more than one. The single-select plot-name grep stays true for one slot.
 
 Rejected. Do not bring these back:
 
+- **Align** buttons. Snap is the way to line boxes up.
 - Distribute.
-- Align to the canvas or to the safe grid.
 - Grouping several slots in this item.
 - A marquee that replaces click.
+- Shift-click as the multi-select gesture.
 
 ---
 

@@ -100,9 +100,6 @@ body.admin input[type="checkbox"] { width: auto; }
   border-left: 1px solid var(--line);
 }
 .layers-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; padding: 8px 10px; }
-#align-bar { display: flex; align-items: center; gap: 4px; padding: 0 10px 8px; }
-#align-bar button { width: auto; min-width: 28px; min-height: 28px; padding: 4px; }
-#align-bar button:disabled { opacity: 0.4; cursor: default; }
 label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 10px 8px; font-size: 12px; color: var(--muted); }
 .layers-tools { position: relative; display: flex; align-items: center; gap: 4px; }
 .layers-tools button { width: auto; min-width: 28px; min-height: 28px; padding: 4px; }
