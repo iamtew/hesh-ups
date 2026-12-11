@@ -2727,7 +2727,7 @@
     document.querySelectorAll("[data-add-kind]").forEach(function (btn) {
       btn.disabled = inGroup && topFx(btn.getAttribute("data-add-kind"));
     });
-    paintChips();
+    closeTipIfGone();
   }
 
   var INSP_OPEN_KEY = "hesh-ups-insp";
@@ -3050,7 +3050,7 @@
       document.getElementById("inspector-pane").classList.remove("in-group", "member");
       inspector.innerHTML = '<p class="muted">Select a slot</p>';
       inspector.dataset.slot = "";
-      paintChips();
+      closeTipIfGone();
       return;
     }
     var kind = s.media_kind || "text";
@@ -3268,7 +3268,7 @@
         });
       });
     }
-    paintChips();
+    closeTipIfGone();
   }
 
   function val(id, fallback) {
@@ -4604,36 +4604,8 @@
     return disabledHostAt(x, y);
   }
 
-  function buttonText(el) {
-    var t = "";
-    var i;
-    for (i = 0; i < el.childNodes.length; i++) {
-      if (el.childNodes[i].nodeType === 3) t += el.childNodes[i].textContent;
-    }
-    return t.replace(/\s+/g, " ").trim();
-  }
-
-  function paintChips() {
+  function closeTipIfGone() {
     if (tipTarget && !tipTarget.isConnected) hideHouseTip();
-    document.querySelectorAll(".hint-chip").forEach(function (n) { n.remove(); });
-    document.querySelectorAll(".hint-host").forEach(function (n) { n.classList.remove("hint-host"); });
-    if (!hintsOn) return;
-    document.querySelectorAll("button").forEach(function (el) {
-      if (el.closest("#file-menu")) return;
-      var copy = houseCopy(el);
-      if (!copy || !copy.name || buttonText(el)) return;
-      el.classList.add("hint-host");
-      var chip = document.createElement("span");
-      chip.className = "hint-chip";
-      chip.textContent = copy.name;
-      if (copy.key) {
-        var k = document.createElement("span");
-        k.className = "kbd";
-        k.textContent = copy.key;
-        chip.appendChild(k);
-      }
-      el.appendChild(chip);
-    });
   }
 
   function hideHouseTip() {
@@ -4713,7 +4685,6 @@
     if (b) b.setAttribute("aria-pressed", hintsOn ? "true" : "false");
     var leg = document.getElementById("plot-legend");
     if (leg) leg.hidden = !hintsOn;
-    paintChips();
     if (!hintsOn) hideHouseTip();
   }
 
