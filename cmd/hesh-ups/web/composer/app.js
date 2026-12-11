@@ -1514,12 +1514,12 @@
     popup.style.transform = "scale(" + scale + ")";
   }
 
-  function insertPlaceholder(name) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return;
+  var TIME_LEFT = "[[time left]]";
+
+  function insertTextAtCaret(tok) {
     var src = document.getElementById("text-source");
     if (!src) return;
     src.focus();
-    var tok = phToken(name);
     var ok = false;
     try { ok = document.execCommand("insertText", false, tok); } catch (e) { ok = false; }
     if (!ok) {
@@ -1532,6 +1532,19 @@
     syncTextSourceToForm();
     applyInspectorPreview();
     paintTextPreview();
+  }
+
+  function insertPlaceholder(name) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return;
+    insertTextAtCaret(phToken(name));
+  }
+
+  function addTimeLeftChip(el) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.dataset.mark = TIME_LEFT;
+    b.innerHTML = '<span class="ph-name">Time left</span><span class="ph-token">' + esc(TIME_LEFT) + "</span>";
+    el.appendChild(b);
   }
 
   function hideTextEditor() {
@@ -4251,10 +4264,13 @@
     if (window.heshOpenSettings) window.heshOpenSettings("obs");
   });
   fillChipList(document.getElementById("text-chips-fire"), FIRE_PH);
+  addTimeLeftChip(document.getElementById("text-chips-fire"));
   fillChipList(document.getElementById("text-chips-yt"), YT_PH);
   document.getElementById("text-chips-fire").addEventListener("click", function (e) {
     var b = e.target.closest("button");
-    if (b && b.dataset.ph) insertPlaceholder(b.dataset.ph);
+    if (!b) return;
+    if (b.dataset.mark) insertTextAtCaret(b.dataset.mark);
+    else if (b.dataset.ph) insertPlaceholder(b.dataset.ph);
   });
   document.getElementById("text-chips-yt").addEventListener("click", function (e) {
     var b = e.target.closest("button");

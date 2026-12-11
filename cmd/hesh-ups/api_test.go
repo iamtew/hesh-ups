@@ -3542,3 +3542,62 @@ func TestImportRejectsBadCollection(t *testing.T) {
 		t.Fatal(n, err)
 	}
 }
+
+func TestTimeLeft(t *testing.T) {
+	const mark = "[[time left]]"
+	comp := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(comp, "Time left") || !strings.Contains(comp, mark) || !strings.Contains(comp, "dataset.mark") {
+		t.Fatal("composer chip")
+	}
+	got := renderTemplate("in "+mark+" {missing} {user}", map[string]string{"user": "Ada"})
+	if got != "in "+mark+"  Ada" {
+		t.Fatal(got)
+	}
+	ov := mustRead(t, "web/overlay/app.js")
+	start := strings.Index(ov, "function paintTimeLeft(")
+	end := strings.Index(ov, "function show(")
+	if start < 0 || end < start {
+		t.Fatal("overlay tick")
+	}
+	block := ov[start:end]
+	if !strings.Contains(ov, mark) || !strings.Contains(block, "TIME_LEFT") || !strings.Contains(block, "setInterval") || strings.Contains(block, "chat") {
+		t.Fatal("overlay tick reads chat or skips the mark")
+	}
+
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/banner", map[string]any{
+		"id": "banner", "label": "Banner", "x": 0, "y": 0, "w": 400, "h": 80, "z": 0,
+		"media_kind": "text", "text_template": "Hi " + mark, "playback": "once",
+		"duration_ms": 5000, "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/banner", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	if show["text"] != "Hi "+mark {
+		t.Fatal("show text", show["text"])
+	}
+	time.Sleep(300 * time.Millisecond)
+	c2 := wsDial(t, ts)
+	readType(t, c2, "config", 2*time.Second)
+	snap := readType(t, c2, "snapshot", 2*time.Second)
+	rows, _ := snap["visible"].([]any)
+	var left float64
+	for _, raw := range rows {
+		row, _ := raw.(map[string]any)
+		if row["id"] != "banner" {
+			continue
+		}
+		left, _ = row["duration_ms"].(float64)
+	}
+	if left <= 0 || left > 4800 {
+		t.Fatal("snapshot restarts the full duration", left)
+	}
+}

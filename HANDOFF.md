@@ -13,7 +13,7 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 3. **Opacity** and **Solo audio** — shipped
 4. **Play** — shipped
 5. **Paste** — shipped
-6. **Time left**
+6. **Time left** — shipped
 7. **Find**
 
 **Lock** before **Multi-select** so nudge and Trash skip a locked slot in that same pass. **Opacity** before **Play** so the plot fill already has solidity. **Last fire** before **Solo audio** so both can edit `show` in that order. **Export** and **Solo audio** before **Find** so the file menu and Settings are in `index.html` before the layer field.
@@ -224,7 +224,7 @@ Rejected. Do not bring these back:
 
 ## Time left
 
-Decided. Not built.
+Shipped.
 
 `renderTemplate` fills `{identifier}` from the fire vars. A missing key becomes an empty string. Duration is `duration_ms` on the fireable slot. The overlay does not tick a clock. Text editor chips insert `{user}`, `{amount}`, `{message}`, and the YouTube names.
 

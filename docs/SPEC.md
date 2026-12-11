@@ -302,6 +302,8 @@ Retrigger while visible: restart media from the start, re-render text, restart t
 
 Text: server replaces `{identifier}` with vars from the fire (`[A-Za-z_][A-Za-z0-9_]*`). Missing key → empty string. No conditionals. Rendered string is HTML-escaped before it hits the overlay. Common names: `{user}`, `{amount}`, `{message}` — not special, just conventional query keys.
 
+**Time left** is the mark `[[time left]]` in a text template. It is not a `{name}` and not a query key, so `renderTemplate` leaves it. The overlay replaces it with the remaining whole seconds, once a second, from Fire. A snapshot later in that fire sends the time still left, so a reloaded overlay does not start the full duration again. No duration or zero leaves the mark blank. Stop removes the slot and the clock. On a group member the clock is the group's `duration_ms`.
+
 ### `event_log`
 
 Append-only. Feeds `/api/state` and Clanker checks. After insert, prune to last **500** rows.

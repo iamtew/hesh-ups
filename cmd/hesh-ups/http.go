@@ -1348,7 +1348,7 @@ func (s *Server) snapshotFor(pin string) map[string]any {
 		row := map[string]any{
 			"id": id, "seq": lv.Seq, "media_kind": lv.MediaKind, "media_url": media,
 			"playback": play, "volume": lv.Volume, "text": lv.Text, "theme": lv.Theme,
-			"look": look.norm(), "duration_ms": jsonDur(lv.Duration),
+			"look": look.norm(), "duration_ms": lv.leftMS(),
 		}
 		if ok && sl.Theme != "" {
 			row["theme"] = sl.Theme

@@ -5,6 +5,8 @@
   var slots = {};
   var nodes = {};
   var hideGen = {};
+  var clocks = {};
+  var TIME_LEFT = "[[time left]]";
   var proto = location.protocol === "https:" ? "wss:" : "ws:";
   var ws;
   var audioUnlocked = /OBS/i.test(navigator.userAgent);
@@ -156,6 +158,7 @@
           }
           if (nodes[id].parentNode) nodes[id].parentNode.removeChild(nodes[id]);
           delete nodes[id];
+          clearClock(id);
         });
         return;
       }
@@ -364,7 +367,9 @@
       wrap.className = "banner-content" + (theme === "plain" ? "" : " theme-panel");
       var t = document.createElement("div");
       t.className = "banner-text";
-      t.innerHTML = msg.text || "";
+      t._heshRaw = msg.text || "";
+      t._heshLook = msg.look || {};
+      t.innerHTML = t._heshRaw;
       wrap.appendChild(t);
       host.appendChild(wrap);
       startTheme(host);
@@ -435,6 +440,82 @@
     return false;
   }
 
+  function clearClock(id) {
+    var c = clocks[id];
+    if (!c) return;
+    if (c.timer) clearInterval(c.timer);
+    delete clocks[id];
+  }
+
+  // Whole seconds left. Zero duration paints a blank.
+  // relayout once per fire or update so ticker/shrink measure the number, not the mark.
+  // Later ticks only rewrite ticker copies so the scroll does not restart.
+  function paintTimeLeft(root, secs, relayout) {
+    if (!root) return;
+    var texts = root.querySelectorAll(".banner-text");
+    for (var i = 0; i < texts.length; i++) {
+      var t = texts[i];
+      var raw = t._heshRaw;
+      if (raw == null || raw.indexOf(TIME_LEFT) < 0) continue;
+      var next = raw.split(TIME_LEFT).join(secs);
+      var copies = t.querySelectorAll(".ticker-copy");
+      if (copies.length && !relayout) {
+        for (var j = 0; j < copies.length; j++) copies[j].innerHTML = next;
+        continue;
+      }
+      t.innerHTML = next;
+      if (relayout && window.applyLook && t.closest) {
+        var host = t.closest(".popup");
+        if (host) window.applyLook(host, t._heshLook || {});
+      }
+    }
+  }
+
+  function armClock(id, ms) {
+    clearClock(id);
+    var n = nodes[id];
+    if (!n) return;
+    // Numeric. A string would concatenate onto Date.now() and paint NaN.
+    ms = +ms;
+    if (!(ms > 0)) {
+      paintTimeLeft(n, "", true);
+      return;
+    }
+    var end = Date.now() + ms;
+    function tick(relayout) {
+      var node = nodes[id];
+      var c = clocks[id];
+      if (!node || !c) {
+        if (!node) clearClock(id);
+        return;
+      }
+      var left = end - Date.now();
+      if (left < 0) left = 0;
+      paintTimeLeft(node, String(Math.ceil(left / 1000)), relayout);
+      // Keep the record so an update at 0 still paints 0, not a blank.
+      if (left <= 0 && c.timer) {
+        clearInterval(c.timer);
+        c.timer = null;
+      }
+    }
+    clocks[id] = { end: end, timer: null };
+    tick(true);
+    if (clocks[id] && end > Date.now()) clocks[id].timer = setInterval(function () { tick(false); }, 1000);
+  }
+
+  function refreshTimeLeft(id) {
+    var n = nodes[id];
+    if (!n) return;
+    var c = clocks[id];
+    if (!c) {
+      paintTimeLeft(n, "", true);
+      return;
+    }
+    var left = c.end - Date.now();
+    if (left < 0) left = 0;
+    paintTimeLeft(n, String(Math.ceil(left / 1000)), true);
+  }
+
   function show(msg) {
     var id = msg.id || msg.slot;
     hideGen[id] = (hideGen[id] || 0) + 1;
@@ -501,6 +582,7 @@
       fillKind(n, msg, ended);
     }
     n.classList.add("is-on");
+    armClock(id, msg.duration_ms);
   }
 
   function mediaSrc(msg) {
@@ -519,7 +601,9 @@
         fillKind(host, msg, ended);
         return;
       }
-      t.innerHTML = msg.text || "";
+      t._heshRaw = msg.text || "";
+      t._heshLook = msg.look || {};
+      t.innerHTML = t._heshRaw;
       if (window.applyLook) window.applyLook(host, msg.look);
       return;
     }
@@ -617,6 +701,7 @@
         });
         child.remove();
       });
+      refreshTimeLeft(id);
       return;
     }
     var ended = null;
@@ -624,12 +709,14 @@
       ended = function () { sendEnded(id, msg.seq); };
     }
     patchKind(n, msg, ended);
+    refreshTimeLeft(id);
   }
 
   function hide(id, seq) {
     var n = nodes[id];
     if (!n) return;
     if (seq != null && n._seq != null && Number(n._seq) !== Number(seq)) return;
+    clearClock(id);
     hideGen[id] = (hideGen[id] || 0) + 1;
     if (n._confettiStop) {
       n._confettiStop();

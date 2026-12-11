@@ -44,6 +44,7 @@ type liveSlot struct {
 	Theme     string
 	Look      Look
 	Duration  *int
+	Until     time.Time // wall-clock end; zero when this fire has no duration
 	Members   []showMember
 	WaitEnded bool
 	Emotes    []string
@@ -235,6 +236,9 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 		Seq: seq, Text: text, MediaKind: sl.MediaKind, MediaPath: path,
 		Playback: sl.Playback, Volume: vol, Theme: sl.Theme, Look: sl.Look.norm(), Duration: eff,
 		Members: members, WaitEnded: wait, Emotes: emoteURLs,
+	}
+	if eff != nil {
+		lv.Until = time.Now().Add(time.Duration(*eff) * time.Millisecond)
 	}
 	s.live[id] = lv
 	if t, ok := s.timers[id]; ok {
@@ -567,6 +571,19 @@ func jsonDur(d *int) any {
 		return nil
 	}
 	return *d
+}
+
+// leftMS is the duration still left on this fire. A snapshot uses it so a
+// reloaded overlay does not restart the countdown from the full duration.
+func (lv liveSlot) leftMS() any {
+	if lv.Until.IsZero() {
+		return jsonDur(lv.Duration)
+	}
+	ms := time.Until(lv.Until).Milliseconds()
+	if ms < 0 {
+		ms = 0
+	}
+	return ms
 }
 
 func renderTemplate(tmpl string, vars map[string]string) string {
