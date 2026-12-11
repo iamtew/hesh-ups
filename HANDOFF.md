@@ -10,7 +10,7 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 
 1. **Lock** and **Last fire** — shipped
 2. **Multi-select** and **Export** — shipped
-3. **Opacity** and **Solo audio**
+3. **Opacity** and **Solo audio** — shipped
 4. **Play**
 5. **Paste**
 6. **Time left**
@@ -172,7 +172,7 @@ Rejected. Do not bring these back:
 
 ## Opacity
 
-Decided. Not built.
+Shipped.
 
 `Look` in `look.go` has no opacity field. Omitted look keys use `defaultLook`. Other kinds drop knobs that are not theirs on save. Overlay fade is `opacity` in `web/overlay/style.css` on `.popup` for In and Out (`--motion-ms`). Confetti and emote pieces set their own opacity in `web/shared/confetti.js` and `web/shared/emotes.js`. Volume is the slider pattern in the inspector (`sliderRow`).
 
@@ -249,7 +249,7 @@ Rejected. Do not bring these back:
 
 ## Solo audio
 
-Decided. Not built.
+Shipped.
 
 Several slots may be live at once. `show` in `slots.go` does not stop another slot. Video and audio use `volume`. `hide` takes one slot down. Settings keys live in `defaultSettings` (`db.go`). `handleSettings` drops a key that is not in that map. Triggers Settings must not wipe a composer-only key: `fillSettings` and the payload in `web/shared/menu.js` already gate `composer_name_size` on the field being present. Default for a new on/off app setting follows `composer_snap` (`1` / `0`).
 

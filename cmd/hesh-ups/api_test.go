@@ -3332,3 +3332,63 @@ func TestOpacity(t *testing.T) {
 		t.Fatal("overlay opacity")
 	}
 }
+
+func TestSoloAudio(t *testing.T) {
+	s, ts := testSrv(t)
+	var kv map[string]string
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["solo_audio"] != "0" {
+		t.Fatal(kv["solo_audio"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"solo_audio": "1"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["solo_audio"] != "1" {
+		t.Fatal(kv["solo_audio"])
+	}
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "a.mp3"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "b.mp3"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "logo.png"), png1x1, 0644); err != nil {
+		t.Fatal(err)
+	}
+	put := func(id, kind, path string) {
+		t.Helper()
+		res, b := doJSON(t, "PUT", ts+"/api/slots/"+id, map[string]any{
+			"id": id, "label": id, "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+			"media_kind": kind, "media_path": path, "text_template": "",
+			"playback": "loop", "duration_ms": 5000, "volume": 100, "enabled": true,
+		})
+		if res.StatusCode != 200 {
+			t.Fatal(id, res.StatusCode, string(b))
+		}
+	}
+	put("a", "audio", "a.mp3")
+	put("b", "audio", "b.mp3")
+	put("logo", "image", "logo.png")
+	doJSON(t, "POST", ts+"/api/popup/a", nil)
+	doJSON(t, "POST", ts+"/api/popup/logo", nil)
+	doJSON(t, "POST", ts+"/api/popup/b", nil)
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "a") || !slotVisible(st, "b") || !slotVisible(st, "logo") {
+		t.Fatal("solo", slotVisible(st, "a"), slotVisible(st, "b"), slotVisible(st, "logo"))
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "keep"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["solo_audio"] != "1" || kv["token"] != "keep" {
+		t.Fatal(kv["solo_audio"], kv["token"])
+	}
+	if strings.Contains(mustRead(t, "web/triggers/index.html"), "Solo audio") {
+		t.Fatal("triggers has Solo audio")
+	}
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, `getElementById("solo-audio")`) || !strings.Contains(menu, "solo_audio") {
+		t.Fatal("solo audio payload is composer-only")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/index.html"), "Solo audio") {
+		t.Fatal("composer settings")
+	}
+}

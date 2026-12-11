@@ -642,6 +642,8 @@
     document.getElementById("app-token").value = kv.token || "";
     var plotName = document.getElementById("plot-name-size");
     if (plotName) plotName.value = kv.composer_name_size || "10";
+    var solo = document.getElementById("solo-audio");
+    if (solo) solo.checked = kv.solo_audio === "1";
     if (window.heshApplyNameSize) window.heshApplyNameSize(kv.composer_name_size);
     var emoteChannel = document.getElementById("emote-channel");
     if (emoteChannel) {
@@ -690,6 +692,8 @@
     }
     var plotName = document.getElementById("plot-name-size");
     if (plotName) body.composer_name_size = plotName.value;
+    var solo = document.getElementById("solo-audio");
+    if (solo) body.solo_audio = solo.checked ? "1" : "0";
     return body;
   }
 

@@ -30,6 +30,7 @@ var defaultSettings = map[string]string{
 	"composer_grid":      "thirds,center,safe",
 	"composer_snap":      "1",
 	"composer_name_size": "10",
+	"solo_audio":         "0",
 	"autostart":          "0",
 	"open_composer":      "1",
 	"open_triggers":      "0",

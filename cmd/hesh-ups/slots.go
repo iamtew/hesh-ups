@@ -261,6 +261,7 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 		}
 	}
 	s.mu.Unlock()
+	s.soloOthers(id, sl.MediaKind, members)
 	s.logEvent("show", id, varsDetail(vars), "ok")
 	s.broadcastLive("show", id, sl, lv)
 	return text, 200, "", ""
@@ -417,6 +418,40 @@ func waitEnded(sl Slot, members []showMember, eff *int) bool {
 		}
 	}
 	return hasOnce && !hasLoop
+}
+
+func sounds(kind string, members []showMember) bool {
+	if kind == "video" || kind == "audio" {
+		return true
+	}
+	if kind != "group" {
+		return false
+	}
+	for _, m := range members {
+		if m.MediaKind == "video" || m.MediaKind == "audio" {
+			return true
+		}
+	}
+	return false
+}
+
+// soloOthers stops other live video and audio when Solo audio is on.
+// The slot that just showed stays. Update does not call this.
+func (s *Server) soloOthers(id, kind string, members []showMember) {
+	if s.setting("solo_audio") != "1" || !sounds(kind, members) {
+		return
+	}
+	s.mu.Lock()
+	var ids []string
+	for other, lv := range s.live {
+		if other != id && sounds(lv.MediaKind, lv.Members) {
+			ids = append(ids, other)
+		}
+	}
+	s.mu.Unlock()
+	for _, other := range ids {
+		s.hide(other, "solo")
+	}
 }
 
 // hide is Stop: whatever take is up comes down.
