@@ -87,7 +87,7 @@ body.admin input[type="checkbox"] { width: auto; }
 }
 #grid-toggles label, #grid-toggles .grid-label { display: flex; align-items: center; gap: 6px; margin: 0; }
 #grid-toggles label { cursor: pointer; }
-#hints {
+#bar #hints {
   margin-left: auto;
   background: transparent; border-color: transparent; color: var(--muted); padding: 0 2px;
 }

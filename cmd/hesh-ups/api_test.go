@@ -2411,6 +2411,15 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `id="hints"`) || !strings.Contains(html, "> Hints") || !strings.Contains(html, `id="plot-legend"`) || !strings.Contains(comp, "hesh-ups-hints") || !strings.Contains(comp, "house-tip") || !strings.Contains(composerCSS, "#house-tip") {
 		t.Fatal("composer Hints and house tip")
 	}
+	gridAt := strings.Index(html, `id="grid-toggles"`)
+	hintsAt := strings.Index(html, `id="hints"`)
+	gridEnd := -1
+	if gridAt >= 0 {
+		gridEnd = strings.Index(html[gridAt:], "</div>")
+	}
+	if gridAt < 0 || hintsAt < 0 || gridEnd < 0 || hintsAt < gridAt+gridEnd || !strings.Contains(composerCSS, "#bar #hints") || !strings.Contains(composerCSS, "margin-left: auto") {
+		t.Fatal("Hints sits at the right of the canvas row")
+	}
 	if !strings.Contains(comp, "if (e.repeat) return;") {
 		t.Fatal("held Escape must not walk Hints and the selection")
 	}
