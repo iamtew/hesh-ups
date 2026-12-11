@@ -370,7 +370,7 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
 #layer-list li { padding: 0; }
 #layer-list button.chev {
   width: 16px; min-width: 16px; height: 16px; min-height: 16px;
-  padding: 0; margin: 0 0 0 auto; flex: none; position: relative;
+  padding: 0; margin: 0; flex: none; position: relative;
   background: transparent; border: none;
 }
 #layer-list button.chev::before {
@@ -441,6 +441,7 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
   width: 22px; height: 22px; min-width: 22px; min-height: 22px; padding: 0; flex: none;
   background: transparent; border-color: transparent;
 }
+#layer-list [data-eye] { margin-left: auto; }
 #layer-list [data-eye]:hover,
 #layer-list [data-lock]:hover { background: var(--lift); border-color: var(--accent); }
 #layer-list [data-lock][aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
