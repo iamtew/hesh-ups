@@ -22,4 +22,6 @@ A green mark means that slot is on stream. Slots with the eye off stay on the li
 
 Group members are not their own rows. Fire the group.
 
+**Last fire** sits under the list. Each row is a successful Fire or Update: the time, the slot, and the values that came in with it. **Fire again** sends those values back to that slot. It is not the Ada sample on **Fire**. If the slot is gone, the row stays and **Fire again** does not. An empty log stays empty.
+
 Words in `{curly braces}` in your text are filled from Streamer.bot arguments on Fetch URL. See [Streamer.bot](streamerbot.md) and [HTTP](http.md).

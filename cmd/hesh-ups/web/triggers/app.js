@@ -7,6 +7,7 @@
   var downBanner = document.getElementById("down-banner");
   var list = document.getElementById("list");
   var empty = document.getElementById("empty");
+  var lastFire = document.getElementById("last-fire");
 
   function icon(name) {
     return '<svg class="icon" aria-hidden="true"><use href="/composer/icons.svg#tabler-' + name + '"></use></svg>';
@@ -148,6 +149,7 @@
       } else {
         paintLive(rows);
       }
+      paintLast(s.events);
     }).catch(function () {
       downBanner.hidden = false;
     });
@@ -160,6 +162,87 @@
     }
     return e.target && e.target.closest ? e.target.closest("button") : null;
   }
+
+  function varsText(detail) {
+    var vars = {};
+    try { vars = JSON.parse(detail || "{}"); } catch (e) { return ""; }
+    if (!vars || typeof vars !== "object" || Array.isArray(vars)) return "";
+    return Object.keys(vars).sort().map(function (k) { return k + "=" + vars[k]; }).join(" ");
+  }
+
+  function fireWhen(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return ts || "";
+    return d.toLocaleString();
+  }
+
+  function paintLast(events) {
+    var rows = (events || []).filter(function (e) {
+      return e && e.result === "ok" && (e.action === "show" || e.action === "update");
+    });
+    lastFire.innerHTML = "";
+    if (!rows.length) return;
+    var h = document.createElement("h2");
+    h.textContent = "Last fire";
+    lastFire.appendChild(h);
+    rows.forEach(function (ev) {
+      var row = document.createElement("div");
+      row.className = "fire-row";
+      row.dataset.slot = ev.slot_id || "";
+      row.dataset.action = ev.action || "";
+      row.dataset.detail = ev.detail || "";
+      var slot = byId[ev.slot_id];
+      var name = document.createElement("span");
+      name.textContent = (slot && (slot.label || slot.id)) || ev.slot_id || "";
+      var when = document.createElement("span");
+      when.textContent = fireWhen(ev.ts);
+      var vars = document.createElement("span");
+      vars.className = "fire-vars";
+      vars.textContent = varsText(ev.detail);
+      row.appendChild(when);
+      row.appendChild(name);
+      row.appendChild(vars);
+      if (slot) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Fire again";
+        btn.setAttribute("data-act", "again");
+        row.appendChild(btn);
+      }
+      lastFire.appendChild(row);
+    });
+  }
+
+  function fireAgain(row) {
+    var id = row.dataset.slot;
+    if (!id || !byId[id]) return;
+    var vars = {};
+    try { vars = JSON.parse(row.dataset.detail || "{}"); } catch (e) { vars = {}; }
+    if (!vars || typeof vars !== "object" || Array.isArray(vars)) vars = {};
+    var q = new URLSearchParams();
+    Object.keys(vars).sort().forEach(function (k) {
+      if (vars[k] != null && vars[k] !== "") q.set(k, String(vars[k]));
+    });
+    var tok = "";
+    try { tok = new URL(stopAll, location.origin).searchParams.get("token") || ""; } catch (e) {}
+    if (tok) q.set("token", tok);
+    var path = "/api/popup/" + encodeURIComponent(id);
+    if (row.dataset.action === "update") path += "/update";
+    var search = q.toString();
+    fetch(path + (search ? "?" + search : ""), { method: "POST" }).then(function (r) {
+      if (!r.ok) return errMsg(r).then(setStatus);
+      setStatus("Fired " + id);
+      return load();
+    }).catch(function () { setStatus("Fire failed"); });
+  }
+
+  lastFire.addEventListener("click", function (e) {
+    var btn = buttonFrom(e);
+    if (!btn || btn.getAttribute("data-act") !== "again") return;
+    var row = btn.closest(".fire-row");
+    if (!row) return;
+    fireAgain(row);
+  });
 
   list.addEventListener("click", function (e) {
     var btn = buttonFrom(e);

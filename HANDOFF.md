@@ -8,7 +8,7 @@ Rename, Plot name, and Keys have shipped.
 
 Side-chat dispatch. One chat per item. Start a wave when the previous wave has committed. Code files do not overlap inside a wave. `docs/SPEC.md` and `docs/md/composer.md` do: merge them.
 
-1. **Lock** and **Last fire**
+1. **Lock** and **Last fire** — shipped
 2. **Multi-select** and **Export**
 3. **Opacity** and **Solo audio**
 4. **Play**
@@ -24,7 +24,7 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 
 ## Last fire
 
-Decided. Not built.
+Shipped.
 
 `event_log` keeps 500 rows. `recentEvents` puts the newest 50 on `GET /api/state` as `events` (`Event`: `id`, `ts`, `action`, `slot_id`, `detail`, `result`). `logEvent("show")` and `logEvent("update")` in `slots.go` pass an empty detail. Stop stores a reason in `detail`. YouTube failures log action `yt`. Triggers never reads `events`. Fire on Composer and Triggers posts `links.fire`, which is `user=Ada` and no other samples.
 

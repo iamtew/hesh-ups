@@ -64,6 +64,24 @@ body.admin button:focus-visible {
   color: var(--muted);
 }
 #desk { flex: 1; min-height: 0; position: relative; }
+#last-fire {
+  flex: none; max-height: 38%; overflow: auto;
+  border-top: 1px solid var(--line);
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+#last-fire:empty { display: none; }
+#last-fire h2 {
+  margin: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); font-weight: 700;
+}
+#last-fire .fire-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px; align-items: center; font-size: 12px;
+}
+#last-fire .fire-vars {
+  color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 #list {
   height: 100%; overflow: auto; margin: 0; padding: 10px;
   display: flex; flex-direction: column; gap: 8px;

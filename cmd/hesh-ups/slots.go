@@ -104,6 +104,17 @@ type Event struct {
 	Result string `json:"result"`
 }
 
+func varsDetail(vars map[string]string) string {
+	if vars == nil {
+		vars = map[string]string{}
+	}
+	b, err := json.Marshal(vars)
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
+}
+
 func clampVolume(n int) int {
 	if n < 0 {
 		return 0
@@ -250,7 +261,7 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 		}
 	}
 	s.mu.Unlock()
-	s.logEvent("show", id, "", "ok")
+	s.logEvent("show", id, varsDetail(vars), "ok")
 	s.broadcastLive("show", id, sl, lv)
 	return text, 200, "", ""
 }
@@ -314,7 +325,7 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	_, _ = s.db.Exec(`UPDATE visible SET text=?, media_kind=?, media_path=? WHERE slot_id=?`,
 		visText, sl.MediaKind, path, id)
 	s.mu.Unlock()
-	s.logEvent("update", id, "", "ok")
+	s.logEvent("update", id, varsDetail(vars), "ok")
 	s.broadcastLive("update", id, sl, lv)
 	return text, 200, "", ""
 }

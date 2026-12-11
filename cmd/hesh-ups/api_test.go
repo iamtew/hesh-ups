@@ -3065,6 +3065,42 @@ func mustRead(t *testing.T, name string) string {
 	return string(b)
 }
 
+func TestLastFireDetail(t *testing.T) {
+	s, ts := testSrv(t)
+	putLogo(t, s, ts)
+	res, b := doJSON(t, "POST", ts+"/api/popup/logo?user=Ada", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	ev := st["events"].([]any)[0].(map[string]any)
+	if ev["action"] != "show" || !strings.Contains(ev["detail"].(string), "Ada") {
+		t.Fatal(ev)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/logo/update?user=Bea", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	ev = st["events"].([]any)[0].(map[string]any)
+	if ev["action"] != "update" || !strings.Contains(ev["detail"].(string), "Bea") {
+		t.Fatal(ev)
+	}
+	js := mustRead(t, "web/triggers/app.js")
+	if !strings.Contains(js, "Fire again") {
+		t.Fatal("missing Fire again")
+	}
+	i := strings.Index(js, "function fireAgain")
+	chunk := js[i : i+strings.Index(js[i:], "\n  lastFire")]
+	if strings.Contains(chunk, "links.fire") {
+		t.Fatal("Fire again uses links.fire")
+	}
+	if !strings.Contains(mustRead(t, "web/triggers/index.html"), "Last fire") {
+		t.Fatal("missing Last fire")
+	}
+}
+
 func TestPlacementLock(t *testing.T) {
 	s, ts := testSrv(t)
 	putLogo(t, s, ts)
