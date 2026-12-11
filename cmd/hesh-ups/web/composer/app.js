@@ -2284,34 +2284,66 @@
     else render();
   }
 
+  // Every selected slot must be a free top-level slot. A group, a member, a lock, confetti, or emote stays out.
+  function groupTargets() {
+    var ids = selectedIds();
+    var slots = [];
+    for (var i = 0; i < ids.length; i++) {
+      var s = slotById(ids[i]);
+      if (!s || s.parent_id || s.media_kind === "group" || topFx(s.media_kind) || isLocked(s)) return [];
+      slots.push(s);
+    }
+    return slots;
+  }
+
   function groupSelected() {
-    var s = slotById(sel);
-    if (!s || s.parent_id || s.media_kind === "group" || topFx(s.media_kind) || isLocked(s)) return;
+    var slots = groupTargets();
+    if (!slots.length) return;
     var before = snapAll();
     var sel0 = sel;
+    var lead = slotById(sel) || slots[0];
     var label = freshSlotLabel();
     var id = slotSlug(label);
-    var child = copySlot(s);
-    child.x = 0;
-    child.y = 0;
-    child.z = 1;
-    child.parent_id = id;
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    var on = false;
+    slots.forEach(function (s) {
+      if (s.x < minX) minX = s.x;
+      if (s.y < minY) minY = s.y;
+      if (s.x + s.w > maxX) maxX = s.x + s.w;
+      if (s.y + s.h > maxY) maxY = s.y + s.h;
+      if (s.z > maxZ) maxZ = s.z;
+      if (isOn(s)) on = true;
+    });
+    var ordered = slots.slice().sort(function (a, b) { return b.z - a.z; });
+    var children = ordered.map(function (s, i) {
+      var child = copySlot(s);
+      child.x = Math.round(s.x - minX);
+      child.y = Math.round(s.y - minY);
+      child.z = ordered.length - i;
+      child.parent_id = id;
+      return child;
+    });
     var group = {
-      id: id, label: label, x: s.x, y: s.y, w: s.w, h: s.h, z: s.z,
+      id: id, label: label, x: Math.round(minX), y: Math.round(minY),
+      w: Math.max(1, Math.round(maxX - minX)), h: Math.max(1, Math.round(maxY - minY)), z: maxZ,
       media_kind: "group", media_path: "", text_template: "", playback: "once",
-      duration_ms: s.duration_ms == null ? null : s.duration_ms,
-      volume: 100, enabled: isOn(s), parent_id: "", theme: "plain", youtube: "",
+      duration_ms: lead.duration_ms == null ? null : lead.duration_ms,
+      volume: 100, enabled: on, parent_id: "", theme: "plain", youtube: "",
       look: {
-        mark: (s.look && s.look.mark) || nextMark(),
-        motion: (s.look && s.look.motion) || "fade",
-        motion_out: (s.look && (s.look.motion_out || s.look.motion)) || "fade",
-        motion_ms: s.look && s.look.motion_ms != null ? s.look.motion_ms : 200,
-        motion_from: (s.look && s.look.motion_from) || "bottom",
-        motion_to: (s.look && s.look.motion_to) || "bottom",
+        mark: (lead.look && lead.look.mark) || nextMark(),
+        motion: (lead.look && lead.look.motion) || "fade",
+        motion_out: (lead.look && (lead.look.motion_out || lead.look.motion)) || "fade",
+        motion_ms: lead.look && lead.look.motion_ms != null ? lead.look.motion_ms : 200,
+        motion_from: (lead.look && lead.look.motion_from) || "bottom",
+        motion_to: (lead.look && lead.look.motion_to) || "bottom",
       },
     };
     trackWrite(before, sel0, afterWrites(function () {
-      return putSlot(group).then(function () { return putSlot(child); }).then(function () {
+      var chain = putSlot(group);
+      children.forEach(function (child) {
+        chain = chain.then(function () { return putSlot(child); });
+      });
+      return chain.then(function () {
         onlySel(id);
         delete layerFold[id];
         saveLayerFold();
@@ -2667,7 +2699,7 @@
     if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || "")) && !(renameHad && rename && rename.id === sel)) paintInspector();
     var cur = slotById(sel);
     var many = selectedIds().length > 1;
-    document.getElementById("group-slot").disabled = selectedIds().length > 1 || !cur || !!cur.parent_id || cur.media_kind === "group" || topFx(cur.media_kind) || isLocked(cur);
+    document.getElementById("group-slot").disabled = !groupTargets().length;
     document.getElementById("ungroup-slot").disabled = many || !cur || cur.media_kind !== "group" || isLocked(cur) || membersOf(cur.id).some(isLocked);
     document.getElementById("dup-slot").disabled = many || !cur || !!cur.parent_id;
     document.getElementById("del-slot").disabled = !cur || isLocked(cur);
@@ -4415,7 +4447,7 @@
   var nudgeDirty = false;
 
   var HOUSE = {
-    "group-slot": { name: "Group", key: "", text: "Puts this slot in a new group." },
+    "group-slot": { name: "Group", key: "", text: "Puts the selected slots in a new group." },
     "ungroup-slot": { name: "Ungroup", key: "", text: "Lifts members out and removes the group." },
     "dup-slot": { name: "Duplicate", key: "Ctrl+D", text: "Copies this slot onto this overlay." },
     "del-slot": { name: "Trash", key: "Delete", text: "Takes this slot off this overlay." },

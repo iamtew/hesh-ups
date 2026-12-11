@@ -3247,7 +3247,7 @@ func TestMultiSelect(t *testing.T) {
 	if strings.Contains(html, "align-left") || strings.Contains(mustRead(t, "web/composer/icons.svg"), "tabler-layout-align-left") {
 		t.Fatal("align icons")
 	}
-	if !strings.Contains(js, `group-slot").disabled = selectedIds().length > 1`) {
+	if !strings.Contains(js, "function groupTargets") || !strings.Contains(js, `group-slot").disabled = !groupTargets().length`) {
 		t.Fatal("group")
 	}
 	paint := strings.Index(js, `name.className = "chrome-name"`)

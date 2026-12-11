@@ -206,7 +206,8 @@ Shipped.
 - Ctrl-click adds or removes a slot. A click without Ctrl is one slot. Escape clears the set when it would have cleared `sel`.
 - Each selected slot shows its name. That is the rule already written for this case.
 - Arrow nudge and **Trash** apply to the set. A locked slot is skipped.
-- **Rename**, F2, **Group**, **Ungroup**, and **Duplicate** stay disabled when more than one is selected.
+- **Group** wraps every selected top-level slot that can go in. The box is their union.
+- **Rename**, F2, **Ungroup**, and **Duplicate** stay disabled when more than one is selected.
 
 **Files:** `cmd/hesh-ups/web/composer/app.js` and `style.css` (names), `docs/SPEC.md` selection and Canvas, `docs/md/composer.md`. Not a new server route. Not Triggers.
 
@@ -216,7 +217,6 @@ Rejected. Do not bring these back:
 
 - **Align** buttons. Snap is the way to line boxes up.
 - Distribute.
-- Grouping several slots in this item.
 - A marquee that replaces click.
 - Shift-click as the multi-select gesture.
 

@@ -30,7 +30,7 @@ The eye turns a slot on or off. Off hides it here and it will not show when fire
 
 Right-click a layer row, a box, or the name above the selected box for **Hide** or **Show**, **Rename** (F2), **Group**, **Ungroup**, **Duplicate**, and **Trash**. Those names match the header and the eye. Empty canvas is **Add slot**, the same dialog as **+**. Fire, Update, Stop, and the copy URLs stay at the bottom of Layers.
 
-The Layers header **Group** wraps the selected top-level slot. **Ungroup** lifts its members out and removes the group from this overlay. **Duplicate** copies a top-level slot onto this overlay. **Trash** takes the slot off this overlay. If it is still on another, the status line says where. The last place deletes it. Words, the file, and the theme are the slot, so a change shows on every overlay that uses it. The box is this overlay only. **Also on** names the others. Drag a row to change order. The top of the list is in front. A line shows where it will land. The middle of a group row puts the slot inside that group. Drag a member up to the top list to take it out. The eye is the left control on every row. The kind icon sits in a box the same size as the eye, filled with the slot color. A chevron on the right of a group row collapses that group. Save, Fire, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs. The **Reset** icon on **Font** and **Motion**, and on **Color** inside **Slot**, restores those defaults.
+The Layers header **Group** wraps the selected top-level slots. **Ungroup** lifts its members out and removes the group from this overlay. **Duplicate** copies a top-level slot onto this overlay. **Trash** takes the slot off this overlay. If it is still on another, the status line says where. The last place deletes it. Words, the file, and the theme are the slot, so a change shows on every overlay that uses it. The box is this overlay only. **Also on** names the others. Drag a row to change order. The top of the list is in front. A line shows where it will land. The middle of a group row puts the slot inside that group. Drag a member up to the top list to take it out. The eye is the left control on every row. The kind icon sits in a box the same size as the eye, filled with the slot color. A chevron on the right of a group row collapses that group. Save, Fire, Update, Stop, Copy fire URL, and Copy update URL sit at the bottom of Layers and stay visible; they grey out until a slot is selected. Ctrl+S saves. A drag saves when you let go. Properties is the knobs. The **Reset** icon on **Font** and **Motion**, and on **Color** inside **Slot**, restores those defaults.
 
 ## Types
 
@@ -48,7 +48,7 @@ Slots you can fire also pick **Motion**: **In** and **Out** (fade, slide, scale,
 
 ## Groups
 
-**Group** wraps the selected top-level slot. The group box matches that slot, and the slot sits at the top-left inside it. Drag other rows onto the group to put them inside. The box does not resize. Drag a member out to the top list to take it out. **Ungroup** puts every member back on the canvas and removes the group. While it is grouped, **Fire** uses the group link. The wrapped slot's old link 404s until **Ungroup**.
+**Group** wraps the selected top-level slots. The group box is the union of those boxes, and each slot keeps its place inside it. A group, a member, a locked slot, confetti, and emote stay out, so **Group** is off unless every selected slot can go in. Drag other rows onto the group to put them inside. The box does not resize. Drag a member out to the top list to take it out. **Ungroup** puts every member back on the canvas and removes the group. While it is grouped, **Fire** uses the group link. Each wrapped slot's old link 404s until **Ungroup**.
 
 **Fire**, **Update**, **Stop**, and copy URLs use the group. Members are not their own links. A group cannot contain a group, and a name on the group link fills every member that uses that placeholder. How long it stays is set on the group.
 
@@ -94,7 +94,7 @@ File menu **Help** still opens this page. **Hints** on the canvas row shows name
 | Nudge | Shift+Arrow | Selected slots | Moves the slots 10px. A locked slot stays. |
 | Select more | Ctrl+click | Layer row or the plot | Adds or removes that slot. |
 | Rename | F2 | Selected slot, not in a field or a dialog. The slot menu shows F2 | Edits the label on the layer row. |
-| Group | | Layers header | Puts this slot in a new group. |
+| Group | | Layers header, when every selected slot can go in | Puts the selected slots in a new group. |
 | Ungroup | | Layers header | Lifts members out and removes the group. |
 | Add slot | | Layers header, and an empty plot | Opens New and Add existing. |
 | Hide / Show | | The eye on the layer row | The eye: hides this slot on this overlay, or shows it. |
