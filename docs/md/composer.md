@@ -4,7 +4,7 @@ It opens when the app starts unless you uncheck **Composer** under Settings → 
 
 The brand menu has one row each for **Composer**, **Triggers**, and **Overlay preview**. The name is **Open window**. The icons on the right are **Open in browser** and the copy URL. The same menu is on Triggers. Paste **Copy overlay URL** into an OBS Browser Source, **Copy triggers URL** into OBS **Docks → Custom Browser Docks**.
 
-The top row **Triggers** and **Overlay preview** still open those windows. Overlay preview and **Copy overlay URL** follow the overlay you are looking at. **Copy triggers URL** is unchanged. **720p**, **1080p**, **Grid** (a grid icon), **Snap** (a magnet), and **Hints** (a question mark) sit on the row under that. Hints shows names on the desk and the sentence when you point at a control. It stays off until you turn it on, and only for this window. The list is [Keys](#keys). Arrow keys nudge the selected boxes 1px (Shift is 10). A locked box stays. Delete trashes the selected boxes and skips a locked one. Shift-click adds or removes a slot. **Align** lines those boxes up with each other. Ctrl+D duplicates the selected top-level slot. Ctrl+Z undoes the last layout edit. Ctrl+Y redoes it. One step. A reload forgets it. Escape closes Rename, then a menu, a dialog, or the text editor, then Hints, then the selection. An empty canvas shows **Add slot**, which opens the add dialog.
+The top row **Triggers** and **Overlay preview** still open those windows. Overlay preview and **Copy overlay URL** follow the overlay you are looking at. **Copy triggers URL** is unchanged. **720p**, **1080p**, **Grid** (a grid icon), **Snap** (a magnet), and **Hints** (a question mark) sit on the row under that. Hints shows names on the desk and the sentence when you point at a control. It stays off until you turn it on, and only for this window. The list is [Keys](#keys). Arrow keys nudge the selected boxes 1px (Shift is 10). A locked box stays. Delete trashes the selected boxes and skips a locked one. Shift-click adds or removes a slot. **Align** (the layout icons under the layer title) lines those boxes up with each other. A selected group lines up its members. The icons stay grey until two boxes can move. Ctrl+D duplicates the selected top-level slot. Ctrl+Z undoes the last layout edit. Ctrl+Y redoes it. One step. A reload forgets it. Escape closes Rename, then a menu, a dialog, or the text editor, then Hints, then the selection. An empty canvas shows **Add slot**, which opens the add dialog.
 
 **Collection** on the top bar is the popup set that is on. One at a time. Picking another name runs **Stop all**, then Composer, Triggers, and `/overlay/` show that set. If a popup is on air, it asks first. The brand menu has **New collection**, **Duplicate collection**, **Export**, **Import**, **Rename collection**, and **Delete collection**, then **New overlay**, **Rename overlay**, and **Delete overlay**. New and Duplicate do not switch. **Export** saves this collection as one file, including the media those slots use. **Import** adds a collection from that file and does not switch. Two collections cannot share a name. Delete collection and Delete overlay ask in the app. New and Rename do too. A switch while something is on air asks. The last overlay cannot be deleted. Deleting the one that is on switches to another collection and stops what is on air. The last collection cannot be deleted. Media files stay. The same trigger name can exist in two collections; the link hits whichever is on. A save from the collection you were just looking at does not land on the new one. **Collection** and **Overlay** are icon chips on the top bar, folder then stack. **Overlay** is the canvas you are editing. Switching it does not stop what is on air. Each overlay is its own URL. **Copy overlay URL** for the first one is `/overlay/`. The others are `/overlay/{id}/`. Paste each into its own OBS Browser Source and stack them. **720p**, **1080p**, and **Match OBS** save the canvas of the overlay you are looking at. **Create / update Browser Source** still updates the one named source on `/overlay/`.
 
@@ -26,7 +26,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Fire or the lin
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
-**Lock** sits on the layer row, next to the eye. It is not the eye. Locked shows on that row. The box stays where it is: drag, arrow nudge, and the resize handles do nothing, and **Trash** does not take it. **Rename**, the eye, Fire, Update, and Stop still work. A locked group holds the group box. Each member keeps its own lock. A slot that is **Also on** another overlay is not locked there.
+**Lock** is the lock icon on the layer row, next to the eye, the same size as the eye. It is not the eye. Open until locked, then the closed lock. The word is **Lock**. The box stays where it is: drag, arrow nudge, and the resize handles do nothing, and **Trash** does not take it. **Rename**, the eye, Fire, Update, and Stop still work. A locked group holds the group box. Each member keeps its own lock. A slot that is **Also on** another overlay is not locked there.
 
 Right-click a layer row, a box, or the name above the selected box for **Hide** or **Show**, **Rename** (F2), **Group**, **Ungroup**, **Duplicate**, and **Trash**. Those names match the header and the eye. Empty canvas is **Add slot**, the same dialog as **+**. Fire, Update, Stop, and the copy URLs stay at the bottom of Layers.
 
@@ -92,16 +92,17 @@ File menu **Help** still opens this page. **Hints** on the canvas row shows name
 | Trash | Delete | Layers header. Backspace does the same | Takes this slot off this overlay. |
 | Nudge | Arrows | Selected slots | Moves the slots 1px. A locked slot stays. |
 | Nudge | Shift+Arrow | Selected slots | Moves the slots 10px. A locked slot stays. |
-| Align left | | Under the layer title, when more than one slot is selected | Lines the selected boxes up on the left. |
-| Align right | | Under the layer title, when more than one slot is selected | Lines the selected boxes up on the right. |
-| Align top | | Under the layer title, when more than one slot is selected | Lines the selected boxes up on the top. |
-| Align bottom | | Under the layer title, when more than one slot is selected | Lines the selected boxes up on the bottom. |
-| Align center | | Under the layer title, when more than one slot is selected | Lines the selected boxes up on their center. |
+| Align left | | Under the layer title, when two boxes can move. A selected group uses its members | Lines the selected boxes up on the left. |
+| Align right | | Under the layer title, when two boxes can move. A selected group uses its members | Lines the selected boxes up on the right. |
+| Align top | | Under the layer title, when two boxes can move. A selected group uses its members | Lines the selected boxes up on the top. |
+| Align bottom | | Under the layer title, when two boxes can move. A selected group uses its members | Lines the selected boxes up on the bottom. |
+| Align center | | Under the layer title, when two boxes can move. A selected group uses its members | Lines the selected boxes up on their center. |
 | Rename | F2 | Selected slot, not in a field or a dialog. The slot menu shows F2 | Edits the label on the layer row. |
 | Group | | Layers header | Puts this slot in a new group. |
 | Ungroup | | Layers header | Lifts members out and removes the group. |
 | Add slot | | Layers header, and an empty plot | Opens New and Add existing. |
 | Hide / Show | | The eye on the layer row | The eye: hides this slot on this overlay, or shows it. |
+| Lock | | The lock icon on the layer row | Holds this box. Drag, nudge, resize, and Trash skip it. |
 | Expand / Collapse | | The chevron on a group row | Folds or opens the group's members in the list. |
 | text, image, gif, video, audio, confetti, emote | | Under the layer list | Adds a slot of that kind. |
 | Fire | | Layers footer | Puts this slot on stream. |

@@ -2572,8 +2572,7 @@
         : "";
       row.innerHTML =
         '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "Hide" : "Show") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
-        '<button type="button" data-lock="' + esc(s.id) + '" aria-label="Lock" aria-pressed="' + (s.locked ? "true" : "false") + '">Lock</button>' +
-        (s.locked ? '<span class="locked-mark">Locked</span>' : "") +
+        '<button type="button" data-lock="' + esc(s.id) + '" aria-label="Lock" aria-pressed="' + (s.locked ? "true" : "false") + '">' + icon(s.locked ? "lock" : "lock-open") + "</button>" +
         '<span class="kind" style="background:' + esc(markOf(s)) + '">' + icon(kindIcon(s)) + "</span>" +
         '<span class="layer-name"></span>' + chev;
       var nameEl = row.querySelector(".layer-name");
@@ -2678,9 +2677,10 @@
         return sl && !isLocked(sl);
       });
     }
+    var canAlign = alignSlots().length >= 2;
     ["left", "right", "top", "bottom", "center"].forEach(function (edge) {
       var b = document.getElementById("align-" + edge);
-      if (b) b.disabled = selectedIds().length < 2;
+      if (b) b.disabled = !canAlign;
     });
     var on = !!cur;
     var fire = on && !cur.parent_id;
@@ -4231,20 +4231,9 @@
       return load();
     });
   });
-  var alignBar = document.createElement("div");
-  alignBar.id = "align-bar";
   ["left", "right", "top", "bottom", "center"].forEach(function (edge) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.id = "align-" + edge;
-    var word = edge.charAt(0).toUpperCase() + edge.slice(1);
-    b.textContent = "Align " + edge;
-    b.setAttribute("aria-label", "Align " + word);
-    b.disabled = true;
-    b.addEventListener("click", function () { alignSelected(edge); });
-    alignBar.appendChild(b);
+    document.getElementById("align-" + edge).addEventListener("click", function () { alignSelected(edge); });
   });
-  document.querySelector(".layers-head").insertAdjacentElement("afterend", alignBar);
   document.getElementById("layer-find").addEventListener("input", applyLayerFind);
 
   function openSurface(surface) {
@@ -4430,7 +4419,8 @@
     trackWrite(before, sel0, putChain(batch));
   }
 
-  function alignSelected(edge) {
+  // Two selected boxes, or the members of one selected group.
+  function alignSlots() {
     var ids = selectedIds();
     var slots = [];
     ids.forEach(function (id) {
@@ -4439,6 +4429,18 @@
       if (s.parent_id && ids.indexOf(s.parent_id) >= 0) return;
       slots.push(s);
     });
+    if (slots.length >= 2) return slots;
+    if (ids.length === 1) {
+      var only = slotById(ids[0]);
+      if (only && only.media_kind === "group") {
+        return membersOf(only.id).filter(function (s) { return !isLocked(s); });
+      }
+    }
+    return slots;
+  }
+
+  function alignSelected(edge) {
+    var slots = alignSlots();
     if (slots.length < 2) return;
     var before = snapAll();
     var sel0 = sel;
@@ -4451,7 +4453,7 @@
       if (r.y + r.h > maxY) maxY = r.y + r.h;
     });
     var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-    var batch = [];
+    var parents = {};
     slots.forEach(function (s, i) {
       var r = rects[i];
       var nx = r.x, ny = r.y;
@@ -4464,19 +4466,23 @@
         var par = slotById(s.parent_id);
         s.x = Math.round(nx - (par ? par.x : 0));
         s.y = Math.round(ny - (par ? par.y : 0));
-        refitGroup(s.parent_id);
-        var g = slotById(s.parent_id);
-        if (g && batch.indexOf(g) < 0) batch.push(g);
-        membersOf(s.parent_id).forEach(function (c) {
-          if (batch.indexOf(c) < 0) batch.push(c);
-        });
+        parents[s.parent_id] = true;
       } else {
-        s.x = Math.round(nx);
-        s.y = Math.round(ny);
+        var box = clampCanvas(nx, ny, s.w, s.h);
+        s.x = box.x;
+        s.y = box.y;
       }
-      if (batch.indexOf(s) < 0) batch.push(s);
-      paintNudge(s);
     });
+    var batch = [];
+    Object.keys(parents).forEach(function (pid) {
+      refitGroup(pid).forEach(function (sl) {
+        if (batch.indexOf(sl) < 0) batch.push(sl);
+      });
+    });
+    slots.forEach(function (s) {
+      if (batch.indexOf(s) < 0) batch.push(s);
+    });
+    batch.forEach(paintNudge);
     trackWrite(before, sel0, putChain(batch));
   }
 
@@ -4560,6 +4566,9 @@
     if (el.closest("#add-overlay") || el.closest("#settings-overlay") || el.closest("#text-overlay") || el.closest("#ask-overlay")) return null;
     if (el.hasAttribute("data-eye")) {
       return { name: el.getAttribute("aria-label") === "Hide" ? "Hide" : "Show", key: "", text: "The eye: hides this slot on this overlay, or shows it." };
+    }
+    if (el.hasAttribute("data-lock")) {
+      return { name: "Lock", key: "", text: "Holds this box. Drag, nudge, resize, and Trash skip it." };
     }
     if (el.hasAttribute("data-chev")) {
       return { name: el.getAttribute("aria-label") || "Expand", key: "", text: "Folds or opens the group's members in the list." };
