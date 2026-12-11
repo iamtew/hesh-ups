@@ -179,11 +179,11 @@
         return;
       }
       if (msg.type === "stop") {
-        hide(msg.slot);
+        hide(msg.slot, msg.seq);
         return;
       }
       if (msg.type === "clear") {
-        Object.keys(nodes).forEach(hide);
+        Object.keys(nodes).forEach(function (id) { hide(id); });
       }
     };
     ws.onclose = function () {
@@ -439,6 +439,7 @@
     var id = msg.id || msg.slot;
     hideGen[id] = (hideGen[id] || 0) + 1;
     var n = nodeFor(id);
+    n._seq = msg.seq;
     if (n._confettiStop) {
       n._confettiStop();
       n._confettiStop = null;
@@ -625,9 +626,10 @@
     patchKind(n, msg, ended);
   }
 
-  function hide(id) {
+  function hide(id, seq) {
     var n = nodes[id];
     if (!n) return;
+    if (seq != null && n._seq != null && Number(n._seq) !== Number(seq)) return;
     hideGen[id] = (hideGen[id] || 0) + 1;
     if (n._confettiStop) {
       n._confettiStop();

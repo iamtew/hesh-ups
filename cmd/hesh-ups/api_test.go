@@ -3360,7 +3360,7 @@ func TestSoloAudio(t *testing.T) {
 		res, b := doJSON(t, "PUT", ts+"/api/slots/"+id, map[string]any{
 			"id": id, "label": id, "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
 			"media_kind": kind, "media_path": path, "text_template": "",
-			"playback": "loop", "duration_ms": 5000, "volume": 100, "enabled": true,
+			"playback": "loop", "duration_ms": nil, "volume": 100, "enabled": true,
 		})
 		if res.StatusCode != 200 {
 			t.Fatal(id, res.StatusCode, string(b))
@@ -3377,6 +3377,13 @@ func TestSoloAudio(t *testing.T) {
 	if slotVisible(st, "a") || !slotVisible(st, "b") || !slotVisible(st, "logo") {
 		t.Fatal("solo", slotVisible(st, "a"), slotVisible(st, "b"), slotVisible(st, "logo"))
 	}
+	var nA, nB int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM visible WHERE slot_id=?`, "a").Scan(&nA); err != nil || nA != 0 {
+		t.Fatal("stopped row", nA, err)
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM visible WHERE slot_id=?`, "b").Scan(&nB); err != nil || nB != 1 {
+		t.Fatal("survivor row", nB, err)
+	}
 	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "keep"})
 	getJSON(t, ts, "/api/settings", &kv)
 	if kv["solo_audio"] != "1" || kv["token"] != "keep" {
@@ -3391,5 +3398,66 @@ func TestSoloAudio(t *testing.T) {
 	}
 	if !strings.Contains(mustRead(t, "web/composer/index.html"), "Solo audio") {
 		t.Fatal("composer settings")
+	}
+}
+
+func TestSoloAudioParallel(t *testing.T) {
+	s, ts := testSrv(t)
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"solo_audio": "1"})
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "a.mp3"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "b.mp3"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	put := func(id, path string) {
+		t.Helper()
+		res, b := doJSON(t, "PUT", ts+"/api/slots/"+id, map[string]any{
+			"id": id, "label": id, "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+			"media_kind": "audio", "media_path": path, "text_template": "",
+			"playback": "loop", "duration_ms": 5000, "volume": 100, "enabled": true,
+		})
+		if res.StatusCode != 200 {
+			t.Fatal(id, res.StatusCode, string(b))
+		}
+	}
+	put("a", "a.mp3")
+	put("b", "b.mp3")
+	ov := mustRead(t, "web/overlay/app.js")
+	if !strings.Contains(ov, "Number(n._seq) !== Number(seq)") || !strings.Contains(ov, "n._seq = msg.seq") {
+		t.Fatal("stale stop must not hide a newer take")
+	}
+	post := func(id string) int {
+		res, err := http.Post(ts+"/api/popup/"+id, "application/json", nil)
+		if err != nil {
+			t.Error(err)
+			return 0
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	for i := 0; i < 30; i++ {
+		doJSON(t, "POST", ts+"/api/popup/stop_all", nil)
+		var wg sync.WaitGroup
+		codes := make([]int, 2)
+		wg.Add(2)
+		go func() { defer wg.Done(); codes[0] = post("a") }()
+		go func() { defer wg.Done(); codes[1] = post("b") }()
+		wg.Wait()
+		if codes[0] != 200 || codes[1] != 200 {
+			t.Fatal("fire", i, codes)
+		}
+		var st map[string]any
+		getJSON(t, ts, "/api/state", &st)
+		n := 0
+		if slotVisible(st, "a") {
+			n++
+		}
+		if slotVisible(st, "b") {
+			n++
+		}
+		if n != 1 {
+			t.Fatal("one sound stays", i, n)
+		}
 	}
 }

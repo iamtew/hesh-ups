@@ -260,8 +260,13 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 			})
 		}
 	}
+	// Drop other sound while this show still holds the lock. A later fire
+	// then cannot publish and be deleted by this one in the same breath.
+	stopped := s.soloDrop(id, sl.MediaKind, members)
 	s.mu.Unlock()
-	s.soloOthers(id, sl.MediaKind, members)
+	for _, hit := range stopped {
+		s.announceStop(hit.id, hit.seq, "solo")
+	}
 	s.logEvent("show", id, varsDetail(vars), "ok")
 	s.broadcastLive("show", id, sl, lv)
 	return text, 200, "", ""
@@ -435,23 +440,45 @@ func sounds(kind string, members []showMember) bool {
 	return false
 }
 
-// soloOthers stops other live video and audio when Solo audio is on.
+type soloHit struct {
+	id  string
+	seq int
+}
+
+// soloDrop removes other live video and audio. Caller holds s.mu.
 // The slot that just showed stays. Update does not call this.
-func (s *Server) soloOthers(id, kind string, members []showMember) {
+func (s *Server) soloDrop(id, kind string, members []showMember) []soloHit {
 	if s.setting("solo_audio") != "1" || !sounds(kind, members) {
-		return
+		return nil
 	}
-	s.mu.Lock()
-	var ids []string
+	var hits []soloHit
 	for other, lv := range s.live {
-		if other != id && sounds(lv.MediaKind, lv.Members) {
-			ids = append(ids, other)
+		if other == id || !sounds(lv.MediaKind, lv.Members) {
+			continue
 		}
+		hits = append(hits, soloHit{other, lv.Seq})
 	}
-	s.mu.Unlock()
-	for _, other := range ids {
-		s.hide(other, "solo")
+	for _, hit := range hits {
+		delete(s.live, hit.id)
+		if t, ok := s.timers[hit.id]; ok {
+			t.Stop()
+			delete(s.timers, hit.id)
+		}
+		// Same lock as the next show's visible write, so this delete cannot
+		// remove a take that has already replaced the one we dropped.
+		_, _ = s.db.Exec(`DELETE FROM visible WHERE slot_id=?`, hit.id)
 	}
+	return hits
+}
+
+func (s *Server) announceStop(id string, seq int, reason string) {
+	s.logEvent("stop", id, reason, "ok")
+	s.hub.broadcast(map[string]any{"type": "stop", "slot": id, "seq": seq})
+}
+
+func (s *Server) finishStop(id string, seq int, reason string) {
+	_, _ = s.db.Exec(`DELETE FROM visible WHERE slot_id=?`, id)
+	s.announceStop(id, seq, reason)
 }
 
 // hide is Stop: whatever take is up comes down.
@@ -472,15 +499,14 @@ func (s *Server) hideIf(id, reason string, seq int, match bool) {
 		s.mu.Unlock()
 		return
 	}
+	seqNow := lv.Seq
 	delete(s.live, id)
 	if t, ok := s.timers[id]; ok {
 		t.Stop()
 		delete(s.timers, id)
 	}
 	s.mu.Unlock()
-	_, _ = s.db.Exec(`DELETE FROM visible WHERE slot_id=?`, id)
-	s.logEvent("stop", id, reason, "ok")
-	s.hub.broadcast(map[string]any{"type": "stop", "slot": id})
+	s.finishStop(id, seqNow, reason)
 }
 
 // stillThisCollection is the publish check. Caller holds s.mu so activate
