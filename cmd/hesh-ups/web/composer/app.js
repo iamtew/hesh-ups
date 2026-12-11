@@ -4048,6 +4048,40 @@
     return null;
   }
 
+  // A disabled button is not a hit target, so the event lands on an ancestor.
+  // A menu painted over that button is not an ancestor, so it must not match.
+  function hitSkippedButton(el, under) {
+    if (!under) return false;
+    if (under === el || el.contains(under)) return true;
+    var n = el.parentElement;
+    while (n) {
+      if (n === under) return true;
+      n = n.parentElement;
+    }
+    return false;
+  }
+
+  function disabledHostAt(x, y) {
+    var under = document.elementFromPoint(x, y);
+    var nodes = document.querySelectorAll("button:disabled");
+    var i, r, el;
+    for (i = nodes.length - 1; i >= 0; i--) {
+      el = nodes[i];
+      if (!houseCopy(el) || !hitSkippedButton(el, under)) continue;
+      r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return el;
+    }
+    return null;
+  }
+
+  function hostAt(x, y) {
+    var under = document.elementFromPoint(x, y);
+    var host = under && tipHost(under);
+    if (host) return host;
+    return disabledHostAt(x, y);
+  }
+
   function buttonText(el) {
     var t = "";
     var i;
@@ -4058,6 +4092,7 @@
   }
 
   function paintChips() {
+    if (tipTarget && !tipTarget.isConnected) hideHouseTip();
     document.querySelectorAll(".hint-chip").forEach(function (n) { n.remove(); });
     document.querySelectorAll(".hint-host").forEach(function (n) { n.classList.remove("hint-host"); });
     if (!hintsOn) return;
@@ -4140,8 +4175,7 @@
     tipTimer = setTimeout(function () {
       tipTimer = 0;
       if (tipTarget !== host || tipsBlocked()) return;
-      var under = document.elementFromPoint(tipX, tipY);
-      if (!under || tipHost(under) !== host) return;
+      if (hostAt(tipX, tipY) !== host) return;
       fillTip(houseCopy(host));
       moveTip(tipX, tipY);
     }, 400);
@@ -4168,11 +4202,16 @@
   document.addEventListener("pointermove", function (e) {
     tipX = e.clientX;
     tipY = e.clientY;
-    var host = tipHost(e.target);
+    if (tipsBlocked()) { hideHouseTip(); return; }
+    var host = tipHost(e.target) || disabledHostAt(e.clientX, e.clientY);
     if (!host) { hideHouseTip(); return; }
     armTip(host);
   });
   document.addEventListener("pointerdown", function () { hideHouseTip(); });
+  // pointerleave does not bubble, so moving onto a disabled button does not close the tip.
+  document.documentElement.addEventListener("pointerleave", function (e) {
+    if (!e.relatedTarget) hideHouseTip();
+  });
   window.addEventListener("blur", hideHouseTip);
   document.addEventListener("keydown", function (e) {
     escapeHadShell = false;
@@ -4235,6 +4274,7 @@
         return;
       }
       if (deskDialogOpen() || typingTarget(e) || escapeHadShell) return;
+      if (e.repeat) return;
       var fileMenu = document.getElementById("file-menu");
       if (fileMenu && !fileMenu.hidden) {
         hideFileMenu();

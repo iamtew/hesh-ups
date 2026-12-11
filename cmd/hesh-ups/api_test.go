@@ -2406,6 +2406,15 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `id="hints"`) || !strings.Contains(html, "> Hints") || !strings.Contains(html, `id="plot-legend"`) || !strings.Contains(comp, "hesh-ups-hints") || !strings.Contains(comp, "house-tip") || !strings.Contains(composerCSS, "#house-tip") {
 		t.Fatal("composer Hints and house tip")
 	}
+	if !strings.Contains(comp, "if (e.repeat) return;") {
+		t.Fatal("held Escape must not walk Hints and the selection")
+	}
+	if !strings.Contains(comp, "button:disabled") || !strings.Contains(comp, "function disabledHostAt") || !strings.Contains(comp, "function hitSkippedButton") {
+		t.Fatal("house tip must find a disabled button by its box, not through a menu")
+	}
+	if !strings.Contains(comp, "pointerleave") || !strings.Contains(comp, "!e.relatedTarget") || !strings.Contains(comp, "!tipTarget.isConnected") {
+		t.Fatal("house tip must close when the pointer leaves or the row is rebuilt")
+	}
 	if strings.Contains(html, `title="Duplicate (Ctrl+D)"`) || strings.Contains(comp, `title="Reset"`) {
 		t.Fatal("native title must not sit next to the house tip")
 	}
