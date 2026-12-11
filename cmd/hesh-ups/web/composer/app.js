@@ -615,11 +615,12 @@
     return "";
   }
 
-  // The name is painted above the box. Hit it in canvas pixels, not as a DOM target.
+  // The name is painted above the box and may hang outside the stage. It takes
+  // the pointer so the event still reaches #boxes; the rect below is the hit.
   function nameHit(s, x, y) {
     if (!s || s.id !== sel) return false;
-    var el = boxes.querySelector('.box[data-id="' + s.id + '"] > .chrome-name');
-    if (!el) return false;
+    var el = boxes.querySelector(".chrome-name");
+    if (!el || !el.parentElement || el.parentElement.dataset.id !== s.id) return false;
     var nr = el.getBoundingClientRect();
     var sr = stage.getBoundingClientRect();
     if (sr.width <= 0 || sr.height <= 0 || nr.width <= 0 || nr.height <= 0) return false;

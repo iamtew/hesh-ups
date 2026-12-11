@@ -1200,6 +1200,21 @@ func TestPlotNameSize(t *testing.T) {
 	if kv["composer_name_size"] != "8" {
 		t.Fatal(kv["composer_name_size"])
 	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_name_size": "99999999999999999999"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_name_size"] != "24" {
+		t.Fatal(kv["composer_name_size"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_name_size": "-99999999999999999999"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_name_size"] != "8" {
+		t.Fatal(kv["composer_name_size"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_name_size": "12.9"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_name_size"] != "12" {
+		t.Fatal(kv["composer_name_size"])
+	}
 	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "keep", "composer_name_size": "nope"})
 	getJSON(t, ts, "/api/settings", &kv)
 	if kv["composer_name_size"] != "10" || kv["token"] != "keep" {
@@ -1241,8 +1256,10 @@ func TestPlotNameSize(t *testing.T) {
 		t.Fatal("double-click on the name does not open the text editor")
 	}
 	css := mustRead(t, "web/composer/style.css")
-	if !strings.Contains(css, "--plot-name-size") || !strings.Contains(css, "pointer-events: none") {
-		t.Fatal("plot name size is a stage variable; the name is not a DOM target")
+	nameRule := css[strings.Index(css, ".chrome-name {"):]
+	nameRule = nameRule[:strings.Index(nameRule, "}")]
+	if !strings.Contains(nameRule, "--plot-name-size") || !strings.Contains(nameRule, "pointer-events: auto") {
+		t.Fatal("plot name takes the pointer and uses the stage size")
 	}
 	if !strings.Contains(css, "font: 700 10px/1") {
 		t.Fatal("GROUP tags stay 10px")

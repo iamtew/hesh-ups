@@ -1060,8 +1060,27 @@ func (s *Server) handleHelp(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
+// Same cut as parseInt: leading integer, ignore the rest. "12.5" is 12, not a reject.
 func clampPlotNameSize(v string) string {
-	n, err := strconv.Atoi(strings.TrimSpace(v))
+	v = strings.TrimSpace(v)
+	i := 0
+	if i < len(v) && (v[i] == '+' || v[i] == '-') {
+		i++
+	}
+	j := i
+	for j < len(v) && v[j] >= '0' && v[j] <= '9' {
+		j++
+	}
+	if j == i {
+		return "10"
+	}
+	n, err := strconv.ParseInt(v[:j], 10, 64)
+	if ne, ok := err.(*strconv.NumError); ok && ne.Err == strconv.ErrRange {
+		if v[0] == '-' {
+			return "8"
+		}
+		return "24"
+	}
 	if err != nil {
 		return "10"
 	}
@@ -1071,7 +1090,7 @@ func clampPlotNameSize(v string) string {
 	if n > 24 {
 		return "24"
 	}
-	return strconv.Itoa(n)
+	return strconv.FormatInt(n, 10)
 }
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {

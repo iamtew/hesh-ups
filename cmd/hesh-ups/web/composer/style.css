@@ -579,7 +579,7 @@ body.admin input[type="checkbox"] { width: auto; }
   padding: 2px 6px;
   font: 700 var(--plot-name-size, 10px)/1 Segoe UI, sans-serif;
   color: var(--mark); background: #111c;
-  pointer-events: none;
+  pointer-events: auto;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;

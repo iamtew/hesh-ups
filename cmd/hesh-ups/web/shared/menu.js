@@ -719,6 +719,8 @@
   document.getElementById("settings-close").addEventListener("click", discardSettings);
   document.getElementById("settings-cancel").addEventListener("click", discardSettings);
   document.getElementById("settings-ok").addEventListener("click", commitSettings);
+  var plotNameSize = document.getElementById("plot-name-size");
+  if (plotNameSize) plotNameSize.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
   var emoteFind = document.getElementById("emote-find");
   if (emoteFind) emoteFind.addEventListener("input", paintEmoteGrid);
   var emoteSync = document.getElementById("emote-sync");
