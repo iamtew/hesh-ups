@@ -2608,11 +2608,11 @@
         ? '<button type="button" class="chev' + (folded ? "" : " open") + '" data-chev="' + esc(s.id) + '" aria-label="' + (folded ? "Expand" : "Collapse") + '" aria-expanded="' + (folded ? "false" : "true") + '"></button>'
         : "";
       row.innerHTML =
+        chev +
         '<span class="kind" style="background:' + esc(markOf(s)) + '">' + icon(kindIcon(s)) + "</span>" +
         '<span class="layer-name"></span>' +
         '<button type="button" data-eye="' + esc(s.id) + '" aria-label="' + (on ? "Hide" : "Show") + '">' + icon(on ? "eye" : "eye-off") + "</button>" +
-        '<button type="button" data-lock="' + esc(s.id) + '" aria-label="Lock" aria-pressed="' + (s.locked ? "true" : "false") + '">' + icon(s.locked ? "lock" : "lock-open") + "</button>" +
-        chev;
+        '<button type="button" data-lock="' + esc(s.id) + '" aria-label="Lock" aria-pressed="' + (s.locked ? "true" : "false") + '">' + icon(s.locked ? "lock" : "lock-open") + "</button>";
       var nameEl = row.querySelector(".layer-name");
       nameEl.textContent = s.label || s.id;
       nameEl.addEventListener("dblclick", function (e) {
