@@ -299,7 +299,7 @@ Host, port, or password on **OK** reconnects, same kick as `obs_host` / `obs_por
 
 Hello with no `authentication` object: do not send Authenticate. Hello with a challenge: `secret = base64(sha256(password + salt))`, then `authentication = base64(sha256(secret + challenge))`, UTF-8, salt and challenge as Hello sent them. Wrong password stays disconnected. Do not send `DoAction`, `SendMessage`, credits, or `GetActiveViewers`. Send `GetEvents`, `GetBroadcaster`, `Subscribe`, and `UnSubscribe` only.
 
-Subscribe the union of bindings on the **active collection** whose platform switch is on. No bindings, or all of them paused: do not send a wildcard. Resubscribe after reconnect, after **OK**, after a binding change, and after `activateCollection`. Category spelling follows the keys the last `GetEvents` returned (`twitch` vs `Twitch`). If that list has not arrived, use the Subscribe examples (`Twitch`, `YouTube`, `Kick`).
+Subscribe the union of bindings on the **active collection** whose platform switch is on. No bindings, or every binding is on a platform that is off: do not send a wildcard. Resubscribe after reconnect, after **OK**, after a binding change, and after `activateCollection`. Category spelling follows the keys the last `GetEvents` returned (`twitch` vs `Twitch`). If that list has not arrived, use the Subscribe examples (`Twitch`, `YouTube`, `Kick`).
 
 Tray item under the OBS line, disabled, same as OBS. Titles `Streamer.bot: connected` and `Streamer.bot: disconnected`. Health gains `"streamerbot": true|false` next to `"obs"`. `/api/state` gains `streamerbot: {connected}`.
 
@@ -331,7 +331,7 @@ Dispatch calls `fire` or `hide` in process. Do not HTTP-loopback to `/api/popup`
 
 `isTest` Fires and Stops. `isFromSharedChatGuest` Fires and Stops. No minimum viewers, bits, months, or cost. No cooldown.
 
-A platform switch that is off does not delete bindings and does not dispatch them. The Triggers line stays, dimmed, with no extra word.
+A platform switch that is off does not delete bindings and does not dispatch them. The Triggers list does not paint those lines. Ticking the platform again shows them. No dimmed row, and no extra word for the hidden ones.
 
 A Fetch URL action on the same event still Fires too. The second show restarts the slot. Say that in `docs/md/streamerbot.md`. Do not try to dedupe.
 
@@ -382,7 +382,7 @@ The add control is a Tabler plus, `aria-label` **Add Streamer.bot event**. The p
 - **Find**, same word as the layer list and Emotes.
 - **On a slot** first, when this collection already has a binding. That event can be added to another slot.
 - Then one group per platform switch that is on. Alerts from the table above, then a **More** disclosure. Chat, whispers, present viewers, and goals are under **More**, not hidden.
-- Switched-off platforms are absent here. Their existing lines stay on the slot, dimmed.
+- Switched-off platforms are absent here, and their lines are absent on the slot. The rows stay in `sb_bindings` and on `/api/state`.
 
 `GET /api/streamerbot/events` builds that list. Go owns it. When connected, intersect the shipped catalog with the last `GetEvents`, and append names `GetEvents` returned that the catalog does not know, into **More** with the generic fill. When disconnected, the shipped catalog filtered by the switches. The page fetches this when the picker opens. It is not stuffed into `/api/state`.
 
@@ -412,7 +412,7 @@ The shipped catalog is data in `sb_catalog.go`: source, type, group, alert or mo
 - `isTest` and `isFromSharedChatGuest` still show.
 - A second binding on the same slot, Stop, hides it. `detail` starts with `sb:`.
 - Reward title mismatch does not show. The matching title does.
-- Unticking Twitch does not show and does not delete the binding.
+- Unticking Twitch does not show, leaves the binding on `/api/state`, and the Triggers script does not paint that line. Ticking Twitch again paints it.
 - A More event (a chat message fixture) shows with the generic user and message.
 - `sb_platforms` empty is not overwritten by a settings PUT that omits it. A PUT that includes it sticks, and a later fake GetBroadcaster does not replace it.
 - Composer and Triggers HTML both have the **Streamer.bot** settings section and the six switches. Triggers has **Add Streamer.bot event**, **Find**, **More**, **Fire**, and **Stop** on a binding. Composer `app.js` has no picker.
