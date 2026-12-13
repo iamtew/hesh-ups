@@ -364,16 +364,27 @@ func (c *sbClient) requestGen(kind string, extra map[string]any, gen int) (sbMsg
 	}
 	select {
 	case msg := <-ch:
-		if msg.Status != "ok" {
-			return msg, errors.New("sb")
-		}
-		return msg, nil
+		return sbStatus(msg)
 	case <-time.After(5 * time.Second):
 		c.mu.Lock()
-		delete(c.wait, id)
+		pending := c.wait[id] == ch
+		if pending {
+			delete(c.wait, id)
+		}
 		c.mu.Unlock()
-		return sbMsg{}, errors.New("timeout")
+		if pending {
+			return sbMsg{}, errors.New("timeout")
+		}
+		// readLoop already took this waiter and will send.
+		return sbStatus(<-ch)
 	}
+}
+
+func sbStatus(msg sbMsg) (sbMsg, error) {
+	if msg.Status != "ok" {
+		return msg, errors.New("sb")
+	}
+	return msg, nil
 }
 
 func (c *sbClient) liveGen(gen int) bool {
