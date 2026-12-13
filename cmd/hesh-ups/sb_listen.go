@@ -324,9 +324,14 @@ func sbPlatformsJSON(m map[string]string) string {
 func (c *sbClient) readLoop(ctx context.Context, conn *websocket.Conn) {
 	defer c.failWait()
 	for {
-		msg, err := sbRead(ctx, conn)
+		_, b, err := conn.Read(ctx)
 		if err != nil {
 			return
+		}
+		var msg sbMsg
+		// One bad frame must not drop the socket. Hello still fails closed.
+		if json.Unmarshal(b, &msg) != nil {
+			continue
 		}
 		if msg.ID != "" {
 			c.mu.Lock()

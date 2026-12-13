@@ -3838,7 +3838,7 @@ func TestSBBindings(t *testing.T) {
 	}
 }
 
-func fakeSB(t *testing.T) (port string, push func(source, typ string, data any), setConnected func([]string), subscribed func() map[string][]string) {
+func fakeSB(t *testing.T) (port string, push func(source, typ string, data any), setConnected func([]string), subscribed func() map[string][]string, raw func([]byte)) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -3922,12 +3922,8 @@ func fakeSB(t *testing.T) (port string, push func(source, typ string, data any),
 	if err != nil || port == "8080" {
 		t.Fatal(ln.Addr())
 	}
-	push = func(source, typ string, data any) {
+	send := func(body []byte) {
 		t.Helper()
-		body, _ := json.Marshal(map[string]any{
-			"event": map[string]string{"source": source, "type": typ},
-			"data":  data,
-		})
 		mu.Lock()
 		c := conn
 		mu.Unlock()
@@ -3937,6 +3933,15 @@ func fakeSB(t *testing.T) (port string, push func(source, typ string, data any),
 		if err := write(c, body); err != nil {
 			t.Fatal(err)
 		}
+	}
+	raw = send
+	push = func(source, typ string, data any) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{
+			"event": map[string]string{"source": source, "type": typ},
+			"data":  data,
+		})
+		send(body)
 	}
 	setConnected = func(names []string) {
 		mu.Lock()
@@ -3948,7 +3953,7 @@ func fakeSB(t *testing.T) (port string, push func(source, typ string, data any),
 		defer mu.Unlock()
 		return lastSub
 	}
-	return port, push, setConnected, subscribed
+	return port, push, setConnected, subscribed, raw
 }
 
 func waitSBGen(t *testing.T, s *Server, gen int) {
@@ -4014,7 +4019,7 @@ func TestSBPlatforms(t *testing.T) {
 	if s.setting("sb_platforms") != "" || s.setting("token") != "keep" {
 		t.Fatal("omit", s.setting("sb_platforms"))
 	}
-	port, _, setConnected, _ := fakeSB(t)
+	port, _, setConnected, _, _ := fakeSB(t)
 	setConnected([]string{"youtube"})
 	res, b := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_host": "127.0.0.1", "sb_port": port})
 	if res.StatusCode != 200 {
@@ -4047,7 +4052,7 @@ func TestSBPlatforms(t *testing.T) {
 
 func TestSBDispatch(t *testing.T) {
 	s, ts := testSrv(t)
-	port, push, _, sub := fakeSB(t)
+	port, push, _, sub, _ := fakeSB(t)
 	allOn := `{"twitch":"1","youtube":"1","kick":"1","tips":"0","hardware":"0","other":"0"}`
 	res, b := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_host": "127.0.0.1", "sb_port": port, "sb_platforms": allOn})
 	if res.StatusCode != 200 {
@@ -4166,7 +4171,7 @@ func TestSBDispatch(t *testing.T) {
 
 func TestSBBigEvent(t *testing.T) {
 	s, ts := testSrv(t)
-	port, push, _, _ := fakeSB(t)
+	port, push, _, _, raw := fakeSB(t)
 	allOn := `{"twitch":"1","youtube":"1","kick":"1","tips":"0","hardware":"0","other":"0"}`
 	res, b := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_host": "127.0.0.1", "sb_port": port, "sb_platforms": allOn})
 	if res.StatusCode != 200 {
@@ -4176,6 +4181,7 @@ func TestSBBigEvent(t *testing.T) {
 	waitSBGen(t, s, 0)
 	putText(t, ts, "banner", "{user}")
 	bindSB(t, ts, "banner", "Twitch", "Raid", "fire", "")
+	raw([]byte("not-json"))
 	name := strings.Repeat("A", 40*1024)
 	push("Twitch", "Raid", map[string]any{"raider": map[string]any{"name": name}, "viewers": 1})
 	st := waitShown(t, ts, "banner", true)
