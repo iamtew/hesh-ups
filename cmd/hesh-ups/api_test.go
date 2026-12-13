@@ -47,10 +47,18 @@ func serveTest(t *testing.T, s *Server) (string, func()) {
 	return "http://" + ln.Addr().String(), stop
 }
 
+func TestMain(m *testing.M) {
+	sbStubOnStart = true
+	os.Exit(m.Run())
+}
+
 func testSrv(t *testing.T) (*Server, string) {
 	t.Helper()
 	dir := t.TempDir()
 	s, err := NewServer(filepath.Join(dir, "t.sqlite"), "0.0.1")
+	if err == nil && s.sb != nil {
+		s.sb.stubLive()
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3816,5 +3824,361 @@ func TestSBBindings(t *testing.T) {
 	var left int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sb_bindings WHERE collection_id=? AND slot_id=?`, "main", "banner").Scan(&left); err != nil || left != 0 {
 		t.Fatal("delete", left, err)
+	}
+}
+
+func fakeSB(t *testing.T) (port string, push func(source, typ string, data any), setConnected func([]string), subscribed func() map[string][]string) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var conn *websocket.Conn
+	var wmu sync.Mutex
+	connected := []string{"twitch", "youtube", "kick"}
+	var lastSub map[string][]string
+	write := func(c *websocket.Conn, b []byte) error {
+		wmu.Lock()
+		defer wmu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		return c.Write(ctx, websocket.MessageText, b)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+		if err != nil {
+			return
+		}
+		mu.Lock()
+		if conn != nil {
+			conn.Close(websocket.StatusNormalClosure, "")
+		}
+		conn = c
+		mu.Unlock()
+		hello, _ := json.Marshal(map[string]any{"request": "Hello"})
+		if write(c, hello) != nil {
+			return
+		}
+		for {
+			_, b, err := c.Read(context.Background())
+			if err != nil {
+				return
+			}
+			var req struct {
+				ID      string          `json:"id"`
+				Request string          `json:"request"`
+				Events  json.RawMessage `json:"events"`
+			}
+			if json.Unmarshal(b, &req) != nil || req.ID == "" {
+				continue
+			}
+			if req.Request == "Subscribe" || req.Request == "UnSubscribe" {
+				var ev map[string][]string
+				if json.Unmarshal(req.Events, &ev) == nil && req.Request == "Subscribe" {
+					mu.Lock()
+					lastSub = ev
+					mu.Unlock()
+				}
+			}
+			resp := map[string]any{"status": "ok", "id": req.ID}
+			switch req.Request {
+			case "GetEvents":
+				resp["events"] = map[string][]string{
+					"twitch":  {"Raid", "Follow", "Cheer", "ChatMessage", "RewardRedemption", "Sub"},
+					"youtube": {"SuperChat", "Message"},
+					"kick":    {"Follow", "ChatMessage"},
+				}
+			case "GetBroadcaster":
+				mu.Lock()
+				resp["connected"] = append([]string(nil), connected...)
+				mu.Unlock()
+			}
+			out, _ := json.Marshal(resp)
+			if write(c, out) != nil {
+				return
+			}
+		}
+	})
+	srv := &http.Server{Handler: mux}
+	go srv.Serve(ln)
+	t.Cleanup(func() {
+		srv.Close()
+		ln.Close()
+	})
+	_, port, err = net.SplitHostPort(ln.Addr().String())
+	if err != nil || port == "8080" {
+		t.Fatal(ln.Addr())
+	}
+	push = func(source, typ string, data any) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{
+			"event": map[string]string{"source": source, "type": typ},
+			"data":  data,
+		})
+		mu.Lock()
+		c := conn
+		mu.Unlock()
+		if c == nil {
+			t.Fatal("no streamer.bot connection")
+		}
+		if err := write(c, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setConnected = func(names []string) {
+		mu.Lock()
+		connected = append([]string(nil), names...)
+		mu.Unlock()
+	}
+	subscribed = func() map[string][]string {
+		mu.Lock()
+		defer mu.Unlock()
+		return lastSub
+	}
+	return port, push, setConnected, subscribed
+}
+
+func waitSBGen(t *testing.T, s *Server, gen int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if s.sb.ready() && s.sb.generation() > gen {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("streamer.bot disconnected")
+}
+
+func waitShown(t *testing.T, base, id string, want bool) map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	var st map[string]any
+	for time.Now().Before(deadline) {
+		st = map[string]any{}
+		getJSON(t, base, "/api/state", &st)
+		if slotVisible(st, id) == want {
+			return st
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("%s visible=%v", id, want)
+	return nil
+}
+
+func putText(t *testing.T, base, id, text string) {
+	t.Helper()
+	res, b := doJSON(t, "PUT", base+"/api/slots/"+id, map[string]any{
+		"id": id, "label": id, "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": text, "playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(id, res.StatusCode, string(b))
+	}
+}
+
+func bindSB(t *testing.T, base, id, source, typ, action, title string) int64 {
+	t.Helper()
+	res, b := doJSON(t, "POST", base+"/api/slots/"+id+"/sb", map[string]string{
+		"source": source, "type": typ, "action": action, "reward_title": title,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(id, source, typ, action, res.StatusCode, string(b))
+	}
+	var row sbBinding
+	if json.Unmarshal(b, &row) != nil || row.ID == 0 {
+		t.Fatal(string(b))
+	}
+	return row.ID
+}
+
+func TestSBPlatforms(t *testing.T) {
+	s, ts := testSrv(t)
+	if s.setting("sb_platforms") != "" {
+		t.Fatal(s.setting("sb_platforms"))
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "keep"})
+	if s.setting("sb_platforms") != "" || s.setting("token") != "keep" {
+		t.Fatal("omit", s.setting("sb_platforms"))
+	}
+	port, _, setConnected, _ := fakeSB(t)
+	setConnected([]string{"youtube"})
+	res, b := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_host": "127.0.0.1", "sb_port": port})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	s.sb.unstub()
+	waitSBGen(t, s, 0)
+	var got map[string]string
+	if json.Unmarshal([]byte(s.setting("sb_platforms")), &got) != nil || got["youtube"] != "1" || got["twitch"] != "0" || got["kick"] != "0" || got["tips"] != "0" {
+		t.Fatal(s.setting("sb_platforms"))
+	}
+	explicit := `{"twitch":"1","youtube":"0","kick":"0","tips":"0","hardware":"0","other":"0"}`
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_platforms": explicit})
+	if s.setting("sb_platforms") != explicit {
+		t.Fatal(s.setting("sb_platforms"))
+	}
+	setConnected([]string{"kick"})
+	gen := s.sb.generation()
+	s.sb.kick()
+	waitSBGen(t, s, gen)
+	if s.setting("sb_platforms") != explicit {
+		t.Fatal("replaced", s.setting("sb_platforms"))
+	}
+	var h map[string]any
+	getJSON(t, ts, "/api/health", &h)
+	if h["streamerbot"] != true {
+		t.Fatal(h["streamerbot"])
+	}
+}
+
+func TestSBDispatch(t *testing.T) {
+	s, ts := testSrv(t)
+	port, push, _, sub := fakeSB(t)
+	allOn := `{"twitch":"1","youtube":"1","kick":"1","tips":"0","hardware":"0","other":"0"}`
+	res, b := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_host": "127.0.0.1", "sb_port": port, "sb_platforms": allOn})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	s.sb.unstub()
+	waitSBGen(t, s, 0)
+	putText(t, ts, "banner", "{user} {amount}")
+	fireID := bindSB(t, ts, "banner", "Twitch", "Raid", "fire", "")
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		names := sub()["twitch"]
+		ok := false
+		for _, n := range names {
+			if n == "Raid" {
+				ok = true
+			}
+			if n == "*" {
+				t.Fatal("subscribed to *")
+			}
+		}
+		if ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("subscribe", sub())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	push("Twitch", "Raid", map[string]any{
+		"isTest": true, "isFromSharedChatGuest": true,
+		"raider": map[string]any{"name": "Ada"}, "viewers": 12,
+	})
+	st := waitShown(t, ts, "banner", true)
+	ev := st["events"].([]any)[0].(map[string]any)
+	var detail map[string]string
+	if ev["action"] != "show" || json.Unmarshal([]byte(ev["detail"].(string)), &detail) != nil || detail["user"] != "Ada" || detail["amount"] != "12" {
+		t.Fatal(ev)
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/slots/banner/sb/"+strconv.FormatInt(fireID, 10), nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	bindSB(t, ts, "banner", "Twitch", "Raid", "stop", "")
+	push("Twitch", "Raid", map[string]any{"raider": map[string]any{"name": "Ada"}, "viewers": 3})
+	st = waitShown(t, ts, "banner", false)
+	ev = st["events"].([]any)[0].(map[string]any)
+	if ev["action"] != "stop" || !strings.HasPrefix(ev["detail"].(string), "sb:") {
+		t.Fatal(ev)
+	}
+	bindSB(t, ts, "banner", "Twitch", "Raid", "fire", "")
+	push("Twitch", "Raid", map[string]any{"raider": map[string]any{"name": "Ada"}, "viewers": 4})
+	waitShown(t, ts, "banner", true)
+	putText(t, ts, "other", "{user}")
+	bindSB(t, ts, "other", "Twitch", "Raid", "fire", "")
+	push("Twitch", "Raid", map[string]any{"raider": map[string]any{"name": "Bea"}, "viewers": 8})
+	waitShown(t, ts, "other", true)
+	if !slotVisible(waitShown(t, ts, "banner", true), "banner") {
+		t.Fatal("banner")
+	}
+	putText(t, ts, "redeem", "{user} {amount}")
+	bindSB(t, ts, "redeem", "Twitch", "RewardRedemption", "fire", "Hydrate")
+	push("Twitch", "RewardRedemption", map[string]any{
+		"user": map[string]any{"name": "Sam"}, "userInput": "water",
+		"reward": map[string]any{"title": "Hydrate me", "cost": 50},
+	})
+	time.Sleep(150 * time.Millisecond)
+	st = map[string]any{}
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "redeem") {
+		t.Fatal("title mismatch showed")
+	}
+	push("Twitch", "RewardRedemption", map[string]any{
+		"user": map[string]any{"name": "Sam"}, "userInput": "water",
+		"reward": map[string]any{"title": "hydrate", "cost": 50},
+	})
+	waitShown(t, ts, "redeem", true)
+	putText(t, ts, "chat", "{user} {message}")
+	bindSB(t, ts, "chat", "Twitch", "ChatMessage", "fire", "")
+	push("Twitch", "ChatMessage", map[string]any{"user": map[string]any{"name": "Bob"}, "text": "yo"})
+	st = waitShown(t, ts, "chat", true)
+	var chatText string
+	for _, raw := range st["slots"].([]any) {
+		sl := raw.(map[string]any)
+		if sl["id"] == "chat" {
+			chatText, _ = sl["text"].(string)
+		}
+	}
+	if chatText != "Bob yo" {
+		t.Fatal(chatText)
+	}
+	putText(t, ts, "late", "{user}")
+	bindSB(t, ts, "late", "Twitch", "Raid", "fire", "")
+	off := `{"twitch":"0","youtube":"1","kick":"1","tips":"0","hardware":"0","other":"0"}`
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_platforms": off})
+	push("Twitch", "Raid", map[string]any{"raider": map[string]any{"name": "Cyd"}, "viewers": 1})
+	time.Sleep(150 * time.Millisecond)
+	st = map[string]any{}
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "late") {
+		t.Fatal("unticked twitch showed")
+	}
+	var kept bool
+	for _, raw := range st["slots"].([]any) {
+		sl := raw.(map[string]any)
+		if sl["id"] != "late" {
+			continue
+		}
+		rows, _ := sl["streamerbot"].([]any)
+		kept = len(rows) == 1
+	}
+	if !kept {
+		t.Fatal("binding dropped")
+	}
+}
+
+func TestSBPicker(t *testing.T) {
+	_, ts := testSrv(t)
+	var body map[string]any
+	getJSON(t, ts, "/api/streamerbot/events", &body)
+	groups, _ := body["groups"].([]any)
+	seen := map[string]bool{}
+	var twitchMore, twitchAlerts bool
+	for _, raw := range groups {
+		g := raw.(map[string]any)
+		key, _ := g["key"].(string)
+		seen[key] = true
+		if key != "twitch" {
+			continue
+		}
+		for _, item := range g["alerts"].([]any) {
+			if item.(map[string]any)["type"] == "Raid" {
+				twitchAlerts = true
+			}
+		}
+		for _, item := range g["more"].([]any) {
+			if item.(map[string]any)["type"] == "ChatMessage" {
+				twitchMore = true
+			}
+		}
+	}
+	if !twitchAlerts || !twitchMore || !seen["youtube"] || !seen["kick"] || seen["tips"] {
+		t.Fatal(seen, twitchAlerts, twitchMore)
 	}
 }

@@ -34,6 +34,7 @@ type Server struct {
 	version  string
 	hub      *Hub
 	obs      *obsClient
+	sb       *sbClient
 
 	mu       sync.Mutex
 	httpAddr string // listen host:port; link host, not the request Host
@@ -86,12 +87,16 @@ func NewServer(dbPath, version string) (*Server, error) {
 	}
 	s.hub.onEnded = s.ended
 	s.obs = newOBS(s)
+	s.sb = newSB(s)
 	s.ensureActiveCollection()
 	s.restoreVisible()
 	return s, nil
 }
 
 func (s *Server) Close() {
+	if s.sb != nil {
+		s.sb.stop()
+	}
 	s.obs.stop()
 	s.db.Close()
 }
@@ -182,6 +187,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/view/browser", s.handleViewBrowser)
 	mux.HandleFunc("POST /api/help", s.handleHelp)
 	mux.HandleFunc("GET /api/streamerbot/import", s.handleStreamerbotImport)
+	mux.HandleFunc("GET /api/streamerbot/events", s.handleSBEvents)
 	mux.HandleFunc("POST /api/streamerbot/save", s.handleStreamerbotSave)
 	mux.HandleFunc("GET /api/popup/stop_all", s.authed(s.handleStopAll))
 	mux.HandleFunc("POST /api/popup/stop_all", s.authed(s.handleStopAll))
@@ -361,7 +367,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	ok := s.db.Ping() == nil
 	port, _ := strconv.Atoi(s.setting("port"))
 	writeJSON(w, 200, map[string]any{
-		"ok": ok, "db": ok, "obs": s.obs.connected(), "port": port, "version": s.version,
+		"ok": ok, "db": ok, "obs": s.obs.connected(), "streamerbot": s.sb.connected(), "port": port, "version": s.version,
 	})
 }
 
@@ -454,9 +460,10 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 			"canvas":           map[string]int{"w": ow, "h": oh},
 			"scene_collection": s.obs.sceneCollection(),
 		},
-		"slots":    slots,
-		"events":   s.recentEvents(50),
-		"stop_all": stopAll,
+		"streamerbot": s.sbState(),
+		"slots":       slots,
+		"events":      s.recentEvents(50),
+		"stop_all":    stopAll,
 	})
 }
 
@@ -1191,6 +1198,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	restart := false
 	obsKick := false
+	sbKick := false
+	sbSub := false
 	canvas := false
 	for k, v := range kv {
 		if _, ok := defaultSettings[k]; !ok {
@@ -1208,6 +1217,12 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if k == "obs_host" || k == "obs_port" || k == "obs_password" {
 			obsKick = true
+		}
+		if k == "sb_host" || k == "sb_port" || k == "sb_password" {
+			sbKick = true
+		}
+		if k == "sb_platforms" {
+			sbSub = true
 		}
 		if k == "composer_name_size" {
 			v = clampPlotNameSize(v)
@@ -1234,6 +1249,11 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if obsKick {
 		s.obs.kick()
+	}
+	if sbKick {
+		s.sb.kick()
+	} else if sbSub {
+		s.sb.resubscribe()
 	}
 	s.broadcastConfig()
 	msg := map[string]any{"ok": true}

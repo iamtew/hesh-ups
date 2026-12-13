@@ -281,17 +281,18 @@ func sbRewardTitle(data map[string]any) string {
 	return sbStr(sbAt(data, "reward.title"))
 }
 
-// sbHasLive is replaced once the listener remembers GetEvents.
-func (s *Server) sbHasLive(source, typ string) bool { return false }
-
 func (s *Server) sbEventAllowed(source, typ string) bool {
 	if sbLookup(source, typ) != nil {
 		return true
 	}
-	return s.sbHasLive(source, typ)
+	return s.sb != nil && s.sb.hasEvent(source, typ)
 }
 
-func (s *Server) sbTouch() {}
+func (s *Server) sbTouch() {
+	if s.sb != nil {
+		s.sb.resubscribe()
+	}
+}
 
 func (s *Server) slotBindable(id string) bool {
 	var n int

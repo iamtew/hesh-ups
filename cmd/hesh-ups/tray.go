@@ -65,6 +65,9 @@ func onReady(s *Server) {
 	mOBS := systray.AddMenuItem("OBS: disconnected", "")
 	setMenuIcon(mOBS, "video-off")
 	mOBS.Disable()
+	mSB := systray.AddMenuItem("Streamer.bot: disconnected", "")
+	setMenuIcon(mSB, "world")
+	mSB.Disable()
 	mAuto := systray.AddMenuItemCheckbox("Run at login", "", s.setting("autostart") == "1")
 	setMenuIcon(mAuto, "login-2")
 	mData := systray.AddMenuItem("Open data folder", "")
@@ -82,6 +85,11 @@ func onReady(s *Server) {
 				mOBS.SetTitle("OBS: connected")
 			} else {
 				mOBS.SetTitle("OBS: disconnected")
+			}
+			if s.sb.connected() {
+				mSB.SetTitle("Streamer.bot: connected")
+			} else {
+				mSB.SetTitle("Streamer.bot: disconnected")
 			}
 			if first || on != last {
 				if on {

@@ -236,6 +236,9 @@ func (s *Server) activateCollection(id string) (int, string, string) {
 	s.finishStopAll()
 	s.setCanvas(c.CanvasW, c.CanvasH)
 	s.broadcastConfig()
+	if s.sb != nil {
+		s.sb.resubscribe()
+	}
 	return 200, "", ""
 }
 
