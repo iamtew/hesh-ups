@@ -289,7 +289,7 @@ Settings → **Streamer.bot**, on Composer and Triggers, same nav pattern as OBS
 | `sb_host` | `127.0.0.1` | |
 | `sb_port` | `8080` | |
 | `sb_password` | empty | cleartext, same as `obs_password`. Empty is valid |
-| `sb_platforms` | empty | JSON object of switches. Empty means not saved yet |
+| `sb_platforms` | empty | JSON object. Keys `twitch`, `youtube`, `kick`, `tips`, `hardware`, `other`. Values `"1"` / `"0"`. Empty means not saved yet |
 
 Switches, those words: **Twitch**, **YouTube**, **Kick**, **Tips**, **Hardware**, **Other**. Tips is Streamlabs, StreamElements, Ko-fi, Tipeee, Patreon, DonorDrive, Fourthwall, Throne, Pally, Treat Stream, Shopify. Hardware is Elgato, MIDI, VTube, Voicemod, Pulsoid, HypeRate, Obsbot, Meld. Other is everything else that is not those three platforms (OBS, Stream Deck, commands, files, speech, quotes, crowd control, system).
 
@@ -297,9 +297,13 @@ While `sb_platforms` is empty, behave as Twitch, YouTube, and Kick on, and Tips,
 
 Host, port, or password on **OK** reconnects, same kick as `obs_host` / `obs_port` / `obs_password`. A platform change resubscribes. Backoff matches OBS: 1s, 2s, 5s, cap 15s.
 
-Hello with no `authentication` object: do not send Authenticate. Hello with a challenge: `secret = base64(sha256(password + salt))`, then `authentication = base64(sha256(secret + challenge))`, UTF-8, salt and challenge as Hello sent them. Wrong password stays disconnected. Do not send `DoAction`, `SendMessage`, credits, or `GetActiveViewers`. Send `GetEvents`, `GetBroadcaster`, `Subscribe`, and `UnSubscribe` only.
+Hello with no `authentication` object: do not send Authenticate. Hello with a challenge: `secret = base64(sha256(password + salt))`, then `authentication = base64(sha256(secret + challenge))`, UTF-8, salt and challenge as Hello sent them. Wrong password stays disconnected. Do not send `DoAction`, `SendMessage`, credits, or `GetActiveViewers`. Send `GetEvents`, `GetBroadcaster`, `Subscribe`, and `UnSubscribe` only. The path is `/`. No endpoint field.
 
-Subscribe the union of bindings on the **active collection** whose platform switch is on. No bindings, or every binding is on a platform that is off: do not send a wildcard. Resubscribe after reconnect, after **OK**, after a binding change, and after `activateCollection`. Category spelling follows the keys the last `GetEvents` returned (`twitch` vs `Twitch`). If that list has not arrived, use the Subscribe examples (`Twitch`, `YouTube`, `Kick`).
+On each connection, `GetEvents` and `GetBroadcaster` finish before the first `Subscribe`. `Subscribe` adds. A resubscribe `UnSubscribe`s the previous set, then `Subscribe`s the current set. Never `*`.
+
+Subscribe the union of bindings on the **active collection** whose platform switch is on. No bindings, or every binding is on a platform that is off: send nothing. Resubscribe after reconnect, after **OK**, after a binding change, and after `activateCollection`. Category spelling follows the keys the last `GetEvents` returned (`twitch` vs `Twitch`). If that list has not arrived, use the Subscribe examples (`Twitch`, `YouTube`, `Kick`).
+
+The settings section has a status hint, the same words as OBS: **Disconnected** or **Connected**. It reads `streamerbot.connected` on `/api/state`.
 
 Tray item under the OBS line, disabled, same as OBS. Titles `Streamer.bot: connected` and `Streamer.bot: disconnected`. Health gains `"streamerbot": true|false` next to `"obs"`. `/api/state` gains `streamerbot: {connected}`.
 
@@ -315,7 +319,9 @@ Top-level fireable slots only, groups included. A member is `404` `unknown_slot`
 
 Reward redemptions (`Twitch.RewardRedemption`, `Twitch.AutomaticRewardRedemption`, `Kick.RewardRedemption`) store **Reward title** on that binding. Empty title is `400`. Match is trimmed, case-insensitive, exact against `data.reward.title`. "Hydrate" does not match "Hydrate me". Two redemptions on one slot need two bindings.
 
-Same slot, source, type, action, and reward title again is `400`. The same event may still exist once as Fire and once as Stop.
+Same slot, source, type, action, and reward title again is `400`. The same event may still exist once as Fire and once as Stop. A `reward_title` on an event that is not a redemption is stored as `''`.
+
+One event can match many bindings. Run every match: all **Stop** bindings first, then all **Fire** bindings. Within that, slot id order, then binding id. A slot with both on the same event ends visible. **Fire all**, the row **Fire** / **Update** / **Stop**, and **Fire again** do not read bindings.
 
 Routes, product rules in Go:
 
@@ -379,8 +385,10 @@ Triggers row only. Composer has the Settings section and no picker. Under the ro
 
 The add control is a Tabler plus, `aria-label` **Add Streamer.bot event**. The picker is not a `<select>` of the whole catalog.
 
+The binding line shows **Fire** and **Stop** together, both always visible. The chosen one is selected. It does not flip its label between those words, and it is not a second copy of the row’s Fire or Stop button. The row buttons still do that job now.
+
 - **Find**, same word as the layer list and Emotes.
-- **On a slot** first, when this collection already has a binding. That event can be added to another slot.
+- **On a slot** first, when this collection already has a binding whose platform switch is on. That event can be added to another slot. Hidden platforms stay out of this group too.
 - Then one group per platform switch that is on. Alerts from the table above, then a **More** disclosure. Chat, whispers, present viewers, and goals are under **More**, not hidden.
 - Switched-off platforms are absent here, and their lines are absent on the slot. The rows stay in `sb_bindings` and on `/api/state`.
 
@@ -408,9 +416,12 @@ The shipped catalog is data in `sb_catalog.go`: source, type, group, alert or mo
 
 `go test`. A fake WebSocket server on `127.0.0.1:0` inside `api_test.go`. Do not dial port 8080. Do not use `httptest`. Do not start Streamer.bot.
 
+The listener starts with the server, same as OBS. `testSrv` stubs it the way `stubLive` skips the OBS loop, so every existing test stays off port 8080 even when Streamer.bot is running on the desk. The tests below clear that stub and point `sb_port` at the fake server.
+
 - Raid JSON for a bound slot shows it, `{user}` from `raider.name`, `{amount}` from `viewers`, and `events[0].detail` has those vars.
 - `isTest` and `isFromSharedChatGuest` still show.
 - A second binding on the same slot, Stop, hides it. `detail` starts with `sb:`.
+- The same event bound as Stop and Fire on one slot ends visible. Two slots on one Raid both show.
 - Reward title mismatch does not show. The matching title does.
 - Unticking Twitch does not show, leaves the binding on `/api/state`, and the Triggers script does not paint that line. Ticking Twitch again paints it.
 - A More event (a chat message fixture) shows with the generic user and message.
@@ -434,3 +445,4 @@ Rejected. Do not bring these back:
 - A cooldown on goal, hype train, or viewer-count ticks.
 - Bindings on group members.
 - A picker in Composer.
+- A binding control whose label flips between Fire and Stop.
