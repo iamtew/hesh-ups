@@ -158,6 +158,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/slots/{id}/duplicate", s.handleDuplicateSlot)
 	mux.HandleFunc("POST /api/slots/{id}/place", s.handlePlaceSlot)
 	mux.HandleFunc("DELETE /api/slots/{id}", s.handleDeleteSlot)
+	mux.HandleFunc("POST /api/slots/{id}/sb", s.handlePostSB)
+	mux.HandleFunc("PUT /api/slots/{id}/sb/{bindingId}", s.handlePutSB)
+	mux.HandleFunc("DELETE /api/slots/{id}/sb/{bindingId}", s.handleDeleteSB)
 	mux.HandleFunc("POST /api/overlays", s.handleCreateOverlay)
 	mux.HandleFunc("PUT /api/overlays/{id}", s.handleRenameOverlay)
 	mux.HandleFunc("DELETE /api/overlays/{id}", s.handleDeleteOverlay)
@@ -437,6 +440,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		orefs = append(orefs, map[string]string{"id": o.ID, "label": o.Label, "url": s.overlayPath(o, firstID)})
 	}
 	lib := s.library(ov.ID)
+	s.attachSB(slots)
 	writeJSON(w, 200, map[string]any{
 		"canvas":      map[string]int{"w": cw, "h": ch},
 		"collection":  map[string]string{"id": activeID, "label": activeLabel, "obs_scene_collection": activeLock},
@@ -720,6 +724,70 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	s.broadcastConfig()
 	sl.Links = nil
 	writeJSON(w, 200, sl)
+}
+
+func (s *Server) handlePostSB(w http.ResponseWriter, r *http.Request) {
+	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+		return
+	}
+	var body struct {
+		Source      string `json:"source"`
+		Type        string `json:"type"`
+		Action      string `json:"action"`
+		RewardTitle string `json:"reward_title"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, 400, "invalid_binding", "invalid json")
+		return
+	}
+	b, code, key, msg := s.addSBBinding(r.PathValue("id"), body.Source, body.Type, body.Action, body.RewardTitle)
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, b)
+}
+
+func (s *Server) handlePutSB(w http.ResponseWriter, r *http.Request) {
+	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("bindingId"), 10, 64)
+	if err != nil {
+		writeErr(w, 404, "unknown_slot", "unknown binding")
+		return
+	}
+	var body struct {
+		Action      string `json:"action"`
+		RewardTitle string `json:"reward_title"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, 400, "invalid_binding", "invalid json")
+		return
+	}
+	b, code, key, msg := s.updateSBBinding(r.PathValue("id"), id, body.Action, body.RewardTitle)
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, b)
+}
+
+func (s *Server) handleDeleteSB(w http.ResponseWriter, r *http.Request) {
+	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("bindingId"), 10, 64)
+	if err != nil {
+		writeErr(w, 404, "unknown_slot", "unknown binding")
+		return
+	}
+	code, key, msg := s.deleteSBBinding(r.PathValue("id"), id)
+	if code != 200 {
+		writeErr(w, code, key, msg)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
 func (s *Server) handleDeleteSlot(w http.ResponseWriter, r *http.Request) {

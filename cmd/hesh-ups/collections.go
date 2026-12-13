@@ -187,6 +187,10 @@ func (s *Server) duplicateCollection(id string) (Collection, int, string, string
 	if _, err := tx.Exec(`INSERT INTO slots(collection_id,`+slotCols+`) SELECT ?,`+slotCols+` FROM slots WHERE collection_id=?`, nid, id); err != nil {
 		return Collection{}, 500, "error", err.Error()
 	}
+	if _, err := tx.Exec(`INSERT INTO sb_bindings(collection_id,slot_id,source,type,action,reward_title)
+		SELECT ?,slot_id,source,type,action,reward_title FROM sb_bindings WHERE collection_id=?`, nid, id); err != nil {
+		return Collection{}, 500, "error", err.Error()
+	}
 	if err := s.copyOverlays(tx, id, nid); err != nil {
 		return Collection{}, 500, "error", err.Error()
 	}
@@ -267,6 +271,9 @@ func (s *Server) deleteCollection(id string) (int, string, string) {
 		return 500, "error", err.Error()
 	}
 	if _, err := tx.Exec(`DELETE FROM slots WHERE collection_id=?`, id); err != nil {
+		return 500, "error", err.Error()
+	}
+	if _, err := tx.Exec(`DELETE FROM sb_bindings WHERE collection_id=?`, id); err != nil {
 		return 500, "error", err.Error()
 	}
 	if _, err := tx.Exec(`DELETE FROM collections WHERE id=?`, id); err != nil {
@@ -366,6 +373,15 @@ type colPack struct {
 	OBSSceneCollection string     `json:"obs_scene_collection"`
 	Slots              []packSlot `json:"slots"`
 	Overlays           []packOv   `json:"overlays"`
+	Bindings           []packBind `json:"bindings,omitempty"`
+}
+
+type packBind struct {
+	SlotID      string `json:"slot_id"`
+	Source      string `json:"source"`
+	Type        string `json:"type"`
+	Action      string `json:"action"`
+	RewardTitle string `json:"reward_title"`
 }
 
 type packSlot struct {
@@ -482,6 +498,10 @@ func (s *Server) exportCollection(id string) ([]byte, string, int, string, strin
 			return nil, "", 500, "error", err.Error()
 		}
 		pack.Overlays = append(pack.Overlays, pov)
+	}
+	pack.Bindings, err = s.loadPackBindings(id)
+	if err != nil {
+		return nil, "", 500, "error", err.Error()
 	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -619,6 +639,11 @@ func (s *Server) importCollection(b []byte) (Collection, int, string, string) {
 			onOverlay[p.SlotID] = true
 		}
 	}
+	for _, b := range pack.Bindings {
+		if !ids[b.SlotID] || b.Source == "" || b.Type == "" || (b.Action != "fire" && b.Action != "stop") {
+			return Collection{}, 400, "invalid_collection", "invalid collection"
+		}
+	}
 	label := strings.TrimSpace(pack.Label)
 	var nid, out string
 	if s.labelTaken(label, "") {
@@ -698,6 +723,12 @@ func (s *Server) importCollection(b []byte) (Collection, int, string, string) {
 				nid, oid, p.SlotID, p.X, p.Y, p.W, p.H, p.Z, en, p.ParentID, lock); err != nil {
 				return Collection{}, 500, "error", err.Error()
 			}
+		}
+	}
+	for _, b := range pack.Bindings {
+		if _, err := tx.Exec(`INSERT INTO sb_bindings(collection_id,slot_id,source,type,action,reward_title) VALUES(?,?,?,?,?,?)`,
+			nid, b.SlotID, b.Source, b.Type, b.Action, b.RewardTitle); err != nil {
+			return Collection{}, 500, "error", err.Error()
 		}
 	}
 	var created []string

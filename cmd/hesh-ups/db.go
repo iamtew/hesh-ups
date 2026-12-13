@@ -14,7 +14,7 @@ import (
 )
 
 var defaultSettings = map[string]string{
-	"schema_version":     "8",
+	"schema_version":     "9",
 	"active_collection":  "main",
 	"bind":               "127.0.0.1",
 	"port":               "18745",
@@ -39,6 +39,10 @@ var defaultSettings = map[string]string{
 	"emote_channel_on":   "1",
 	"emote_global_on":    "1",
 	"emote_animated":     "1",
+	"sb_host":            "127.0.0.1",
+	"sb_port":            "8080",
+	"sb_password":        "",
+	"sb_platforms":       "",
 }
 
 func openDB(path string) (*sql.DB, error) {
@@ -92,7 +96,7 @@ func migrate(db *sql.DB) error {
 		return createSchema(db)
 	}
 	n, _ := strconv.Atoi(ver)
-	if n > 8 {
+	if n > 9 {
 		return fmt.Errorf("schema_version %d is newer than this binary", n)
 	}
 	if n < 2 {
@@ -151,8 +155,31 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if n < 9 {
+		if _, err := db.Exec(sbBindingsDDL); err != nil {
+			return err
+		}
+		for k, v := range defaultSettings {
+			if _, err := db.Exec(`INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)`, k, v); err != nil {
+				return err
+			}
+		}
+		if _, err := db.Exec(`UPDATE settings SET value='9' WHERE key='schema_version'`); err != nil {
+			return err
+		}
+	}
 	return nil
 }
+
+const sbBindingsDDL = `CREATE TABLE IF NOT EXISTS sb_bindings (
+	id INTEGER PRIMARY KEY,
+	collection_id TEXT NOT NULL,
+	slot_id TEXT NOT NULL,
+	source TEXT NOT NULL,
+	type TEXT NOT NULL,
+	action TEXT NOT NULL,
+	reward_title TEXT NOT NULL DEFAULT ''
+)`
 
 // Each collection gains one overlay. Slot boxes move onto placements so a later
 // overlay can reuse the same slot at a different position.
@@ -392,6 +419,7 @@ func createSchema(db *sql.DB) error {
 			media_kind TEXT NOT NULL,
 			media_path TEXT NOT NULL DEFAULT ''
 		)`,
+		sbBindingsDDL,
 	}
 	for _, s := range stmts {
 		if _, err := db.Exec(s); err != nil {

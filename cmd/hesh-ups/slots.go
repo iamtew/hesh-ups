@@ -51,32 +51,33 @@ type liveSlot struct {
 }
 
 type Slot struct {
-	ID           string     `json:"id"`
-	Label        string     `json:"label"`
-	X            int        `json:"x"`
-	Y            int        `json:"y"`
-	W            int        `json:"w"`
-	H            int        `json:"h"`
-	Z            int        `json:"z"`
-	MediaKind    string     `json:"media_kind"`
-	MediaPath    string     `json:"media_path"`
-	TextTemplate string     `json:"text_template"`
-	Playback     string     `json:"playback"`
-	DurationMS   *int       `json:"duration_ms"`
-	Volume       int        `json:"volume"`
-	Enabled      bool       `json:"enabled"`
-	Locked       bool       `json:"locked"`
-	CSSClass     string     `json:"css_class,omitempty"`
-	ParentID     string     `json:"parent_id"`
-	Theme        string     `json:"theme"`
-	Look         Look       `json:"look"`
-	YouTube      string     `json:"youtube"`
-	CollectionID string     `json:"collection_id,omitempty"`
-	OverlayID    string     `json:"overlay_id,omitempty"`
-	AlsoOn       []string   `json:"also_on,omitempty"`
-	Visible      bool       `json:"visible,omitempty"`
-	Text         string     `json:"text,omitempty"`
-	Links        *slotLinks `json:"links,omitempty"`
+	ID           string      `json:"id"`
+	Label        string      `json:"label"`
+	X            int         `json:"x"`
+	Y            int         `json:"y"`
+	W            int         `json:"w"`
+	H            int         `json:"h"`
+	Z            int         `json:"z"`
+	MediaKind    string      `json:"media_kind"`
+	MediaPath    string      `json:"media_path"`
+	TextTemplate string      `json:"text_template"`
+	Playback     string      `json:"playback"`
+	DurationMS   *int        `json:"duration_ms"`
+	Volume       int         `json:"volume"`
+	Enabled      bool        `json:"enabled"`
+	Locked       bool        `json:"locked"`
+	CSSClass     string      `json:"css_class,omitempty"`
+	ParentID     string      `json:"parent_id"`
+	Theme        string      `json:"theme"`
+	Look         Look        `json:"look"`
+	YouTube      string      `json:"youtube"`
+	CollectionID string      `json:"collection_id,omitempty"`
+	OverlayID    string      `json:"overlay_id,omitempty"`
+	AlsoOn       []string    `json:"also_on,omitempty"`
+	Visible      bool        `json:"visible,omitempty"`
+	Text         string      `json:"text,omitempty"`
+	Links        *slotLinks  `json:"links,omitempty"`
+	Streamerbot  []sbBinding `json:"streamerbot,omitempty"`
 }
 
 // Trigger URLs for one top-level slot. Built for /api/state. Not stored.

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1746,7 +1747,7 @@ func TestSchemaV1Migrate(t *testing.T) {
 	if !ok || sl.MediaKind != "text" || sl.Theme != "plain" {
 		t.Fatalf("%v %v", ok, sl)
 	}
-	if s.setting("schema_version") != "8" {
+	if s.setting("schema_version") != "9" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if s.setting("active_collection") != "main" {
@@ -1789,7 +1790,7 @@ func TestSchemaPartialMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if s.setting("schema_version") != "8" {
+	if s.setting("schema_version") != "9" {
 		t.Fatal(s.setting("schema_version"))
 	}
 	if _, ok := s.getSlot("old"); !ok {
@@ -3665,5 +3666,155 @@ func TestLayerFind(t *testing.T) {
 	}
 	if strings.Contains(mustRead(t, "web/triggers/index.html"), "layer-find") {
 		t.Fatal("triggers layer find")
+	}
+}
+
+func TestSBFill(t *testing.T) {
+	var data map[string]any
+	if json.Unmarshal([]byte(`{"raider":{"name":"Ada"},"viewers":12}`), &data) != nil {
+		t.Fatal("json")
+	}
+	vars := sbFill("Twitch", "Raid", data)
+	if vars["user"] != "Ada" || vars["amount"] != "12" {
+		t.Fatal(vars)
+	}
+	if json.Unmarshal([]byte(`{"user":{"name":"Anon"},"anonymous":true,"bits":50,"text":"hi"}`), &data) != nil {
+		t.Fatal("json")
+	}
+	vars = sbFill("Twitch", "Cheer", data)
+	if _, ok := vars["user"]; ok || vars["amount"] != "50" || vars["message"] != "hi" {
+		t.Fatal(vars)
+	}
+	if json.Unmarshal([]byte(`{"user":{"name":"Bob"},"text":"yo","broadcaster":{"name":"Host"}}`), &data) != nil {
+		t.Fatal("json")
+	}
+	vars = sbFill("Twitch", "ChatMessage", data)
+	if vars["user"] != "Bob" || vars["message"] != "yo" || vars["tier"] != "" || vars["gifter"] != "" {
+		t.Fatal(vars)
+	}
+	if json.Unmarshal([]byte(`{"user":{"name":"Pat"},"amount":"$1.00","message":"thanks"}`), &data) != nil {
+		t.Fatal("json")
+	}
+	vars = sbFill("YouTube", "SuperChat", data)
+	if vars["user"] != "Pat" || vars["amount"] != "$1.00" || vars["message"] != "thanks" {
+		t.Fatal(vars)
+	}
+}
+
+func TestSBBindings(t *testing.T) {
+	s, ts := testSrv(t)
+	put := func(id, kind, parent string) {
+		t.Helper()
+		body := map[string]any{
+			"id": id, "label": id, "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+			"media_kind": kind, "text_template": "Hi {user}", "playback": "once", "volume": 100, "enabled": true,
+		}
+		if parent != "" {
+			body["parent_id"] = parent
+		}
+		res, b := doJSON(t, "PUT", ts+"/api/slots/"+id, body)
+		if res.StatusCode != 200 {
+			t.Fatal(id, res.StatusCode, string(b))
+		}
+	}
+	put("banner", "text", "")
+	put("box", "group", "")
+	put("kid", "text", "box")
+	res, b := doJSON(t, "POST", ts+"/api/slots/kid/sb", map[string]string{"source": "Twitch", "type": "Raid", "action": "fire"})
+	if res.StatusCode != 404 {
+		t.Fatal("member", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb", map[string]string{"source": "nope", "type": "Nope", "action": "fire"})
+	if res.StatusCode != 400 {
+		t.Fatal("unknown", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb", map[string]string{"source": "twitch", "type": "raid", "action": "fire", "reward_title": "nope"})
+	var row sbBinding
+	if res.StatusCode != 200 || json.Unmarshal(b, &row) != nil || row.Label != "Twitch · Raid" || row.Source != "Twitch" || row.Type != "Raid" || row.RewardTitle != "" || row.Action != "fire" {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	fireID := row.ID
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb", map[string]string{"source": "Twitch", "type": "Raid", "action": "fire"})
+	if res.StatusCode != 400 {
+		t.Fatal("dup", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb", map[string]string{"source": "Twitch", "type": "Raid", "action": "stop"})
+	if res.StatusCode != 200 || json.Unmarshal(b, &row) != nil || row.Action != "stop" {
+		t.Fatal("stop", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb", map[string]string{"source": "Twitch", "type": "RewardRedemption", "action": "fire"})
+	if res.StatusCode != 400 {
+		t.Fatal("title", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb", map[string]string{"source": "Twitch", "type": "RewardRedemption", "action": "fire", "reward_title": "Hydrate"})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb", map[string]string{"source": "Twitch", "type": "RewardRedemption", "action": "fire", "reward_title": "hydrate"})
+	if res.StatusCode != 400 {
+		t.Fatal("title dup", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/banner/sb/"+strconv.FormatInt(fireID, 10), map[string]string{"action": "stop"})
+	if res.StatusCode != 400 {
+		t.Fatal("put dup", res.StatusCode, string(b))
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	var bannerSB, kidHas bool
+	for _, raw := range st["slots"].([]any) {
+		sl := raw.(map[string]any)
+		if sl["id"] == "kid" {
+			_, kidHas = sl["streamerbot"]
+		}
+		if sl["id"] == "banner" {
+			bannerSB = len(sl["streamerbot"].([]any)) == 3
+		}
+	}
+	if !bannerSB || kidHas {
+		t.Fatal("state", bannerSB, kidHas)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/collections/main/duplicate", nil)
+	var dup Collection
+	if res.StatusCode != 200 || json.Unmarshal(b, &dup) != nil || dup.ID == "" || dup.ID == "main" {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if s.activeCollection() != "main" {
+		t.Fatal(s.activeCollection())
+	}
+	var nDup int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sb_bindings WHERE collection_id=?`, dup.ID).Scan(&nDup); err != nil || nDup != 3 {
+		t.Fatal("duplicate", nDup, err)
+	}
+	resGet, err := http.Get(ts + "/api/collections/main/export")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zipBytes, _ := io.ReadAll(resGet.Body)
+	resGet.Body.Close()
+	req, _ := http.NewRequest(http.MethodPost, ts+"/api/collections/import", bytes.NewReader(zipBytes))
+	resPost, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resPost.Body)
+	resPost.Body.Close()
+	var imported Collection
+	if resPost.StatusCode != 200 || json.Unmarshal(body, &imported) != nil {
+		t.Fatal(resPost.StatusCode, string(body))
+	}
+	if s.activeCollection() != "main" {
+		t.Fatal("import activated")
+	}
+	var nImp int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sb_bindings WHERE collection_id=? AND slot_id=? AND type=?`, imported.ID, "banner", "Raid").Scan(&nImp); err != nil || nImp != 2 {
+		t.Fatal("import", nImp, err)
+	}
+	res, b = doJSON(t, "DELETE", ts+"/api/slots/banner", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var left int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sb_bindings WHERE collection_id=? AND slot_id=?`, "main", "banner").Scan(&left); err != nil || left != 0 {
+		t.Fatal("delete", left, err)
 	}
 }

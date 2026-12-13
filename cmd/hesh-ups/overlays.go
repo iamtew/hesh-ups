@@ -631,6 +631,7 @@ func (s *Server) dropIfUnplaced(id string) bool {
 	if n > 0 {
 		return false
 	}
+	s.deleteSBSlot(s.activeCollection(), id)
 	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), id)
 	return true
 }
@@ -660,10 +661,12 @@ func (s *Server) deleteSlotAll(id string) {
 		for _, kid := range ids {
 			s.hide(kid, "delete")
 			_, _ = s.db.Exec(`DELETE FROM placements WHERE collection_id=? AND slot_id=?`, s.activeCollection(), kid)
+			s.deleteSBSlot(s.activeCollection(), kid)
 			_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), kid)
 		}
 	}
 	_, _ = s.db.Exec(`DELETE FROM placements WHERE collection_id=? AND slot_id=?`, s.activeCollection(), id)
+	s.deleteSBSlot(s.activeCollection(), id)
 	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), id)
 }
 
