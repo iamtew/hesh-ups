@@ -500,11 +500,11 @@ func (c *sbClient) spell(source, typ string) (string, string) {
 	}
 }
 
-func (c *sbClient) wanted() map[string][]string {
+func (c *sbClient) wanted() (map[string][]string, error) {
 	plats, _ := sbPlatformsNow(c.s.setting("sb_platforms"))
 	rows, err := c.s.db.Query(`SELECT source, type FROM sb_bindings WHERE collection_id=?`, c.s.activeCollection())
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer rows.Close()
 	out := map[string][]string{}
@@ -525,10 +525,13 @@ func (c *sbClient) wanted() map[string][]string {
 		seen[key] = true
 		out[cat] = append(out[cat], name)
 	}
-	if len(out) == 0 {
-		return nil
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
-	return out
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
 }
 
 func (c *sbClient) subCopy() map[string][]string {
@@ -576,7 +579,10 @@ func sbSameSub(a, b map[string][]string) bool {
 func (c *sbClient) subscribeFresh() error {
 	c.subMu.Lock()
 	defer c.subMu.Unlock()
-	next := c.wanted()
+	next, err := c.wanted()
+	if err != nil {
+		return err
+	}
 	if len(next) == 0 {
 		c.mu.Lock()
 		c.sub = nil
@@ -604,7 +610,10 @@ func (c *sbClient) resubscribe() {
 	}
 	gen := c.gen
 	c.mu.Unlock()
-	next := c.wanted()
+	next, err := c.wanted()
+	if err != nil {
+		return
+	}
 	prev := c.subCopy()
 	if sbSameSub(prev, next) || !c.liveGen(gen) {
 		return
@@ -653,9 +662,10 @@ func (c *sbClient) dispatch(source, typ string, data map[string]any) {
 	if plats[sbBucket(source)] != "1" {
 		return
 	}
+	col := c.s.activeCollection()
 	rows, err := c.s.db.Query(`SELECT id, slot_id, action, reward_title FROM sb_bindings
 		WHERE collection_id=? AND lower(source)=lower(?) AND lower(type)=lower(?)
-		ORDER BY slot_id, id`, c.s.activeCollection(), source, typ)
+		ORDER BY slot_id, id`, col, source, typ)
 	if err != nil {
 		return
 	}
@@ -681,14 +691,18 @@ func (c *sbClient) dispatch(source, typ string, data map[string]any) {
 			fires = append(fires, h)
 		}
 	}
+	// A short read would stop some slots and leave the rest up.
+	if rows.Err() != nil {
+		return
+	}
 	rows.Close()
 	reason := "sb:" + source + "." + typ
 	for _, h := range stops {
-		c.s.hide(h.slot, reason)
+		c.s.hideOn(col, h.slot, reason)
 	}
 	vars := sbFill(source, typ, data)
 	for _, h := range fires {
-		_, _, _, _ = c.s.fire(h.slot, vars, fireOpts{})
+		_, _, _, _ = c.s.fire(h.slot, vars, fireOpts{Collection: col})
 	}
 }
 

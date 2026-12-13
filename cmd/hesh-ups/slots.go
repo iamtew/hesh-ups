@@ -91,10 +91,11 @@ type slotLinks struct {
 }
 
 type fireOpts struct {
-	Vars   map[string]string
-	Dur    *int
-	Media  string
-	Volume *int
+	Vars       map[string]string
+	Dur        *int
+	Media      string
+	Volume     *int
+	Collection string // set by a binding; empty means the active collection
 }
 
 type Event struct {
@@ -179,7 +180,10 @@ func (s *Server) groupUnion(ctx context.Context, id string, vars map[string]stri
 }
 
 func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text string, code int, errKey, errMsg string) {
-	col := s.activeCollection()
+	col := opt.Collection
+	if col == "" {
+		col = s.activeCollection()
+	}
 	sl, ok := s.slotContent(id)
 	if !ok || !s.slotFireable(id) {
 		return "", 404, "unknown_slot", "unknown slot"
@@ -488,17 +492,27 @@ func (s *Server) finishStop(id string, seq int, reason string) {
 
 // hide is Stop: whatever take is up comes down.
 func (s *Server) hide(id string, reason string) {
-	s.hideIf(id, reason, 0, false)
+	s.hideIf(id, reason, 0, false, "")
+}
+
+// hideOn is a binding stop. The collection is the one the binding was read from,
+// checked under the same lock as the take, so a switch cannot drop the new set.
+func (s *Server) hideOn(col, id, reason string) {
+	s.hideIf(id, reason, 0, false, col)
 }
 
 // hideSeq is a duration timer or play-once ended. A retrigger that already
 // bumped seq stays up; Stop does not wait for an AfterFunc that has started.
 func (s *Server) hideSeq(id, reason string, seq int) {
-	s.hideIf(id, reason, seq, true)
+	s.hideIf(id, reason, seq, true, "")
 }
 
-func (s *Server) hideIf(id, reason string, seq int, match bool) {
+func (s *Server) hideIf(id, reason string, seq int, match bool, col string) {
 	s.mu.Lock()
+	if col != "" && s.activeCollection() != col {
+		s.mu.Unlock()
+		return
+	}
 	lv, ok := s.live[id]
 	if !ok || (match && lv.Seq != seq) {
 		s.mu.Unlock()
