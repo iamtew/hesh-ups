@@ -256,7 +256,11 @@
       if (gen !== loadGen) return;
       downBanner.hidden = true;
       stopAll = s.stop_all || "";
-      activeCol = (s.collection && s.collection.id) || "";
+      var nextCol = (s.collection && s.collection.id) || "";
+      // The picker was opened on the set that was on screen. A switch would
+      // attach the click to the other set's slot when the ids match.
+      if (activeCol && nextCol !== activeCol) closeSBEvent();
+      activeCol = nextCol;
       if (window.heshPaintCollection) window.heshPaintCollection(s);
       if (window.heshPaintObs) window.heshPaintObs(s);
       var rows = topSlots(s.slots);
