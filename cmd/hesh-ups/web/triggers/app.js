@@ -2,6 +2,7 @@
   window.heshStatus = setStatus;
   var statusTimer = 0;
   var stopAll = "";
+  var activeCol = "";
   var lastKey = "";
   var byId = {};
   var downBanner = document.getElementById("down-banner");
@@ -167,8 +168,14 @@
     return null;
   }
 
+  function withCollection(path) {
+    if (!activeCol) return path;
+    var join = path.indexOf("?") >= 0 ? "&" : "?";
+    return path + join + "collection=" + encodeURIComponent(activeCol);
+  }
+
   function sbWrite(path, method, body) {
-    return fetch(path, {
+    return fetch(withCollection(path), {
       method: method,
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
@@ -249,6 +256,7 @@
       if (gen !== loadGen) return;
       downBanner.hidden = true;
       stopAll = s.stop_all || "";
+      activeCol = (s.collection && s.collection.id) || "";
       if (window.heshPaintCollection) window.heshPaintCollection(s);
       if (window.heshPaintObs) window.heshPaintObs(s);
       var rows = topSlots(s.slots);
