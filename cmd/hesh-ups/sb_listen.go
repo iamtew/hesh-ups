@@ -209,7 +209,10 @@ func (c *sbClient) session(ctx context.Context) error {
 	// The library default is 32KiB and then it closes the socket. GetEvents and a
 	// viewer list are larger than that.
 	conn.SetReadLimit(1 << 20)
-	hello, err := sbRead(ctx, conn)
+	// A socket that never speaks must not stall reconnect until the next OK.
+	hctx, hcancel := context.WithTimeout(ctx, 5*time.Second)
+	hello, err := sbRead(hctx, conn)
+	hcancel()
 	if err != nil {
 		conn.Close(websocket.StatusNormalClosure, "")
 		return err
@@ -224,7 +227,9 @@ func (c *sbClient) session(ctx context.Context) error {
 			conn.Close(websocket.StatusNormalClosure, "")
 			return err
 		}
-		auth, err := sbRead(ctx, conn)
+		actx, acancel := context.WithTimeout(ctx, 5*time.Second)
+		auth, err := sbRead(actx, conn)
+		acancel()
 		if err != nil || auth.Status != "ok" {
 			conn.Close(websocket.StatusNormalClosure, "")
 			return errors.New("auth")
