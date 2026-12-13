@@ -28,6 +28,7 @@ type sbClient struct {
 	cancel  context.CancelFunc
 	kickCh  chan struct{}
 	wmu     sync.Mutex
+	subMu   sync.Mutex // subscribeFresh and resubscribe must not interleave
 	wait    map[string]chan sbMsg
 	events  map[string][]string
 	sub     map[string][]string
@@ -524,6 +525,8 @@ func sbSameSub(a, b map[string][]string) bool {
 }
 
 func (c *sbClient) subscribeFresh() error {
+	c.subMu.Lock()
+	defer c.subMu.Unlock()
 	next := c.wanted()
 	if len(next) == 0 {
 		c.mu.Lock()
@@ -543,6 +546,8 @@ func (c *sbClient) subscribeFresh() error {
 }
 
 func (c *sbClient) resubscribe() {
+	c.subMu.Lock()
+	defer c.subMu.Unlock()
 	c.mu.Lock()
 	if c.stubbed || !c.online || c.conn == nil {
 		c.mu.Unlock()
