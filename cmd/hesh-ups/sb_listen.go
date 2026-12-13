@@ -679,7 +679,15 @@ var sbGroupLabel = map[string]string{
 func (c *sbClient) eventsCopy() map[string][]string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return sbCloneSub(c.events)
+	if c.events == nil {
+		return nil
+	}
+	// Empty and nil are different. Nil means not connected. Empty means this instance reported nothing.
+	out := sbCloneSub(c.events)
+	if out == nil {
+		out = map[string][]string{}
+	}
+	return out
 }
 
 func (s *Server) sbPicker() map[string]any {
