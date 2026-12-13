@@ -622,6 +622,10 @@ func (c *sbClient) resubscribe() {
 	c.mu.Unlock()
 	next, err := c.wanted()
 	if err != nil {
+		// The row is already saved. Keeping the old set would never hear it.
+		if c.liveGen(gen) {
+			c.kick()
+		}
 		return
 	}
 	prev := c.subCopy()
