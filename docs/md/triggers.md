@@ -14,11 +14,14 @@ This is the list of every top-level slot in the collection that is on. A group i
 | **Fire all** | Asks first, then fires every slot that is turned on, with Ada. |
 | **Stop all** | Clears everything. Two buttons, not one toggle. No Update all. |
 | **Streamer.bot import** | The operator path. Opens a panel. **General pack** is Fire, Update, Stop, and Stop all. **This slot** bakes in that id (the same list as this page). Then **Copy Streamer.bot import** or **Save Streamer.bot import**. Save writes a `.sb` to drag onto Streamer.bot Import. See [Streamer.bot](streamerbot.md). |
+| **Add Streamer.bot event** | Under the row. Opens a list: **Find**, then **On a slot** when this collection already uses that event, then one group per switch that is on. Alerts first, then **More**. Adding starts on **Fire**. A channel reward asks **Reward title** and does not add when the title is empty. |
 | **Copy fire URL** / **Copy update URL** / **Copy stop URL** | Fallback for Stream Deck, Mix It Up, or if Import fails. Fire is the link icon marked **F**. Stop is the same icon marked **S**. If you set a token in Settings, the link already includes it. Fire and update include a sample for each `{name}` in the text (a group includes its members): `user` is Ada, `amount` is 500, `message` is hello-there, and any other name is a stable two-word sample. Replace those with what the bot should send. Stop does not include them. The Fire button still uses Ada only. If the slot has a YouTube URL or ID, the paste includes `playlist` or `yt`, and does not also fill the words that fetch provides. |
 
 Paste **Copy fire URL** and **Copy stop URL** as two Stream Deck actions, or if Import fails. There is no extra banner path.
 
 A green mark means that slot is on stream. Slots with the eye off stay on the list, dimmed, and will not show.
+
+Under **Fire**, **Update**, and **Stop**, each Streamer.bot event on that slot is one line when its switch is on. The line shows the name, **Fire** and **Stop** (both stay; the one in use is marked), the reward title when there is one, and **Trash**. **Fire all**, the row buttons, and **Fire again** do not use these lines. Settings → **Streamer.bot** is the same host, port, password, and six switches as Composer. Unticking a platform hides those lines and stops new ones. The saved lines stay.
 
 Group members are not their own rows. Fire the group.
 

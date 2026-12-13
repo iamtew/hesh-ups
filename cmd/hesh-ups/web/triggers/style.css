@@ -125,6 +125,19 @@ body.admin button:focus-visible {
   color: #111; background: var(--accent2); border-color: var(--accent2);
 }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.sb-lines { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.sb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.sb-line .sel { border-color: var(--accent); color: var(--accent); }
+#sb-pick { padding: 24px; }
+#sb-pick-panel {
+  width: 100%; max-width: 420px; max-height: 80vh; overflow: auto;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 12px 40px #000a;
+}
+#sb-pick-list { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+#sb-pick-list button { justify-content: flex-start; }
+#sb-pick-list details { display: flex; flex-direction: column; gap: 6px; }
+#sb-pick-list summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 .acts .icon-btn { padding: 6px 8px; }
 body.admin .btn-fire {
   color: var(--accent); border-color: var(--accent);

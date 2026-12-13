@@ -27,6 +27,9 @@
             <button type="button" data-set="obs" class="sel">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-video"></use></svg> OBS
             </button>
+            <button type="button" data-set="sb">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-world"></use></svg> Streamer.bot
+            </button>
             <button type="button" data-set="app">
               <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-settings"></use></svg> App
             </button>
@@ -67,6 +70,19 @@
                 </button>
               </div>
               <p id="obs-msg" class="settings-hint"></p>
+            </section>
+            <section id="set-sb" hidden>
+              <p class="settings-hint">The app dials Streamer.bot in the background. An empty password is fine.</p>
+              <label>Host <input id="sb-host" type="text" autocomplete="off" spellcheck="false" /></label>
+              <label>Port <input id="sb-port" type="number" min="1" max="65535" step="1" /></label>
+              <label>Password <input id="sb-pass" type="password" autocomplete="off" spellcheck="false" /></label>
+              <p id="sb-status" class="settings-hint">Disconnected</p>
+              <label><input type="checkbox" id="sb-twitch" /> Twitch</label>
+              <label><input type="checkbox" id="sb-youtube" /> YouTube</label>
+              <label><input type="checkbox" id="sb-kick" /> Kick</label>
+              <label><input type="checkbox" id="sb-tips" /> Tips</label>
+              <label><input type="checkbox" id="sb-hardware" /> Hardware</label>
+              <label><input type="checkbox" id="sb-other" /> Other</label>
             </section>
             <section id="set-app" hidden>
               <label><input type="checkbox" id="autostart" /> Run at login</label>

@@ -2,7 +2,7 @@
 
 Streamer.bot is the brain. Hesh Ups writes a Streamer.bot **Import** for you. You do not Export from Streamer.bot, and you do not edit `data/actions.json`. The actions are **Fetch URL** (GET). Do not use **Open URL** — that opens a browser.
 
-This is only on **Triggers**. It is not in Settings (that is OBS and App). It is not in Composer. It is not on each Triggers row.
+**Import** is only on **Triggers**. It is not in Composer. Settings → **Streamer.bot** on Composer and Triggers is the connection: host, port, password, and the switches **Twitch**, **YouTube**, **Kick**, **Tips**, **Hardware**, and **Other**. The app dials Streamer.bot and can Fire or Stop a slot when an event arrives. A Fetch URL on that same event still fires. The second show starts the slot over. The app does not drop one of them.
 
 **Save Streamer.bot import** is the reliable path. **Copy Streamer.bot import** is the same string for a small pack.
 
@@ -36,3 +36,9 @@ Bits and donate: Set Argument `amount` from `%bits%` (or the field your platform
 **This slot** (`hesh-ups-{id}.sb`): Fire / Update / Stop for that id. Query keys are only the `{placeholders}` in that slot’s text (a group includes members). A leftover `%name%` that Streamer.bot did not fill is dropped by Hesh Ups so the overlay never paints `%user%`.
 
 No C#, no commands, no auto-run. Fetch URL Variable Name is filled; parse JSON can stay off.
+
+## Events
+
+On a Triggers row, **Add Streamer.bot event** picks an event. **Fire** shows the slot. **Stop** takes it down. Both stay on the line. A channel reward needs the reward’s name. Chat, whispers, and the rest of **More** fill `{user}`, `{amount}`, and `{message}` from the first field that has them.
+
+The app only listens. It does not send chat, run a Streamer.bot action, or replace the Fetch URL import.

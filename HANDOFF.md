@@ -274,7 +274,7 @@ Rejected. Do not bring these back:
 
 ## Streamer.bot events
 
-Not started. One item. Do not split More, the generic fill, or the platform filter into a follow-up.
+Shipped.
 
 Hesh Ups dials Streamer.bot’s WebSocket server from the tray process and dispatches matching events into the existing `fire` and `hide`. Streamer.bot stays the brain for rules (minimum viewers, queues, cooldowns). This path is the straight case: this event, this slot, Fire or Stop. The Fetch URL import is unchanged.
 

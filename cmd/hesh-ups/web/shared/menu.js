@@ -488,6 +488,8 @@
       b.classList.toggle("sel", b.dataset.set === name);
     });
     document.getElementById("set-obs").hidden = name !== "obs";
+    var sbPage = document.getElementById("set-sb");
+    if (sbPage) sbPage.hidden = name !== "sb";
     document.getElementById("set-app").hidden = name !== "app";
     var emotes = document.getElementById("set-emotes");
     if (emotes) emotes.hidden = name !== "emotes";
@@ -609,6 +611,8 @@
         else text.textContent = "OBS connected";
       }
     }
+    var sbSt = document.getElementById("sb-status");
+    if (sbSt) sbSt.textContent = (s && s.streamerbot && s.streamerbot.connected) ? "Connected" : "Disconnected";
     if (s && s.overlays) obsOverlays = s.overlays;
     var settings = document.getElementById("settings-overlay");
     if (settings && !settings.hidden) paintObsLock(obs, col);
@@ -646,10 +650,47 @@
     });
   }
 
+  var sbSwitch = ["twitch", "youtube", "kick", "tips", "hardware", "other"];
+
+  // Empty sb_platforms is the unsaved default: Twitch, YouTube, and Kick on.
+  function paintSBPlatforms(raw) {
+    var on = { twitch: true, youtube: true, kick: true, tips: false, hardware: false, other: false };
+    if (raw) {
+      try {
+        var got = JSON.parse(raw);
+        var known = false;
+        sbSwitch.forEach(function (k) {
+          if (got[k] === "1" || got[k] === "0") { on[k] = got[k] === "1"; known = true; }
+        });
+        if (!known) on = { twitch: true, youtube: true, kick: true, tips: false, hardware: false, other: false };
+      } catch (e) {}
+    }
+    sbSwitch.forEach(function (k) {
+      var el = document.getElementById("sb-" + k);
+      if (el) el.checked = !!on[k];
+    });
+  }
+
+  function sbPlatformsPayload() {
+    var body = {};
+    sbSwitch.forEach(function (k) {
+      var el = document.getElementById("sb-" + k);
+      body[k] = el && el.checked ? "1" : "0";
+    });
+    return JSON.stringify(body);
+  }
+
   function fillSettings(kv) {
     document.getElementById("obs-host").value = kv.obs_host || "";
     document.getElementById("obs-port").value = kv.obs_port || "";
     document.getElementById("obs-pass").value = kv.obs_password || "";
+    var sbHost = document.getElementById("sb-host");
+    if (sbHost) {
+      sbHost.value = kv.sb_host || "";
+      document.getElementById("sb-port").value = kv.sb_port || "";
+      document.getElementById("sb-pass").value = kv.sb_password || "";
+      paintSBPlatforms(kv.sb_platforms || "");
+    }
     document.getElementById("obs-attach").value = kv.obs_attach_scenes || "";
     document.getElementById("obs-stack").value = kv.obs_stack === "back" ? "back" : "front";
     document.getElementById("autostart").checked = kv.autostart === "1";
@@ -691,6 +732,10 @@
       obs_host: document.getElementById("obs-host").value,
       obs_port: document.getElementById("obs-port").value,
       obs_password: document.getElementById("obs-pass").value,
+      sb_host: document.getElementById("sb-host").value,
+      sb_port: document.getElementById("sb-port").value,
+      sb_password: document.getElementById("sb-pass").value,
+      sb_platforms: sbPlatformsPayload(),
       obs_attach_scenes: attachScenesJSON(),
       obs_stack: document.getElementById("obs-stack").value === "back" ? "back" : "front",
       autostart: document.getElementById("autostart").checked ? "1" : "0",

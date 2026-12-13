@@ -4182,3 +4182,35 @@ func TestSBPicker(t *testing.T) {
 		t.Fatal(seen, twitchAlerts, twitchMore)
 	}
 }
+
+func TestSBPages(t *testing.T) {
+	switches := []string{"Twitch", "YouTube", "Kick", "Tips", "Hardware", "Other"}
+	for _, page := range []string{"web/composer/index.html", "web/triggers/index.html"} {
+		html := mustRead(t, page)
+		if !strings.Contains(html, `id="set-sb"`) || !strings.Contains(html, "Streamer.bot") {
+			t.Fatal(page, "settings")
+		}
+		for _, word := range switches {
+			if !strings.Contains(html, word) {
+				t.Fatal(page, word)
+			}
+		}
+	}
+	js := mustRead(t, "web/triggers/app.js")
+	for _, word := range []string{"Add Streamer.bot event", "Find", "More", "On a slot", "Fire", "Stop", "Reward title"} {
+		if !strings.Contains(js, word) {
+			t.Fatal(word)
+		}
+	}
+	if !strings.Contains(js, "!sbShown(b)") {
+		t.Fatal("a platform that is off still paints the line")
+	}
+	comp := mustRead(t, "web/composer/app.js")
+	if strings.Contains(comp, "Add Streamer.bot event") || strings.Contains(comp, "/api/streamerbot/events") {
+		t.Fatal("composer has the picker")
+	}
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, "sb_platforms") || !strings.Contains(menu, "sb_host") {
+		t.Fatal("settings payload")
+	}
+}

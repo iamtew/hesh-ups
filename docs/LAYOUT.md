@@ -178,6 +178,8 @@ cmd/hesh-ups/
   http.go                 # split when a file earns the name
   db.go
   obs.go
+  sb_listen.go            # Streamer.bot websocket: subscribe, fire, hide
+  sb_catalog.go           # shipped events, fill, binding rows
   tray.go
   hub.go
   slots.go

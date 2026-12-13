@@ -92,10 +92,104 @@
     return s.enabled !== false && s.enabled !== 0 && s.enabled !== "0";
   }
 
+  var sbPlatforms = { twitch: "1", youtube: "1", kick: "1", tips: "0", hardware: "0", other: "0" };
+  var sbTips = { streamlabs: 1, streamelements: 1, kofi: 1, tipeeestream: 1, patreon: 1, donordrive: 1, fourthwall: 1, throne: 1, pally: 1, pallygg: 1, treatstream: 1, shopify: 1 };
+  var sbHardware = { elgato: 1, midi: 1, vtubestudio: 1, voicemod: 1, pulsoid: 1, hyperate: 1, obsbot: 1, meldstudio: 1, meld: 1 };
+
+  function sbBucket(source) {
+    var s = String(source || "").trim().toLowerCase();
+    if (s === "twitch" || s === "youtube" || s === "kick") return s;
+    if (sbTips[s]) return "tips";
+    if (sbHardware[s]) return "hardware";
+    return "other";
+  }
+
+  // A platform that is off stays in state and is not painted.
+  function sbShown(b) {
+    return sbPlatforms[sbBucket(b.source)] !== "0";
+  }
+
   function layoutKey(rows) {
     return rows.map(function (s) {
-      return [s.id, s.label || "", s.media_kind || "", isOn(s) ? "1" : "0"].join("\t");
+      var binds = (s.streamerbot || []).map(function (b) {
+        return [b.id, b.action, b.reward_title || "", sbShown(b) ? "1" : "0"].join(":");
+      }).join(",");
+      return [s.id, s.label || "", s.media_kind || "", isOn(s) ? "1" : "0", binds].join("\t");
     }).join("\n");
+  }
+
+  function sbAct(act, word, on) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("data-act", act);
+    btn.textContent = word;
+    if (on) btn.className = "sel";
+    return btn;
+  }
+
+  function sbLines(s) {
+    var box = document.createElement("div");
+    box.className = "sb-lines";
+    (s.streamerbot || []).forEach(function (b) {
+      if (!sbShown(b)) return;
+      var line = document.createElement("div");
+      line.className = "sb-line";
+      line.dataset.bind = String(b.id);
+      var lab = document.createElement("span");
+      lab.textContent = (b.label || (b.source + " · " + b.type)) + (b.reward_title ? " " + b.reward_title : "");
+      line.appendChild(lab);
+      line.appendChild(sbAct("sb-fire", "Fire", b.action === "fire"));
+      line.appendChild(sbAct("sb-stop", "Stop", b.action === "stop"));
+      var trash = document.createElement("button");
+      trash.type = "button";
+      trash.className = "icon-btn";
+      trash.setAttribute("data-act", "sb-trash");
+      trash.setAttribute("aria-label", "Trash");
+      trash.innerHTML = icon("trash");
+      line.appendChild(trash);
+      box.appendChild(line);
+    });
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "icon-btn";
+    add.setAttribute("data-act", "sb-add");
+    add.setAttribute("aria-label", "Add Streamer.bot event");
+    add.innerHTML = icon("plus");
+    box.appendChild(add);
+    return box;
+  }
+
+  function sbBinding(slotId, bindId) {
+    var rows = (byId[slotId] && byId[slotId].streamerbot) || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].id) === String(bindId)) return rows[i];
+    }
+    return null;
+  }
+
+  function sbWrite(path, method, body) {
+    return fetch(path, {
+      method: method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      if (!r.ok) return errMsg(r).then(function (m) { fail(m); });
+      return load();
+    }).catch(function () { fail("Streamer.bot event failed"); });
+  }
+
+  function sbLineAct(slotId, bindId, act) {
+    var path = "/api/slots/" + encodeURIComponent(slotId) + "/sb/" + encodeURIComponent(bindId);
+    if (act === "sb-trash") {
+      sbWrite(path, "DELETE");
+      return;
+    }
+    var bind = sbBinding(slotId, bindId);
+    if (!bind) return;
+    sbWrite(path, "PUT", {
+      action: act === "sb-fire" ? "fire" : "stop",
+      reward_title: bind.reward_title || "",
+    });
   }
 
   function paintLive(rows) {
@@ -131,6 +225,7 @@
       row.querySelector(".label").textContent = s.label || s.id;
       row.querySelector(".id").textContent = s.id;
       if (!on) row.title = "Disabled — fire is 404 until the composer eye is on";
+      row.appendChild(sbLines(s));
       list.appendChild(row);
     });
   }
@@ -148,7 +243,8 @@
       byId = {};
       rows.forEach(function (row) { byId[row.id] = row; });
       paintSBSlots(rows);
-      var key = ((s.collection && s.collection.id) || "") + "\n" + layoutKey(rows);
+      if (s.streamerbot && s.streamerbot.platforms) sbPlatforms = s.streamerbot.platforms;
+      var key = ((s.collection && s.collection.id) || "") + "\n" + JSON.stringify(sbPlatforms) + "\n" + layoutKey(rows);
       if (key !== lastKey) {
         lastKey = key;
         render(rows);
@@ -263,6 +359,13 @@
     if (!row) return;
     var id = row.dataset.id;
     var act = btn.getAttribute("data-act");
+    if (act === "sb-add") { openSBEvent(id); return; }
+    if (act === "sb-trash" || act === "sb-fire" || act === "sb-stop") {
+      var line = btn.closest(".sb-line");
+      if (!line) return;
+      sbLineAct(id, line.dataset.bind, act);
+      return;
+    }
     if (act === "fire") {
       var fire = linksOf(id);
       if (!fire || !fire.fire) { fail("Fire failed"); return; }
@@ -369,7 +472,9 @@
     if (e.target === sbOverlay) closeSB();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !sbOverlay.hidden) closeSB();
+    if (e.key !== "Escape") return;
+    if (sbEventOverlay && !sbEventOverlay.hidden) { sbEventOverlay.hidden = true; return; }
+    if (!sbOverlay.hidden) closeSB();
   });
   document.getElementById("sb-copy").addEventListener("click", function () {
     var pick = sbPick();
@@ -412,6 +517,102 @@
       return load();
     }).catch(function () { fail("Stop all failed"); });
   });
+
+  var sbEventSlot = "";
+  var sbEventBody = null;
+  var sbEventOverlay = document.createElement("div");
+  sbEventOverlay.id = "sb-pick";
+  sbEventOverlay.className = "blur-overlay";
+  sbEventOverlay.hidden = true;
+  sbEventOverlay.innerHTML =
+    '<div id="sb-pick-panel" role="dialog" aria-modal="true" aria-labelledby="sb-pick-title">' +
+    '<div class="settings-head"><span id="sb-pick-title">Add Streamer.bot event</span>' +
+    '<button type="button" id="sb-pick-x" aria-label="Close">' + icon("x") + "</button></div>" +
+    '<div class="sb-body"><label>Find <input id="sb-find" type="text" autocomplete="off" spellcheck="false" /></label>' +
+    '<div id="sb-pick-list"></div></div></div>';
+  document.body.appendChild(sbEventOverlay);
+
+  function sbHit(label, q) {
+    return !q || String(label || "").toLowerCase().indexOf(q) >= 0;
+  }
+
+  function sbEventButton(item) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = item.label || (item.source + " · " + item.type);
+    btn.addEventListener("click", function () { addSBEvent(item); });
+    return btn;
+  }
+
+  function paintSBEvents() {
+    var listEl = document.getElementById("sb-pick-list");
+    var find = document.getElementById("sb-find");
+    if (!listEl || !sbEventBody) return;
+    var q = find ? find.value.trim().toLowerCase() : "";
+    listEl.innerHTML = "";
+    var onSlot = (sbEventBody.on_slot || []).filter(function (item) { return sbHit(item.label, q); });
+    if (onSlot.length) {
+      var head = document.createElement("p");
+      head.className = "settings-hint";
+      head.textContent = "On a slot";
+      listEl.appendChild(head);
+      onSlot.forEach(function (item) { listEl.appendChild(sbEventButton(item)); });
+    }
+    (sbEventBody.groups || []).forEach(function (g) {
+      var alerts = (g.alerts || []).filter(function (item) { return sbHit(item.label, q); });
+      var more = (g.more || []).filter(function (item) { return sbHit(item.label, q); });
+      if (!alerts.length && !more.length) return;
+      var title = document.createElement("p");
+      title.className = "settings-hint";
+      title.textContent = g.label || "";
+      listEl.appendChild(title);
+      alerts.forEach(function (item) { listEl.appendChild(sbEventButton(item)); });
+      if (!more.length) return;
+      var box = document.createElement("details");
+      var sum = document.createElement("summary");
+      sum.textContent = "More";
+      box.appendChild(sum);
+      more.forEach(function (item) { box.appendChild(sbEventButton(item)); });
+      listEl.appendChild(box);
+    });
+  }
+
+  function postSBEvent(item, title) {
+    sbEventOverlay.hidden = true;
+    sbWrite("/api/slots/" + encodeURIComponent(sbEventSlot) + "/sb", "POST", {
+      source: item.source,
+      type: item.type,
+      action: "fire",
+      reward_title: title || "",
+    });
+  }
+
+  function addSBEvent(item) {
+    if (!item.reward) { postSBEvent(item, ""); return; }
+    window.heshAsk({ title: "Reward title", field: true, ok: "Add" }).then(function (v) {
+      if (v == null || !String(v).trim()) return;
+      postSBEvent(item, String(v).trim());
+    });
+  }
+
+  function openSBEvent(slotId) {
+    sbEventSlot = slotId;
+    fetch("/api/streamerbot/events").then(function (r) {
+      if (!r.ok) throw new Error("events");
+      return r.json();
+    }).then(function (body) {
+      sbEventBody = body;
+      var find = document.getElementById("sb-find");
+      if (find) find.value = "";
+      paintSBEvents();
+      sbEventOverlay.hidden = false;
+      if (find) find.focus();
+    }).catch(function () { fail("Streamer.bot events failed"); });
+  }
+
+  document.getElementById("sb-pick-x").addEventListener("click", function () { sbEventOverlay.hidden = true; });
+  sbEventOverlay.addEventListener("click", function (e) { if (e.target === sbEventOverlay) sbEventOverlay.hidden = true; });
+  document.getElementById("sb-find").addEventListener("input", paintSBEvents);
 
   fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
     if (window.heshFillSettings) window.heshFillSettings(kv);
