@@ -455,3 +455,31 @@ Rejected. Do not bring these back:
 - A picker in Composer.
 - A binding control whose label flips between Fire and Stop.
 - Copying the whole public event index into the repo.
+
+---
+
+## Dev data dir
+
+Decided. Not built.
+
+`just run` in `Justfile` is `go run ./cmd/hesh-ups` and does not set a database path. `run()` in `cmd/hesh-ups/main.go` uses `%APPDATA%\hesh-ups\hesh-ups.sqlite` when `HESH_UPS_DB` is empty. `NewServer` sets `dataDir` to the directory of that file (`http.go`). `setupFileLog` (`log.go`) writes `hesh-ups.log` there. `openDB` (`db.go`) creates the parent. `media/`, `themes/`, and `emotes/` are created next to the DB. Tray **Open data folder** opens `s.dataDir` (`tray.go`). WebView folders are `wv-composer`, `wv-triggers`, and `wv-overlay` under that same directory. The shipped default is the SPEC Defaults table. `go test` passes a temp file into `NewServer` and never reads `HESH_UPS_DB`.
+
+**`just run` uses `%LOCALAPPDATA%\hesh-ups-dev`. The installed app keeps `%APPDATA%\hesh-ups`.**
+
+- The `run` recipe sets `HESH_UPS_DB` to `%LOCALAPPDATA%\hesh-ups-dev\hesh-ups.sqlite`, then `go run ./cmd/hesh-ups`. First start creates that folder and a new database. Do not copy `%APPDATA%\hesh-ups` into it.
+- Leave `run()` as it is. Empty `HESH_UPS_DB` is still the production folder. Start Menu, zip, MSI, and `dist/hesh-ups.exe` must not set the env. No new flag, no new env name.
+- Log, media, themes, emotes, and the WebView folders already follow the database directory. **Open data folder** already opens that directory, so under `just run` it opens the dev one. Do not hardcode AppData into that menu item.
+- Port stays `18745`. One listener. Quit the installed app before `just run`, and quit `just run` before the installed app. Do not bind another port. Do not set `HESH_UPS_HTTP`.
+- `AGENTS.md` still says a live check must not set `HESH_UPS_DB` and must not `just run` to fill the desk. That rule is for Clankers checking the tray already on `http://127.0.0.1:18745`. It is not a reason to strip the env out of the recipe.
+
+**Files:** `Justfile` (`run`), `docs/SPEC.md` (Defaults: `just run` sets the override; shipped DB row stays), `README.md` (Build, one line on `just run`). Not `cmd/hesh-ups/main.go`. Not `docs/md/running.md`. Not `AGENTS.md`.
+
+**Tests:** `just test` (`go vet ./...`, `go test ./...`). No new assertion. `api_test.go` keeps building `NewServer` with a temp file. Do not call `run()`, do not exec the exe, and do not open `%LOCALAPPDATA%\hesh-ups-dev` from a test.
+
+Rejected. Do not bring these back:
+
+- A `dev-data` folder in the repo. This tree is under OneDrive, and SQLite there locks and corrupts.
+- `%APPDATA%\hesh-ups-dev`.
+- Copying or migrating the production database, media, or themes into the dev directory.
+- A second recipe that leaves plain `just run` on production data.
+- A second port for development.
