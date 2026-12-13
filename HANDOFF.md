@@ -269,3 +269,168 @@ Rejected. Do not bring these back:
 - Stopping text, image, gif, confetti, or emote.
 - On by default.
 - One-slot-at-a-time for every kind.
+
+---
+
+## Streamer.bot events
+
+Not started. One item. Do not split More, the generic fill, or the platform filter into a follow-up.
+
+Hesh Ups dials Streamer.bot’s WebSocket server from the tray process and dispatches matching events into the existing `fire` and `hide`. Streamer.bot stays the brain for rules (minimum viewers, queues, cooldowns). This path is the straight case: this event, this slot, Fire or Stop. The Fetch URL import is unchanged.
+
+No `@streamerbot/client`. No npm. Same `github.com/coder/websocket` as OBS. The listener lives in the process, so it keeps running while Composer and Triggers are closed.
+
+### Connection
+
+Settings → **Streamer.bot**, on Composer and Triggers, same nav pattern as OBS. Both **OK** buttons send the keys. **Cancel** discards.
+
+| key | default | meaning |
+| --- | --- | --- |
+| `sb_host` | `127.0.0.1` | |
+| `sb_port` | `8080` | |
+| `sb_password` | empty | cleartext, same as `obs_password`. Empty is valid |
+| `sb_platforms` | empty | JSON object of switches. Empty means not saved yet |
+
+Switches, those words: **Twitch**, **YouTube**, **Kick**, **Tips**, **Hardware**, **Other**. Tips is Streamlabs, StreamElements, Ko-fi, Tipeee, Patreon, DonorDrive, Fourthwall, Throne, Pally, Treat Stream, Shopify. Hardware is Elgato, MIDI, VTube, Voicemod, Pulsoid, HypeRate, Obsbot, Meld. Other is everything else that is not those three platforms (OBS, Stream Deck, commands, files, speech, quotes, crowd control, system).
+
+While `sb_platforms` is empty, behave as Twitch, YouTube, and Kick on, and Tips, Hardware, and Other off. Do not persist that. On the first successful `GetBroadcaster`, if the key is still empty, persist the connected ones among Twitch, YouTube, and Kick. If none of those three are connected, persist those three on. Tips, Hardware, and Other stay off. A later `GetBroadcaster` must not overwrite a non-empty value. **OK** writes the six switches even when the Meat Bag changed nothing, and that counts as saved.
+
+Host, port, or password on **OK** reconnects, same kick as `obs_host` / `obs_port` / `obs_password`. A platform change resubscribes. Backoff matches OBS: 1s, 2s, 5s, cap 15s.
+
+Hello with no `authentication` object: do not send Authenticate. Hello with a challenge: `secret = base64(sha256(password + salt))`, then `authentication = base64(sha256(secret + challenge))`, UTF-8, salt and challenge as Hello sent them. Wrong password stays disconnected. Do not send `DoAction`, `SendMessage`, credits, or `GetActiveViewers`. Send `GetEvents`, `GetBroadcaster`, `Subscribe`, and `UnSubscribe` only.
+
+Subscribe the union of bindings on the **active collection** whose platform switch is on. No bindings, or all of them paused: do not send a wildcard. Resubscribe after reconnect, after **OK**, after a binding change, and after `activateCollection`. Category spelling follows the keys the last `GetEvents` returned (`twitch` vs `Twitch`). If that list has not arrived, use the Subscribe examples (`Twitch`, `YouTube`, `Kick`).
+
+Tray item under the OBS line, disabled, same as OBS. Titles `Streamer.bot: connected` and `Streamer.bot: disconnected`. Health gains `"streamerbot": true|false` next to `"obs"`. `/api/state` gains `streamerbot: {connected}`.
+
+Drop does not Stop live slots.
+
+### Bindings
+
+A slot may have several. Each one is an event plus **Fire** or **Stop**. Sub, ReSub, and Gift Sub can share one graphic. A second slot can use the same event.
+
+Schema 9. New table `sb_bindings` (`id` integer primary key, `collection_id`, `slot_id`, `source`, `type`, `action` `fire|stop`, `reward_title` text default `''`). Newer than 9 refuses to start. Deleting a slot or a collection deletes its rows. `duplicateCollection` copies them onto the new collection and does not activate. Export and import carry them on the collection pack. Import still does not activate, so it does not change the live subscription.
+
+Top-level fireable slots only, groups included. A member is `404` `unknown_slot`.
+
+Reward redemptions (`Twitch.RewardRedemption`, `Twitch.AutomaticRewardRedemption`, `Kick.RewardRedemption`) store **Reward title** on that binding. Empty title is `400`. Match is trimmed, case-insensitive, exact against `data.reward.title`. "Hydrate" does not match "Hydrate me". Two redemptions on one slot need two bindings.
+
+Same slot, source, type, action, and reward title again is `400`. The same event may still exist once as Fire and once as Stop.
+
+Routes, product rules in Go:
+
+- `POST /api/slots/{id}/sb` JSON `source`, `type`, `action`, `reward_title` → the row.
+- `PUT /api/slots/{id}/sb/{bindingId}` changes `action` and `reward_title`.
+- `DELETE /api/slots/{id}/sb/{bindingId}` removes that binding, not the slot.
+
+Unknown event (not in the shipped catalog, and not in the last `GetEvents`) is `400`. A catalog event is allowed while disconnected.
+
+`/api/state` slots include `streamerbot`: `[{id, source, type, action, reward_title, label}]` for the active collection. `label` is the catalog label (`Twitch · Raid`). Members omit it.
+
+Dispatch calls `fire` or `hide` in process. Do not HTTP-loopback to `/api/popup`. The URL token is not checked. `fire` already rejects a disabled slot. A failed fire does not retry and does not write a `show` row. `hide` on a slot that is not up is the no-op it already is. Stop’s `detail` is `sb:` plus source and type (`sb:Twitch.Raid`).
+
+`isTest` Fires and Stops. `isFromSharedChatGuest` Fires and Stops. No minimum viewers, bits, months, or cost. No cooldown.
+
+A platform switch that is off does not delete bindings and does not dispatch them. The Triggers line stays, dimmed, with no extra word.
+
+A Fetch URL action on the same event still Fires too. The second show restarts the slot. Say that in `docs/md/streamerbot.md`. Do not try to dedupe.
+
+### What an event fills
+
+Mapped alerts use this table. Other keys are not filled. `{user}` empty when the name is missing. Amounts are base-10 integers. Run `leftoverPlaceholder` before `fire`, same as Fetch URL.
+
+| Event | user | amount | message | also |
+| --- | --- | --- | --- | --- |
+| Twitch.Raid | `raider.name` | `viewers` | | |
+| Twitch.Follow | `user.name` | | | |
+| Twitch.Sub | `user.name` | `durationMonths` | | `tier` = `subTier` |
+| Twitch.ReSub | `user.name` | `cumulativeMonths` | resub text | `tier` = `subTier` |
+| Twitch.GiftSub | recipient `user.name` | `1` | | `gifter` = gifter display name, `tier` = `subTier` |
+| Twitch.GiftBomb | gifter `user.name` | `total` | | `tier` = `subTier` |
+| Twitch.Cheer | `user.name`, empty when `anonymous` | `bits` | `text` | |
+| Twitch.RewardRedemption | `user.name` | `reward.cost` | `userInput` | title match |
+| Twitch.AutomaticRewardRedemption | `user.name` | `reward.cost` | `userInput` | title match |
+| YouTube.SuperChat | author display name | amount | comment | |
+| YouTube.SuperSticker | author display name | amount | | |
+| YouTube.NewSponsor | author display name | | | |
+| YouTube.MembershipGift | gifter display name | count | | |
+| YouTube.GiftMembershipReceived | recipient display name | | | `gifter` |
+| YouTube.NewSubscriber | author display name | | | |
+| Kick.Follow | `user.name` | | | |
+| Kick.Subscription | `user.name` | months | | |
+| Kick.Resubscription | `user.name` | months | text | |
+| Kick.GiftSubscription | recipient | `1` | | `gifter` |
+| Kick.MassGiftSubscription | gifter | count | | |
+| Kick.RewardRedemption | `user.name` | cost | user input | title match |
+
+Pin the real JSON keys from the Streamer.bot schema in `sb_catalog.go`. A wrong key is a catalog fix, not a second mapper. There is no `Kick.Raid` in that schema. Do not invent one.
+
+Every other event, including chat messages, whispers, present viewers, and goals, is **More**. Generic fill, first hit wins:
+
+- user: `data.user.name`, else `data.user.displayName`, else `data.raider.name`, else `data.sender.name`, else empty. Never `broadcaster`.
+- amount: `viewers`, `bits`, `total`, `cumulativeMonths`, `durationMonths`, `reward.cost`, `cost`, `amount`.
+- message: `userInput`, `text`, `message`, `comment`, `systemMessage`.
+
+Generic fill does not set `tier` or `gifter`. `GoalProgress`, `HypeTrainUpdate`, and `ViewerCountUpdate` restart the slot on every tick when bound to Fire. That is what the Meat Bag picked. Do not add a cooldown.
+
+### Picker
+
+Triggers row only. Composer has the Settings section and no picker. Under the row’s Fire / Update / Stop, list that slot’s bindings. Each line shows the catalog label, the word **Fire** or **Stop**, and the reward title when it has one. **Trash** on the line removes the binding, not the slot. Adding defaults to **Fire**. The line can switch to **Stop** (the PUT). A redemption asks for **Reward title** before the row is saved.
+
+The add control is a Tabler plus, `aria-label` **Add Streamer.bot event**. The picker is not a `<select>` of the whole catalog.
+
+- **Find**, same word as the layer list and Emotes.
+- **On a slot** first, when this collection already has a binding. That event can be added to another slot.
+- Then one group per platform switch that is on. Alerts from the table above, then a **More** disclosure. Chat, whispers, present viewers, and goals are under **More**, not hidden.
+- Switched-off platforms are absent here. Their existing lines stay on the slot, dimmed.
+
+`GET /api/streamerbot/events` builds that list. Go owns it. When connected, intersect the shipped catalog with the last `GetEvents`, and append names `GetEvents` returned that the catalog does not know, into **More** with the generic fill. When disconnected, the shipped catalog filtered by the switches. The page fetches this when the picker opens. It is not stuffed into `/api/state`.
+
+The shipped catalog is data in `sb_catalog.go`: source, type, group, alert or more, reward-title flag, label, and the var map for alerts. It covers the public event index (Twitch, YouTube, Kick, the tip sites, hardware, and the rest), not only the alert table. Do not fetch the docs at runtime.
+
+### Files
+
+- `cmd/hesh-ups/sb_listen.go` — dial, auth, GetEvents, GetBroadcaster, subscribe, dispatch to `fire` / `hide`.
+- `cmd/hesh-ups/sb_catalog.go` — the table and the generic fill.
+- `db.go` migration 9, `defaultSettings`. `handleSettings` kicks the listener on host, port, password, and platforms.
+- `http.go` — the three binding routes, `GET /api/streamerbot/events`, health and state fields.
+- `collections.go` — duplicate, export, import, delete.
+- `overlays.go` slot delete removes bindings.
+- `activateCollection` resubscribes.
+- `tray.go` — the status line.
+- `web/shared/menu.js` — `fillSettings` and `settingsPayload`.
+- `web/composer/index.html` and `web/triggers/index.html` — Settings nav **Streamer.bot** and the fields.
+- `web/triggers/app.js` — the list and the picker. Not Composer `app.js`.
+- `docs/SPEC.md` settings, health, state, Triggers, and a Streamer.bot events section. `docs/md/streamerbot.md` and `docs/md/triggers.md`.
+- Do not change `streamerbot.go` import encoding. Do not write `data/actions.json`. Do not exec Streamer.bot.
+
+### Tests
+
+`go test`. A fake WebSocket server on `127.0.0.1:0` inside `api_test.go`. Do not dial port 8080. Do not use `httptest`. Do not start Streamer.bot.
+
+- Raid JSON for a bound slot shows it, `{user}` from `raider.name`, `{amount}` from `viewers`, and `events[0].detail` has those vars.
+- `isTest` and `isFromSharedChatGuest` still show.
+- A second binding on the same slot, Stop, hides it. `detail` starts with `sb:`.
+- Reward title mismatch does not show. The matching title does.
+- Unticking Twitch does not show and does not delete the binding.
+- A More event (a chat message fixture) shows with the generic user and message.
+- `sb_platforms` empty is not overwritten by a settings PUT that omits it. A PUT that includes it sticks, and a later fake GetBroadcaster does not replace it.
+- Composer and Triggers HTML both have the **Streamer.bot** settings section and the six switches. Triggers has **Add Streamer.bot event**, **Find**, **More**, **Fire**, and **Stop** on a binding. Composer `app.js` has no picker.
+- Export then import round-trips a binding. The active collection id stays. Duplicate copies the binding and does not activate.
+
+Rejected. Do not bring these back:
+
+- Vendoring `@streamerbot/client`, or connecting from the Triggers page.
+- `DoAction`, `SendMessage`, credits, `GetActiveViewers`, or subscribing to `*`.
+- One event per slot.
+- A minimum viewers, bits, months, or cost.
+- Dropping guest events or test events.
+- Hiding chat, whispers, present viewers, or goals.
+- Fire without a Stop choice on the binding.
+- Settings only on Triggers.
+- Deleting bindings when a platform is unticked.
+- Replacing the Fetch URL import, or deduping against it.
+- HTTP to `/api/popup` from the listener.
+- A cooldown on goal, hype train, or viewer-count ticks.
+- Bindings on group members.
+- A picker in Composer.
