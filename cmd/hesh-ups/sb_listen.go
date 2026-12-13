@@ -33,6 +33,14 @@ type sbClient struct {
 	events  map[string][]string
 	sub     map[string][]string
 	nextID  int64
+	jobs    chan sbJob
+}
+
+// sbJob is one event for the dispatch worker. Fire can take seconds. The reader
+// must stay free or a subscribe reply sits unread, times out, and the socket is kicked.
+type sbJob struct {
+	source, typ string
+	data        map[string]any
 }
 
 type sbMsg struct {
@@ -58,11 +66,24 @@ func newSB(s *Server) *sbClient {
 		stubbed: sbStubOnStart,
 		kickCh:  make(chan struct{}, 1),
 		wait:    map[string]chan sbMsg{},
+		jobs:    make(chan sbJob, 8),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	c.cancel = cancel
+	go c.dispatchLoop(ctx)
 	go c.loop(ctx)
 	return c
+}
+
+func (c *sbClient) dispatchLoop(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case job := <-c.jobs:
+			c.dispatch(job.source, job.typ, job.data)
+		}
+	}
 }
 
 func (c *sbClient) stop() {
@@ -315,11 +336,15 @@ func (c *sbClient) readLoop(ctx context.Context, conn *websocket.Conn) {
 			continue
 		}
 		if msg.Event.Source != "" && msg.Event.Type != "" {
-			var data map[string]any
+			job := sbJob{source: msg.Event.Source, typ: msg.Event.Type}
 			if len(msg.Data) > 0 {
-				_ = json.Unmarshal(msg.Data, &data)
+				_ = json.Unmarshal(msg.Data, &job.data)
 			}
-			c.dispatch(msg.Event.Source, msg.Event.Type, data)
+			select {
+			case c.jobs <- job:
+			case <-ctx.Done():
+				return
+			}
 		}
 	}
 }
