@@ -206,6 +206,11 @@ func (c *sbClient) session(ctx context.Context) error {
 		}
 	}
 	c.mu.Lock()
+	if ctx.Err() != nil {
+		c.mu.Unlock()
+		conn.Close(websocket.StatusNormalClosure, "")
+		return ctx.Err()
+	}
 	c.conn = conn
 	c.online = true
 	c.gen++
@@ -223,6 +228,8 @@ func (c *sbClient) session(ctx context.Context) error {
 	}
 	select {
 	case <-ctx.Done():
+		conn.Close(websocket.StatusNormalClosure, "")
+		<-done
 		return ctx.Err()
 	case <-done:
 		return errors.New("disconnected")
