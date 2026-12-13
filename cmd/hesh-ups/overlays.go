@@ -633,6 +633,7 @@ func (s *Server) dropIfUnplaced(id string) bool {
 	}
 	s.deleteSBSlot(s.activeCollection(), id)
 	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), id)
+	s.sbTouch()
 	return true
 }
 
@@ -668,6 +669,7 @@ func (s *Server) deleteSlotAll(id string) {
 	_, _ = s.db.Exec(`DELETE FROM placements WHERE collection_id=? AND slot_id=?`, s.activeCollection(), id)
 	s.deleteSBSlot(s.activeCollection(), id)
 	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), id)
+	s.sbTouch()
 }
 
 func (s *Server) fireableSlots() ([]Slot, error) {
