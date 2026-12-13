@@ -235,11 +235,12 @@ func (c *sbClient) prime() error {
 		return err
 	}
 	var ev map[string][]string
-	if json.Unmarshal(msg.Events, &ev) == nil {
-		c.mu.Lock()
-		c.events = ev
-		c.mu.Unlock()
+	if json.Unmarshal(msg.Events, &ev) != nil || ev == nil {
+		return errors.New("events")
 	}
+	c.mu.Lock()
+	c.events = ev
+	c.mu.Unlock()
 	msg, err = c.request("GetBroadcaster", nil)
 	if err != nil {
 		return err
@@ -549,6 +550,10 @@ func (c *sbClient) resubscribe() {
 	}
 	if len(prev) > 0 {
 		if _, err := c.requestGen("UnSubscribe", map[string]any{"events": prev}, gen); err != nil {
+			// The old set may already be gone. Reconnect and subscribe what is wanted now.
+			if c.liveGen(gen) {
+				c.kick()
+			}
 			return
 		}
 	}
