@@ -392,9 +392,17 @@ The binding line shows **Fire** and **Stop** together, both always visible. The 
 - Then one group per platform switch that is on. Alerts from the table above, then a **More** disclosure. Chat, whispers, present viewers, and goals are under **More**, not hidden.
 - Switched-off platforms are absent here, and their lines are absent on the slot. The rows stay in `sb_bindings` and on `/api/state`.
 
-`GET /api/streamerbot/events` builds that list. Go owns it. When connected, intersect the shipped catalog with the last `GetEvents`, and append names `GetEvents` returned that the catalog does not know, into **More** with the generic fill. When disconnected, the shipped catalog filtered by the switches. The page fetches this when the picker opens. It is not stuffed into `/api/state`.
+`GET /api/streamerbot/events` builds that list. Go owns it. The page fetches this when the picker opens. It is not stuffed into `/api/state`.
 
-The shipped catalog is data in `sb_catalog.go`: source, type, group, alert or more, reward-title flag, label, and the var map for alerts. It covers the public event index (Twitch, YouTube, Kick, the tip sites, hardware, and the rest), not only the alert table. Do not fetch the docs at runtime.
+The shipped catalog in `sb_catalog.go` is the alert table plus the More families below. Do not copy the rest of the public index into the repo. Do not fetch the docs at runtime.
+
+Shipped More, generic fill, no var map of their own:
+
+- Twitch: `ChatMessage`, `Whisper`, `BotWhisper`, `PresentViewers`, `GoalBegin`, `GoalProgress`, `GoalEnd`, `CommunityGoalContribution`, `CommunityGoalEnded`
+- YouTube: `Message`, `PresentViewers`
+- Kick: `ChatMessage`, `PresentViewers`
+
+Slow mode, bans, emotes added, commands, and the hardware events are not in that file. While connected, `GetEvents` adds every name the catalog does not know, under **More**, with the generic fill. Names the catalog ships and this Streamer.bot did not report stay out of the picker. While disconnected, the picker is the shipped catalog filtered by the switches. A binding already saved still dispatches when that event arrives, even if the picker hid the name.
 
 ### Files
 
@@ -446,3 +454,4 @@ Rejected. Do not bring these back:
 - Bindings on group members.
 - A picker in Composer.
 - A binding control whose label flips between Fire and Stop.
+- Copying the whole public event index into the repo.
