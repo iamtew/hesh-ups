@@ -409,9 +409,16 @@ func (c *sbClient) requestGen(kind string, extra map[string]any, gen int) (sbMsg
 	b, _ := json.Marshal(body)
 	if err := c.write(context.Background(), conn, b); err != nil {
 		c.mu.Lock()
-		delete(c.wait, id)
+		pending := c.wait[id] == ch
+		if pending {
+			delete(c.wait, id)
+		}
 		c.mu.Unlock()
-		return sbMsg{}, err
+		if pending {
+			return sbMsg{}, err
+		}
+		// readLoop already took this waiter. A write error must not drop that reply.
+		return sbStatus(<-ch)
 	}
 	select {
 	case msg := <-ch:
