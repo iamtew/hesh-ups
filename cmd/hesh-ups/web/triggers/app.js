@@ -178,18 +178,26 @@
     }).catch(function () { fail("Streamer.bot event failed"); });
   }
 
+  var sbBusy = {};
+
   function sbLineAct(slotId, bindId, act) {
+    var key = slotId + "\n" + bindId;
+    if (sbBusy[key]) return;
     var path = "/api/slots/" + encodeURIComponent(slotId) + "/sb/" + encodeURIComponent(bindId);
+    var p;
     if (act === "sb-trash") {
-      sbWrite(path, "DELETE");
-      return;
+      sbBusy[key] = true;
+      p = sbWrite(path, "DELETE");
+    } else {
+      var bind = sbBinding(slotId, bindId);
+      if (!bind) return;
+      sbBusy[key] = true;
+      p = sbWrite(path, "PUT", {
+        action: act === "sb-fire" ? "fire" : "stop",
+        reward_title: bind.reward_title || "",
+      });
     }
-    var bind = sbBinding(slotId, bindId);
-    if (!bind) return;
-    sbWrite(path, "PUT", {
-      action: act === "sb-fire" ? "fire" : "stop",
-      reward_title: bind.reward_title || "",
-    });
+    p.then(function () { delete sbBusy[key]; });
   }
 
   function paintLive(rows) {
