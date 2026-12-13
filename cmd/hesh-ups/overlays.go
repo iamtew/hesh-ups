@@ -601,10 +601,16 @@ func (s *Server) trashOnOverlay(overlayID, id string) (deleted bool, also []stri
 		return false, nil, 500, "error", err.Error()
 	}
 	gone := s.dropIfUnplaced(id)
+	dropped := gone
 	for _, c := range kids {
 		if s.dropIfUnplaced(c.ID) {
+			dropped = true
 			s.hide(c.ID, "delete")
 		}
+	}
+	// One resubscribe for the whole delete. A group must not dial once per member.
+	if dropped {
+		s.sbTouch()
 	}
 	if gone {
 		s.hide(id, "delete")
@@ -633,7 +639,6 @@ func (s *Server) dropIfUnplaced(id string) bool {
 	}
 	s.deleteSBSlot(s.activeCollection(), id)
 	_, _ = s.db.Exec(`DELETE FROM slots WHERE collection_id=? AND id=?`, s.activeCollection(), id)
-	s.sbTouch()
 	return true
 }
 
