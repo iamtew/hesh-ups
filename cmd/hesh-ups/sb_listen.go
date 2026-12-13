@@ -268,7 +268,8 @@ func (c *sbClient) noteBroadcaster(connected []string) {
 	if !anyOn {
 		m["twitch"], m["youtube"], m["kick"] = "1", "1", "1"
 	}
-	_ = c.s.setSetting("sb_platforms", sbPlatformsJSON(m))
+	// OK can land after the read above. Only the still-empty row is ours to fill.
+	_, _ = c.s.db.Exec(`UPDATE settings SET value=? WHERE key='sb_platforms' AND (value='' OR value='{}')`, sbPlatformsJSON(m))
 }
 
 func sbPlatformsJSON(m map[string]string) string {
@@ -334,6 +335,12 @@ func (c *sbClient) allocID() string {
 }
 
 func (c *sbClient) request(kind string, extra map[string]any) (sbMsg, error) {
+	return c.requestGen(kind, extra, -1)
+}
+
+// requestGen writes to the socket that was current for gen.
+// gen < 0 means the socket that is current now. A replaced socket is not written.
+func (c *sbClient) requestGen(kind string, extra map[string]any, gen int) (sbMsg, error) {
 	id := c.allocID()
 	body := map[string]any{"request": kind, "id": id}
 	for k, v := range extra {
@@ -342,7 +349,7 @@ func (c *sbClient) request(kind string, extra map[string]any) (sbMsg, error) {
 	ch := make(chan sbMsg, 1)
 	c.mu.Lock()
 	conn := c.conn
-	if conn == nil || !c.online {
+	if conn == nil || !c.online || (gen >= 0 && c.gen != gen) {
 		c.mu.Unlock()
 		return sbMsg{}, errors.New("disconnected")
 	}
@@ -350,6 +357,9 @@ func (c *sbClient) request(kind string, extra map[string]any) (sbMsg, error) {
 	c.mu.Unlock()
 	b, _ := json.Marshal(body)
 	if err := c.write(context.Background(), conn, b); err != nil {
+		c.mu.Lock()
+		delete(c.wait, id)
+		c.mu.Unlock()
 		return sbMsg{}, err
 	}
 	select {
@@ -359,8 +369,17 @@ func (c *sbClient) request(kind string, extra map[string]any) (sbMsg, error) {
 		}
 		return msg, nil
 	case <-time.After(5 * time.Second):
+		c.mu.Lock()
+		delete(c.wait, id)
+		c.mu.Unlock()
 		return sbMsg{}, errors.New("timeout")
 	}
+}
+
+func (c *sbClient) liveGen(gen int) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.gen == gen && c.online && c.conn != nil && !c.stubbed
 }
 
 func (c *sbClient) write(ctx context.Context, conn *websocket.Conn, b []byte) error {
@@ -510,24 +529,39 @@ func (c *sbClient) resubscribe() {
 		c.mu.Unlock()
 		return
 	}
+	gen := c.gen
 	c.mu.Unlock()
 	next := c.wanted()
 	prev := c.subCopy()
-	if sbSameSub(prev, next) {
+	if sbSameSub(prev, next) || !c.liveGen(gen) {
 		return
 	}
 	if len(prev) > 0 {
-		if _, err := c.request("UnSubscribe", map[string]any{"events": prev}); err != nil {
+		if _, err := c.requestGen("UnSubscribe", map[string]any{"events": prev}, gen); err != nil {
 			return
 		}
 	}
+	if !c.liveGen(gen) {
+		return
+	}
 	if len(next) > 0 {
-		if _, err := c.request("Subscribe", map[string]any{"events": next}); err != nil {
+		if _, err := c.requestGen("Subscribe", map[string]any{"events": next}, gen); err != nil {
+			// UnSubscribe already landed. Reconnect and subscribe the current set.
+			if c.liveGen(gen) {
+				c.mu.Lock()
+				if c.gen == gen {
+					c.sub = nil
+				}
+				c.mu.Unlock()
+				c.kick()
+			}
 			return
 		}
 	}
 	c.mu.Lock()
-	c.sub = sbCloneSub(next)
+	if c.gen == gen {
+		c.sub = sbCloneSub(next)
+	}
 	c.mu.Unlock()
 }
 
@@ -570,6 +604,7 @@ func (c *sbClient) dispatch(source, typ string, data map[string]any) {
 			fires = append(fires, h)
 		}
 	}
+	rows.Close()
 	reason := "sb:" + source + "." + typ
 	for _, h := range stops {
 		c.s.hide(h.slot, reason)
