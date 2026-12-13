@@ -4164,6 +4164,33 @@ func TestSBDispatch(t *testing.T) {
 	}
 }
 
+func TestSBBigEvent(t *testing.T) {
+	s, ts := testSrv(t)
+	port, push, _, _ := fakeSB(t)
+	allOn := `{"twitch":"1","youtube":"1","kick":"1","tips":"0","hardware":"0","other":"0"}`
+	res, b := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_host": "127.0.0.1", "sb_port": port, "sb_platforms": allOn})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	s.sb.unstub()
+	waitSBGen(t, s, 0)
+	putText(t, ts, "banner", "{user}")
+	bindSB(t, ts, "banner", "Twitch", "Raid", "fire", "")
+	name := strings.Repeat("A", 40*1024)
+	push("Twitch", "Raid", map[string]any{"raider": map[string]any{"name": name}, "viewers": 1})
+	st := waitShown(t, ts, "banner", true)
+	var text string
+	for _, raw := range st["slots"].([]any) {
+		sl := raw.(map[string]any)
+		if sl["id"] == "banner" {
+			text, _ = sl["text"].(string)
+		}
+	}
+	if text != name {
+		t.Fatal(len(text))
+	}
+}
+
 func TestSBPicker(t *testing.T) {
 	_, ts := testSrv(t)
 	var body map[string]any
