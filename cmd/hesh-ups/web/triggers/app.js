@@ -478,7 +478,7 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    if (sbEventOverlay && !sbEventOverlay.hidden) { sbEventOverlay.hidden = true; return; }
+    if (sbEventOverlay && !sbEventOverlay.hidden) { closeSBEvent(); return; }
     if (!sbOverlay.hidden) closeSB();
   });
   document.getElementById("sb-copy").addEventListener("click", function () {
@@ -576,6 +576,7 @@
       var box = document.createElement("details");
       var sum = document.createElement("summary");
       sum.textContent = "More";
+      if (q) box.open = true;
       box.appendChild(sum);
       more.forEach(function (item) { box.appendChild(sbEventButton(item)); });
       listEl.appendChild(box);
@@ -600,23 +601,35 @@
     });
   }
 
+  var pickGen = 0;
+
+  function closeSBEvent() {
+    pickGen++;
+    sbEventOverlay.hidden = true;
+  }
+
   function openSBEvent(slotId) {
+    var gen = ++pickGen;
     sbEventSlot = slotId;
     fetch("/api/streamerbot/events").then(function (r) {
       if (!r.ok) throw new Error("events");
       return r.json();
     }).then(function (body) {
+      if (gen !== pickGen) return;
       sbEventBody = body;
       var find = document.getElementById("sb-find");
       if (find) find.value = "";
       paintSBEvents();
       sbEventOverlay.hidden = false;
       if (find) find.focus();
-    }).catch(function () { fail("Streamer.bot events failed"); });
+    }).catch(function () {
+      if (gen !== pickGen) return;
+      fail("Streamer.bot events failed");
+    });
   }
 
-  document.getElementById("sb-pick-x").addEventListener("click", function () { sbEventOverlay.hidden = true; });
-  sbEventOverlay.addEventListener("click", function (e) { if (e.target === sbEventOverlay) sbEventOverlay.hidden = true; });
+  document.getElementById("sb-pick-x").addEventListener("click", closeSBEvent);
+  sbEventOverlay.addEventListener("click", function (e) { if (e.target === sbEventOverlay) closeSBEvent(); });
   document.getElementById("sb-find").addEventListener("input", paintSBEvents);
 
   fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
