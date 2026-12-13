@@ -298,6 +298,7 @@ func sbPlatformsJSON(m map[string]string) string {
 }
 
 func (c *sbClient) readLoop(ctx context.Context, conn *websocket.Conn) {
+	defer c.failWait()
 	for {
 		msg, err := sbRead(ctx, conn)
 		if err != nil {
@@ -319,6 +320,19 @@ func (c *sbClient) readLoop(ctx context.Context, conn *websocket.Conn) {
 				_ = json.Unmarshal(msg.Data, &data)
 			}
 			c.dispatch(msg.Event.Source, msg.Event.Type, data)
+		}
+	}
+}
+
+// failWait wakes every request still waiting. A dropped socket must not sit until the timeout.
+func (c *sbClient) failWait() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for id, ch := range c.wait {
+		delete(c.wait, id)
+		select {
+		case ch <- sbMsg{Status: "error"}:
+		default:
 		}
 	}
 }
