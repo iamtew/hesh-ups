@@ -230,12 +230,16 @@
     });
   }
 
+  var loadGen = 0;
+
   function load() {
+    var gen = ++loadGen;
     return fetch("/api/state?scope=fireable").then(function (r) {
       if (!r.ok) throw new Error("down");
-      downBanner.hidden = true;
       return r.json();
     }).then(function (s) {
+      if (gen !== loadGen) return;
+      downBanner.hidden = true;
       stopAll = s.stop_all || "";
       if (window.heshPaintCollection) window.heshPaintCollection(s);
       if (window.heshPaintObs) window.heshPaintObs(s);
@@ -253,6 +257,7 @@
       }
       paintLast(s.events);
     }).catch(function () {
+      if (gen !== loadGen) return;
       downBanner.hidden = false;
     });
   }
