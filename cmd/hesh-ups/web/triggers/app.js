@@ -584,7 +584,8 @@
   }
 
   function postSBEvent(item, title) {
-    sbEventOverlay.hidden = true;
+    if (sbEventOverlay.hidden) return;
+    closeSBEvent();
     sbWrite("/api/slots/" + encodeURIComponent(sbEventSlot) + "/sb", "POST", {
       source: item.source,
       type: item.type,
