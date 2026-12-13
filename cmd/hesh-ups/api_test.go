@@ -3793,6 +3793,17 @@ func TestSBBindings(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sb_bindings WHERE collection_id=?`, dup.ID).Scan(&nDup); err != nil || nDup != 3 {
 		t.Fatal("duplicate", nDup, err)
 	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb?collection="+dup.ID, map[string]string{"source": "Twitch", "type": "Follow", "action": "fire"})
+	if res.StatusCode != 409 {
+		t.Fatal("stale collection", res.StatusCode, string(b))
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sb_bindings WHERE collection_id=?`, dup.ID).Scan(&nDup); err != nil || nDup != 3 {
+		t.Fatal("stale wrote", nDup, err)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/banner/sb?collection=main", map[string]string{"source": "Twitch", "type": "Follow", "action": "fire"})
+	if res.StatusCode != 200 {
+		t.Fatal("collection", res.StatusCode, string(b))
+	}
 	resGet, err := http.Get(ts + "/api/collections/main/export")
 	if err != nil {
 		t.Fatal(err)

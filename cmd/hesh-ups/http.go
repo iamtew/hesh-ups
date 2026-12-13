@@ -734,7 +734,9 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePostSB(w http.ResponseWriter, r *http.Request) {
-	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+	col, ok := s.collectionForWrite(r.URL.Query().Get("collection"))
+	if !ok {
+		writeErr(w, 409, "collection_changed", "collection changed")
 		return
 	}
 	var body struct {
@@ -747,7 +749,7 @@ func (s *Server) handlePostSB(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid_binding", "invalid json")
 		return
 	}
-	b, code, key, msg := s.addSBBinding(r.PathValue("id"), body.Source, body.Type, body.Action, body.RewardTitle)
+	b, code, key, msg := s.addSBBinding(col, r.PathValue("id"), body.Source, body.Type, body.Action, body.RewardTitle)
 	if code != 200 {
 		writeErr(w, code, key, msg)
 		return
@@ -756,7 +758,9 @@ func (s *Server) handlePostSB(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handlePutSB(w http.ResponseWriter, r *http.Request) {
-	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+	col, ok := s.collectionForWrite(r.URL.Query().Get("collection"))
+	if !ok {
+		writeErr(w, 409, "collection_changed", "collection changed")
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("bindingId"), 10, 64)
@@ -772,7 +776,7 @@ func (s *Server) handlePutSB(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid_binding", "invalid json")
 		return
 	}
-	b, code, key, msg := s.updateSBBinding(r.PathValue("id"), id, body.Action, body.RewardTitle)
+	b, code, key, msg := s.updateSBBinding(col, r.PathValue("id"), id, body.Action, body.RewardTitle)
 	if code != 200 {
 		writeErr(w, code, key, msg)
 		return
@@ -781,7 +785,9 @@ func (s *Server) handlePutSB(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteSB(w http.ResponseWriter, r *http.Request) {
-	if s.rejectStaleCollection(w, r.URL.Query().Get("collection")) {
+	col, ok := s.collectionForWrite(r.URL.Query().Get("collection"))
+	if !ok {
+		writeErr(w, 409, "collection_changed", "collection changed")
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("bindingId"), 10, 64)
@@ -789,7 +795,7 @@ func (s *Server) handleDeleteSB(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "unknown_slot", "unknown binding")
 		return
 	}
-	code, key, msg := s.deleteSBBinding(r.PathValue("id"), id)
+	code, key, msg := s.deleteSBBinding(col, r.PathValue("id"), id)
 	if code != 200 {
 		writeErr(w, code, key, msg)
 		return

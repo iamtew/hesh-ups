@@ -294,24 +294,35 @@ func (s *Server) sbTouch() {
 	}
 }
 
-func (s *Server) slotBindable(id string) bool {
+// collectionForWrite is the set a binding write may touch. One read, shared by
+// the check and the insert, so a switch in between cannot land the row on the
+// set that just became active. An empty query is that active set.
+func (s *Server) collectionForWrite(q string) (string, bool) {
+	active := s.activeCollection()
+	if q != "" && q != active {
+		return "", false
+	}
+	return active, true
+}
+
+func (s *Server) slotBindable(col, id string) bool {
 	var n int
 	err := s.db.QueryRow(`SELECT 1 FROM slots WHERE collection_id=? AND id=? AND EXISTS (
 		SELECT 1 FROM placements WHERE collection_id=slots.collection_id AND slot_id=slots.id AND parent_id='')`,
-		s.activeCollection(), id).Scan(&n)
+		col, id).Scan(&n)
 	return err == nil
 }
 
-func (s *Server) sbDup(slotID, source, typ, action, title string, except int64) bool {
+func (s *Server) sbDup(col, slotID, source, typ, action, title string, except int64) bool {
 	var n int
 	err := s.db.QueryRow(`SELECT 1 FROM sb_bindings WHERE collection_id=? AND slot_id=? AND id<>?
 		AND lower(source)=lower(?) AND lower(type)=lower(?) AND action=? AND lower(reward_title)=lower(?)`,
-		s.activeCollection(), slotID, except, source, typ, action, title).Scan(&n)
+		col, slotID, except, source, typ, action, title).Scan(&n)
 	return err == nil
 }
 
-func (s *Server) addSBBinding(slotID, source, typ, action, title string) (sbBinding, int, string, string) {
-	if !s.slotBindable(slotID) {
+func (s *Server) addSBBinding(col, slotID, source, typ, action, title string) (sbBinding, int, string, string) {
+	if !s.slotBindable(col, slotID) {
 		return sbBinding{}, 404, "unknown_slot", "unknown slot"
 	}
 	source, typ = sbCanon(source, typ)
@@ -330,11 +341,11 @@ func (s *Server) addSBBinding(slotID, source, typ, action, title string) (sbBind
 	} else {
 		title = ""
 	}
-	if s.sbDup(slotID, source, typ, action, title, 0) {
+	if s.sbDup(col, slotID, source, typ, action, title, 0) {
 		return sbBinding{}, 400, "invalid_binding", "duplicate binding"
 	}
 	res, err := s.db.Exec(`INSERT INTO sb_bindings(collection_id,slot_id,source,type,action,reward_title) VALUES(?,?,?,?,?,?)`,
-		s.activeCollection(), slotID, source, typ, action, title)
+		col, slotID, source, typ, action, title)
 	if err != nil {
 		return sbBinding{}, 500, "error", err.Error()
 	}
@@ -343,10 +354,10 @@ func (s *Server) addSBBinding(slotID, source, typ, action, title string) (sbBind
 	return sbBinding{ID: id, Source: source, Type: typ, Action: action, RewardTitle: title, Label: sbLabel(source, typ)}, 200, "", ""
 }
 
-func (s *Server) updateSBBinding(slotID string, id int64, action, title string) (sbBinding, int, string, string) {
+func (s *Server) updateSBBinding(col, slotID string, id int64, action, title string) (sbBinding, int, string, string) {
 	var source, typ string
 	err := s.db.QueryRow(`SELECT source, type FROM sb_bindings WHERE collection_id=? AND slot_id=? AND id=?`,
-		s.activeCollection(), slotID, id).Scan(&source, &typ)
+		col, slotID, id).Scan(&source, &typ)
 	if err != nil {
 		return sbBinding{}, 404, "unknown_slot", "unknown binding"
 	}
@@ -362,18 +373,18 @@ func (s *Server) updateSBBinding(slotID string, id int64, action, title string) 
 	} else {
 		title = ""
 	}
-	if s.sbDup(slotID, source, typ, action, title, id) {
+	if s.sbDup(col, slotID, source, typ, action, title, id) {
 		return sbBinding{}, 400, "invalid_binding", "duplicate binding"
 	}
-	if _, err := s.db.Exec(`UPDATE sb_bindings SET action=?, reward_title=? WHERE id=?`, action, title, id); err != nil {
+	if _, err := s.db.Exec(`UPDATE sb_bindings SET action=?, reward_title=? WHERE id=? AND collection_id=? AND slot_id=?`, action, title, id, col, slotID); err != nil {
 		return sbBinding{}, 500, "error", err.Error()
 	}
 	s.sbTouch()
 	return sbBinding{ID: id, Source: source, Type: typ, Action: action, RewardTitle: title, Label: sbLabel(source, typ)}, 200, "", ""
 }
 
-func (s *Server) deleteSBBinding(slotID string, id int64) (int, string, string) {
-	res, err := s.db.Exec(`DELETE FROM sb_bindings WHERE collection_id=? AND slot_id=? AND id=?`, s.activeCollection(), slotID, id)
+func (s *Server) deleteSBBinding(col, slotID string, id int64) (int, string, string) {
+	res, err := s.db.Exec(`DELETE FROM sb_bindings WHERE collection_id=? AND slot_id=? AND id=?`, col, slotID, id)
 	if err != nil {
 		return 500, "error", err.Error()
 	}
