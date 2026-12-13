@@ -4251,4 +4251,7 @@ func TestSBPages(t *testing.T) {
 	if !strings.Contains(menu, "sb_platforms") || !strings.Contains(menu, "sb_host") {
 		t.Fatal("settings payload")
 	}
+	if !strings.Contains(menu, `getElementById("sb-pick")`) {
+		t.Fatal("escape closes settings under the event picker")
+	}
 }

@@ -983,6 +983,8 @@
     }
     var sb = document.getElementById("sb-overlay");
     if (sb && !sb.hidden) return;
+    var sbPick = document.getElementById("sb-pick");
+    if (sbPick && !sbPick.hidden) return;
     var text = document.getElementById("text-overlay");
     if (text && !text.hidden) return;
     var fontPop = document.getElementById("font-pop");
