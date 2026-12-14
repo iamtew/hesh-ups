@@ -483,3 +483,47 @@ Rejected. Do not bring these back:
 - Copying or migrating the production database, media, or themes into the dev directory.
 - A second recipe that leaves plain `just run` on production data.
 - A second port for development.
+
+---
+
+## Overlay performance
+
+Decided. Not built.
+
+Motion is CSS on `.slot` in `web/overlay/style.css` (`opacity` and `transform`, `--motion-ms`). `applyMotion` in `web/overlay/app.js` sets `data-motion`, `data-from`, and `--motion-ms`. `show` sets `data-flat="1"` when `flatMedia` is true (video, audio, confetti, emote, or a group with video or audio), forces layout with `void n.offsetWidth`, then calls `fillKind`. `.slot[data-flat="1"]` is `transition: none`. Opacity or transform on a video ancestor blanks the picture. The first `play()` stays unmuted. `el.muted = true` exists once, on `NotAllowedError`. `hide` pauses media, then after `wait` calls `stopThemes`, `removeAttribute("src")`, and clears `innerHTML`. The slot node stays in `nodes`. `TestOverlayPlaybackLocks` forbids any `.load(` in that file.
+
+`paintTimeLeft` rewrites `.ticker-copy` when `relayout` is false, so `armClock`'s one-second `tick(false)` does not call `applyLook`. Shrink text has no copies, so that tick still writes `.banner-text` innerHTML and does not call `applyLook`. `fillHeight` and the shrink loop in `web/shared/look.js` set `fontSize` and read `scrollHeight` until the text fits. `paceTicker` reads `offsetWidth`. The composer plot calls the same `applyLook`. `refitWhenFontsReady` calls it again while `document.fonts.status !== "loaded"`.
+
+`web/overlay/index.html` loads `/shared/vendor/pixi/pixi.min.js` before `<!--theme-js-->`. `injectThemes` in `themes.go` turns that comment into a script tag per theme that has `theme.js`. Confetti is canvas (`heshConfetti.start` in `web/shared/confetti.js`). Emotes are images and `requestAnimationFrame` (`heshEmotes.start` in `web/shared/emotes.js`). Neither reads `PIXI`. These themes do, and `start` returns without drawing when `global.PIXI` is missing: `trace`, `orbit`, `rain`, `tide`, `aurora`, `lcd-glass`, `sesh-glass`. `base`, `3026-d3c0`, and `sesh-glass-old` do not. Each of those Pixi themes' `stop` disconnects `run.ro` (a `ResizeObserver`). Composer `index.html` loads the same file for the plot. `startTheme` calls `fx[id].start` immediately.
+
+`fillKind` builds video and audio with `src` from `mediaSrc`: `media_url` plus `?s=` plus `seq`. `seq` increments on every show (`s.seq[id]++` in `slots.go`). `patchKind` keeps the element only when `getAttribute("src")` equals that string. There is no pool. `preload` is never set.
+
+`obsBrowserSettings` in `obs.go` already sends that overlay's canvas as `width` and `height`, `fps` 30, and `fps_custom` false. The source has to match the canvas or `zoom` scales the page. `docs/md/obs.md` and `docs/md/overlay.md` say the size matches the canvas and to turn on **Control audio via OBS**. They do not mention hardware acceleration, or a custom FPS for a source added by hand.
+
+Nothing is showing: the only standing timer is the 15s ping. `armClock` puts a 1s interval on `clocks[id]`; `clearClock` at the start of `hide` clears it. A `clear` message hides every node. `hide`'s timeout is the out motion, then `stopThemes`. Confetti and emote `finish` cancel their frame. The overlay script has no `MutationObserver`. `ws.onclose` schedules one reconnect. `resize` calls `fitCanvas`.
+
+**A moving slot is cheap on a weak GPU, and an idle overlay does nothing extra.**
+
+- In or out on a slot that is not `data-flat="1"`: set `style.willChange` to `transform, opacity` before `is-on` flips, and clear it when that transition ends. `hide`'s `wait` timeout is the backstop. A slot that has finished moving has it cleared. Flat slots never get it. Clearing `innerHTML` does not clear it, because the node stays. An older `hideGen` timeout must not clear a value the newer show just set. No CSS rule that leaves it on.
+- Shrink and ticker measure once on show or update. Cache the font size on the text node. Measure again only when the text, `font_size`, or the box size changed. Do not cache a pass from before `document.fonts` has loaded. The plot uses this cache too: a resize must miss. A `[[time left]]` tick keeps the `.ticker-copy` rewrite and does not call `applyLook`, `fillHeight`, or `paceTicker`, and does not write `--ticker-ms`.
+- Remove the Pixi script tag from `web/overlay/index.html` only. The first `startTheme` for a theme whose `theme.js` contains `PIXI` loads that file once, waits, then calls `start`. `injectThemes` marks those script tags so a data-dir theme is included and `base` is not. A theme `start` that runs before `PIXI` exists returns and never retries, so the wait is before `start`. Confetti and emotes do not load it. Composer keeps its script tag.
+- Video only: at most two elements per `media_url`, without the `?s=` seq. Replay goes through the unmuted `start` already in `fillKind`. `preload` is `auto` when the element is appended for a show, and `none` while it waits in the pool. Hide pauses it and puts it back with `src` still set. When the pool is full, and for audio: pause and `removeAttribute("src")`, as now. `patchKind` still keeps the same file instead of building a new element. A file replaced at the same `media_url` while this page is open can play the pooled decode until that element is dropped.
+- Words for a source the Meat Bag adds by hand, in `docs/md/obs.md` and `docs/md/overlay.md`. Width and height match that overlay's canvas. A smaller canvas in Composer is the smaller source. Custom FPS 30. Browser Source Hardware Acceleration stays on (OBS Settings → Advanced). `obsBrowserSettings` does not change. No new control in Settings.
+- After **Stop all** and after each hide timeout, the only interval left is the 15s ping. `stopThemes` still runs. Theme `stop` still disconnects `run.ro`. Confetti and emote `finish` still cancel their frame. Do not add a timer or a `MutationObserver`.
+
+**Files:** `cmd/hesh-ups/web/overlay/app.js` (`applyMotion`, `show`, `hide`, `fillKind`, `patchKind`, `startTheme`, `paintTimeLeft`), `cmd/hesh-ups/web/overlay/index.html` (drop the Pixi tag), `cmd/hesh-ups/web/shared/look.js` (`fillHeight`, the shrink loop, `paceTicker`), `cmd/hesh-ups/themes.go` (`injectThemes` mark), `docs/md/obs.md`, `docs/md/overlay.md`. Not `cmd/hesh-ups/web/composer/index.html`. Not `obs.go`. Not `confetti.js`. Not `emotes.js`. Not `docs/SPEC.md`.
+
+**Tests:** `go test`. In `api_test.go`, beside `TestOverlayPlaybackLocks` and `TestTimeLeft`: overlay `index.html` has no Pixi script tag; composer `index.html` still has it; `startTheme` waits on the marked theme script; `will-change` is set only when the slot is not flat and cleared in the hide timeout; the non-relayout path in `paintTimeLeft` still writes `.ticker-copy` and does not call `applyLook`; `look.js` caches the shrink size. `TestOverlayPlaybackLocks` stays: one `el.muted = true`, no `.load(`, `data-flat` and `void n.offsetWidth` still before `fillKind(`. `fps_custom` in `obs.go` stays false.
+
+Rejected. Do not bring these back:
+
+- `will-change` left on a slot that is sitting still, or set on `data-flat`.
+- A stylesheet rule that keeps `will-change` on every `.slot`.
+- Loading Pixi from `mountConfetti` or `mountEmotes`.
+- Removing the Composer Pixi tag.
+- A pool keyed by `mediaSrc` (that string includes `seq`), or any `.load(`.
+- A second `el.muted = true`.
+- `fps_custom` true, or an OBS source whose size is not the canvas.
+- A Settings control that rewrites sources already in OBS.
+- Another interval while nothing is showing.
+- A second browser source, npm, or product rules moved out of Go.
