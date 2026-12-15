@@ -309,7 +309,8 @@
     var list = videoPool[url];
     if (!list || !list.length) return null;
     var el = list.pop();
-    el.preload = "auto";
+    // play() on an element that already ended fires ended before the seek to 0.
+    el._heshReplay = !!el.ended;
     try { el.currentTime = 0; } catch (e) {}
     return el;
   }
@@ -426,8 +427,9 @@
       el.loop = msg.playback === "loop";
       if (!el._heshBound) {
         el._heshBound = true;
+        el.addEventListener("playing", function () { el._heshReplay = false; });
         el.addEventListener("ended", function () {
-          if (el.loop) return;
+          if (el.loop || el._heshReplay) return;
           el.pause();
           if (el._heshEnded) el._heshEnded();
         });

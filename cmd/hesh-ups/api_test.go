@@ -3737,6 +3737,11 @@ func TestOverlayPerf(t *testing.T) {
 	if patchAt < 0 || updAt < patchAt || !strings.Contains(js[patchAt:updAt], "_heshURL") {
 		t.Fatal("update restarts a pooled video")
 	}
+	takeAt2 := strings.Index(js, "function takeVideo(")
+	parkAt2 := strings.Index(js, "function parkVideo(")
+	if takeAt2 < 0 || parkAt2 < takeAt2 || !strings.Contains(js[takeAt2:parkAt2], "_heshReplay") || !strings.Contains(js, "el._heshReplay") {
+		t.Fatal("pooled replay treats the old end as a new one")
+	}
 
 	obs := mustRead(t, "obs.go")
 	fnAt := strings.Index(obs, "func obsBrowserSettings")
