@@ -3742,6 +3742,15 @@ func TestOverlayPerf(t *testing.T) {
 	if takeAt2 < 0 || parkAt2 < takeAt2 || !strings.Contains(js[takeAt2:parkAt2], "_heshReplay") || !strings.Contains(js, "el._heshReplay") {
 		t.Fatal("pooled replay treats the old end as a new one")
 	}
+	fillAt := strings.Index(js, "function fillKind(")
+	mountAt := strings.Index(js, "function mountEmotes(")
+	if fillAt < 0 || mountAt < fillAt {
+		t.Fatal("fillKind")
+	}
+	fill := js[fillAt:mountAt]
+	if strings.Index(fill, `preload = "auto"`) < strings.Index(fill, "el._heshStart = start") {
+		t.Fatal("preload before the play handler")
+	}
 
 	obs := mustRead(t, "obs.go")
 	fnAt := strings.Index(obs, "func obsBrowserSettings")

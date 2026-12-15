@@ -419,10 +419,7 @@
       el._heshURL = msg.media_url || "";
       el._heshEnded = ended || null;
       el.volume = vol;
-      if (kind === "video") {
-        el.preload = "auto";
-        el.style.opacity = solid(msg.look);
-      }
+      if (kind === "video") el.style.opacity = solid(msg.look);
       if (!pooled) el.src = mediaSrc(msg);
       el.loop = msg.playback === "loop";
       if (!el._heshBound) {
@@ -467,6 +464,8 @@
         });
       }
       el._heshStart = start;
+      // none -> auto can fire canplay before this element is back in the page.
+      if (kind === "video") el.preload = "auto";
       host.appendChild(el);
       start();
       return;
