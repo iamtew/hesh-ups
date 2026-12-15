@@ -8,7 +8,7 @@ Leave the collection **Not locked**. In OBS, add one Browser Source per overlay:
 
 - Name `Hesh Ups · {overlay}` (the overlay name in Composer, such as **Hesh Ups · Main**).
 - Address `http://127.0.0.1:18745/overlay/` for the first overlay, or `http://127.0.0.1:18745/overlay/{id}/` for the others. Copy overlay URL from Composer.
-- Size matches that overlay’s canvas. Turn on **Control audio via OBS**.
+- Width and height match that overlay’s canvas. A smaller canvas in Composer is the smaller source. Custom FPS 30. Turn on **Control audio via OBS**. Browser Source Hardware Acceleration stays on (OBS Settings → Advanced).
 
 Fire and Stop stay in Hesh Ups. OBS does not need a websocket password for this path.
 

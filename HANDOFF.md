@@ -488,7 +488,7 @@ Rejected. Do not bring these back:
 
 ## Overlay performance
 
-Decided. Not built.
+Shipped.
 
 Motion is CSS on `.slot` in `web/overlay/style.css` (`opacity` and `transform`, `--motion-ms`). `applyMotion` in `web/overlay/app.js` sets `data-motion`, `data-from`, and `--motion-ms`. `show` sets `data-flat="1"` when `flatMedia` is true (video, audio, confetti, emote, or a group with video or audio), forces layout with `void n.offsetWidth`, then calls `fillKind`. `.slot[data-flat="1"]` is `transition: none`. Opacity or transform on a video ancestor blanks the picture. The first `play()` stays unmuted. `el.muted = true` exists once, on `NotAllowedError`. `hide` pauses media, then after `wait` calls `stopThemes`, `removeAttribute("src")`, and clears `innerHTML`. The slot node stays in `nodes`. `TestOverlayPlaybackLocks` forbids any `.load(` in that file.
 

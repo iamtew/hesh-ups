@@ -17,6 +17,40 @@
     };
   }
 
+  // Same text, font size, and box: reuse the size. A resize changes the box and misses.
+  function measureKey(t, look, size, boxEl) {
+    return [
+      size,
+      look.font || "",
+      look.font_weight || "",
+      look.stroke_w != null ? look.stroke_w : "",
+      look.fit || "",
+      boxEl.clientWidth,
+      boxEl.clientHeight,
+      t.textContent,
+    ].join("\n");
+  }
+
+  function fontsReady() {
+    return !document.fonts || document.fonts.status === "loaded";
+  }
+
+  function cachedFs(t, look, size, boxEl) {
+    if (!fontsReady() || !t._heshFs) return 0;
+    if (t._heshKey !== measureKey(t, look, size, boxEl)) return 0;
+    return t._heshFs;
+  }
+
+  function storeFs(t, look, size, boxEl, fs) {
+    if (!fontsReady()) {
+      t._heshKey = "";
+      t._heshFs = 0;
+      return;
+    }
+    t._heshKey = measureKey(t, look, size, boxEl);
+    t._heshFs = fs;
+  }
+
   function fillHeight(t, boxEl, size, strokeW) {
     t.style.lineHeight = "1.05";
     var fs = size;
@@ -86,8 +120,15 @@
     if (fit === "ticker") {
       t.style.whiteSpace = "nowrap";
       wrapTicker(t);
-      var tfs = fillHeight(t, boxEl, size, sw);
-      paceTicker(t, innerBox(boxEl), tfs);
+      var tfs = cachedFs(t, look, size, boxEl);
+      if (!tfs) {
+        tfs = fillHeight(t, boxEl, size, sw);
+        paceTicker(t, innerBox(boxEl), tfs);
+        storeFs(t, look, size, boxEl, tfs);
+      } else {
+        t.style.lineHeight = "1.05";
+        t.style.fontSize = tfs + "px";
+      }
       refitWhenFontsReady(host, look);
       return;
     }
@@ -97,11 +138,19 @@
       refitWhenFontsReady(host, look);
       return;
     }
-    var fs = fillHeight(t, boxEl, size, sw);
+    var fs = cachedFs(t, look, size, boxEl);
+    if (fs) {
+      t.style.lineHeight = "1.05";
+      t.style.fontSize = fs + "px";
+      refitWhenFontsReady(host, look);
+      return;
+    }
+    fs = fillHeight(t, boxEl, size, sw);
     while (fs > 8 && (t.scrollHeight > boxEl.clientHeight + 1 || t.scrollWidth > boxEl.clientWidth + 1)) {
       fs--;
       t.style.fontSize = fs + "px";
     }
+    storeFs(t, look, size, boxEl, fs);
     refitWhenFontsReady(host, look);
   }
 

@@ -3649,6 +3649,134 @@ func TestTimeLeft(t *testing.T) {
 	}
 }
 
+func TestOverlayPerf(t *testing.T) {
+	if strings.Contains(mustRead(t, "web/overlay/index.html"), "pixi.min.js") {
+		t.Fatal("overlay html loads pixi up front")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/index.html"), "/shared/vendor/pixi/pixi.min.js") {
+		t.Fatal("composer keeps pixi")
+	}
+	if strings.Contains(mustRead(t, "web/overlay/style.css"), "will-change") {
+		t.Fatal("stylesheet leaves will-change on")
+	}
+	js := mustRead(t, "web/overlay/app.js")
+	primeAt := strings.Index(js, "function primeWill(")
+	takeAt := strings.Index(js, "function takeVideo(")
+	if primeAt < 0 || takeAt < primeAt {
+		t.Fatal("primeWill")
+	}
+	prime := js[primeAt:takeAt]
+	flatAt := strings.Index(prime, `data-flat") === "1"`)
+	setAt := strings.Index(prime, `willChange = "transform, opacity"`)
+	if flatAt < 0 || setAt < flatAt {
+		t.Fatal("will-change on a flat slot")
+	}
+	hideAt := strings.Index(js, "function hide(")
+	hide := js[hideAt:]
+	toAt := strings.Index(hide, "setTimeout")
+	timeout := hide[toAt:]
+	genAt := strings.Index(timeout, "hideGen[id] !== g")
+	clrAt := strings.Index(timeout, `willChange = ""`)
+	if hideAt < 0 || toAt < 0 || genAt < 0 || clrAt < genAt {
+		t.Fatal("older hide clears will-change")
+	}
+	if strings.Index(hide, "primeWill(") < 0 || strings.Index(hide, "primeWill(") > strings.Index(hide, `classList.remove("is-on")`) {
+		t.Fatal("will-change before is-on drops")
+	}
+
+	ptAt := strings.Index(js, "function paintTimeLeft(")
+	armAt := strings.Index(js, "function armClock(")
+	pt := js[ptAt:armAt]
+	relAt := strings.Index(pt, "if (relayout")
+	if ptAt < 0 || armAt < ptAt || relAt < 0 || !strings.Contains(pt[relAt:], "applyLook") || !strings.Contains(pt[:relAt], "ticker-copy") {
+		t.Fatal("time left tick")
+	}
+	head := pt[:relAt]
+	if strings.Contains(head, "applyLook") || strings.Contains(head, "fillHeight") || strings.Contains(head, "paceTicker") || strings.Contains(head, "--ticker-ms") {
+		t.Fatal("tick measures")
+	}
+
+	look := mustRead(t, "web/shared/look.js")
+	if !strings.Contains(look, "_heshFs") || !strings.Contains(look, "clientWidth") || !strings.Contains(look, "clientHeight") || !strings.Contains(look, "font_size") || !strings.Contains(look, "textContent") {
+		t.Fatal("shrink cache key")
+	}
+	if !strings.Contains(look, `fonts.status === "loaded"`) {
+		t.Fatal("cache before fonts")
+	}
+	shrink := strings.Index(look, `fit !== "shrink"`)
+	tail := look[shrink:]
+	if shrink < 0 || strings.Index(tail, "scrollWidth") < strings.Index(tail, "cachedFs(") {
+		t.Fatal("cache after the shrink loop")
+	}
+
+	ensAt := strings.Index(js, "function ensurePixi(")
+	sendAt := strings.Index(js, "function sendEnded(")
+	block := js[ensAt:sendAt]
+	if ensAt < 0 || sendAt < ensAt || !strings.Contains(block, "data-pixi") || !strings.Contains(block, "pixi.min.js") || !strings.Contains(block, ".then(") {
+		t.Fatal("startTheme waits on the marked theme script")
+	}
+	emAt := strings.Index(js, "function mountEmotes(")
+	flatFn := strings.Index(js, "function flatMedia(")
+	if emAt < 0 || flatFn < emAt || strings.Contains(js[emAt:flatFn], "pixi") {
+		t.Fatal("confetti or emotes load pixi")
+	}
+	if !strings.Contains(js, `preload = "none"`) || !strings.Contains(js, `preload = "auto"`) || !strings.Contains(js, "videoPool") || strings.Contains(js, ".load(") {
+		t.Fatal("video pool")
+	}
+	parkAt := strings.Index(js, "function parkVideo(")
+	relFn := strings.Index(js, "function releaseMedia(")
+	park := js[parkAt:relFn]
+	if parkAt < 0 || relFn < parkAt || strings.Contains(park, "mediaSrc") || strings.Contains(park, "?s=") {
+		t.Fatal("pool keyed by seq")
+	}
+
+	obs := mustRead(t, "obs.go")
+	fnAt := strings.Index(obs, "func obsBrowserSettings")
+	fnEnd := strings.Index(obs, "func (o *obsClient) ensureBrowserSource")
+	fn := obs[fnAt:fnEnd]
+	fpsAt := strings.Index(fn, `"fps_custom"`)
+	if fnAt < 0 || fnEnd < fnAt || fpsAt < 0 || !strings.Contains(fn[fpsAt:fpsAt+40], "false") {
+		t.Fatal("fps_custom")
+	}
+	for _, name := range []string{"../../docs/md/obs.md", "../../docs/md/overlay.md"} {
+		page := mustRead(t, name)
+		if !strings.Contains(page, "Custom FPS 30") || !strings.Contains(page, "Hardware Acceleration") || !strings.Contains(page, "smaller canvas") {
+			t.Fatal(name)
+		}
+	}
+
+	s, ts := testSrv(t)
+	dir := filepath.Join(s.dataDir, "themes", "pixi-drop")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "theme.css"), []byte("/*x*/"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "theme.js"), []byte("var PIXI = 1;\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.Get(ts + "/overlay/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	html := string(body)
+	if res.StatusCode != 200 || strings.Contains(html, "pixi.min.js") {
+		t.Fatal("served overlay loads pixi", res.StatusCode)
+	}
+	if !strings.Contains(html, `data-pixi="1" src="/shared/themes/lcd-glass/theme.js"`) {
+		t.Fatal("lcd-glass mark")
+	}
+	if !strings.Contains(html, `data-pixi="1" src="/shared/themes/pixi-drop/theme.js"`) {
+		t.Fatal("data-dir mark")
+	}
+	if strings.Contains(html, `data-pixi="1" src="/shared/themes/base/theme.js"`) {
+		t.Fatal("base marked")
+	}
+}
+
 func TestLayerFind(t *testing.T) {
 	html := mustRead(t, "web/composer/index.html")
 	find := strings.Index(html, `id="layer-find"`)

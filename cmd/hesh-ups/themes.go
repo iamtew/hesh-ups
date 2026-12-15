@@ -19,6 +19,7 @@ type themeInfo struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	hasJS bool
+	pixi  bool // theme.js mentions PIXI; overlay loads the library before start
 }
 
 // listThemes is plain, then every folder that has theme.css.
@@ -68,7 +69,13 @@ func scanThemes(fsys fs.FS, into map[string]themeInfo) {
 			continue
 		}
 		_, jsErr := fs.Stat(fsys, id+"/theme.js")
-		into[id] = themeInfo{ID: id, Name: themeName(fsys, id), hasJS: jsErr == nil}
+		pixi := false
+		if jsErr == nil {
+			if b, err := fs.ReadFile(fsys, id+"/theme.js"); err == nil && bytes.Contains(b, []byte("PIXI")) {
+				pixi = true
+			}
+		}
+		into[id] = themeInfo{ID: id, Name: themeName(fsys, id), hasJS: jsErr == nil, pixi: pixi}
 	}
 }
 
@@ -98,7 +105,12 @@ func (s *Server) injectThemes(html []byte) []byte {
 		}
 		css.WriteString("    <link rel=\"stylesheet\" href=\"/shared/themes/" + th.ID + "/theme.css\" />\n")
 		if th.hasJS {
-			js.WriteString("    <script src=\"/shared/themes/" + th.ID + "/theme.js\"></script>\n")
+			// data-pixi marks a theme whose script needs PIXI, including a data-dir theme. base does not.
+			mark := ""
+			if th.pixi {
+				mark = ` data-pixi="1"`
+			}
+			js.WriteString("    <script" + mark + " src=\"/shared/themes/" + th.ID + "/theme.js\"></script>\n")
 		}
 	}
 	out := bytes.ReplaceAll(html, []byte("<!--theme-css-->"), []byte(strings.TrimRight(css.String(), "\n")))
