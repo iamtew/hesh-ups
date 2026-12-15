@@ -527,3 +527,34 @@ Rejected. Do not bring these back:
 - A Settings control that rewrites sources already in OBS.
 - Another interval while nothing is showing.
 - A second browser source, npm, or product rules moved out of Go.
+
+---
+
+## Smoke
+
+Decided. Not built.
+
+Confetti is `media_kind` `confetti`. `confettiLook` and `validConfetti` in `look.go` own `aim`, `spread`, `density`, `speed`, `size`, and `colors`. The save switch in `http.go` runs `confettiLook` for confetti and `stripConfetti` for every other kind. `validSlot` in `slots.go` allows the kind and rejects a parent (`invalid parent`). `mediaURLKind` returns `""` for confetti. `waitEnded` is true for confetti when playback is not `loop` and there is no duration. `mountConfetti` in `web/overlay/app.js` calls `heshConfetti.start` (`web/shared/confetti.js`). Play once with no duration passes `onDone` → `sendEnded`. A duration or `loop` passes `rate` of `density` per second. `update` returns without restarting confetti or emote. `hide` clears `_confettiStop`. `flatMedia` includes both, so they get no In/Out. `place` stretches confetti, and emote burst, to the canvas. Emote rain keeps `x,y,w,h`. Composer `burstSlot` draws confetti as a point (`w` and `h` of 0). `topFx` keeps confetti and emote out of groups. The inspector section is **Confetti**. **Play** is absent there. Add buttons are `data-add-kind="confetti"` in `web/composer/index.html`. `kindIconName` and Triggers `kindIcon` map the kind to a Tabler name.
+
+**Smoke** is a top-level slot. The word is **smoke**. The box (`x,y,w,h`) is the plume.
+
+- Streaks spawn in the box and are thrown along **Aim** (default 270, up). **Spread** is how wide that throw opens. A curl-noise flow then carries them, eddies included, so the cloud folds. Each streak stretches along its velocity, longer when it is faster, and fades from a hot core through **Palette** (`colors`) to nothing. One sim, drawn three times: a fine fast filament layer, a mid layer, and a slow fat layer at low opacity. A streak that leaves the box is gone. Canvas 2d, same lane as `heshConfetti.start`.
+- **Density**, **Speed**, **Size**, and **Playback** reuse the confetti knobs, ranges, and defaults (`confettiLook`, `validConfetti`). No new look key. The hot core is the young end of the palette ramp, not a second color.
+- Play once and a blank duration is one shot. The overlay sends `ended` when the last streak is gone, and `waitEnded` stops the slot. A duration sprays `density` per second until the clock, then the streaks clear with the slot. Loop sprays until Stop. **Update** does not restart the plume. `media_url` stays `""` (`mediaURLKind`).
+- Top-level only. A parent is `invalid parent`. Add it to `topFx`. Leave it out of `burstSlot`, so the plot box keeps `w` and `h`. Overlay `place` keeps the box. `flatMedia` includes it, so no In/Out and no **Play**. The motion section uses the confetti duration copy. Opacity is dropped on save, same as confetti (`stripOpacity`). Solo audio already stops video and audio only. Leave that.
+- Inspector section **Smoke**, same rows as **Confetti**: Palette, Density, Spread, Aim, Speed, Size, Playback. Add control `data-add-kind="smoke"`, `aria-label` **smoke**, on the layer bar and under **Add slot**. Copy the Tabler v3.35.0 outline `smoke` into `cmd/hesh-ups/web/composer/icons.svg` as `tabler-smoke`. The vendored subset has no `smoke` symbol. `kindIconName` and Triggers `kindIcon` use it. Plot Fire preview follows `startConfettiPreview`, drawn in the box.
+
+**Files:** `cmd/hesh-ups/look.go` and `cmd/hesh-ups/http.go` (the kind switch must `confettiLook` smoke, or `stripConfetti` wipes the knobs), `cmd/hesh-ups/slots.go` (`validSlot`, `waitEnded`, `mediaURLKind`), `cmd/hesh-ups/overlays.go` (`placeSlot` parent check), `cmd/hesh-ups/web/shared/smoke.js` (new, beside `confetti.js`), `cmd/hesh-ups/web/overlay/app.js` (`place`, `flatMedia`, `show`, `update`, `hide`) and `web/overlay/index.html` (script tag next to `confetti.js`), `cmd/hesh-ups/web/composer/app.js` (`topFx`, `kindIconName`, inspector, motion, the preview) and `web/composer/index.html`, `web/composer/icons.svg`, `cmd/hesh-ups/web/triggers/app.js` (`kindIcon`), `docs/SPEC.md`, `docs/md/composer.md`. Not `confetti.js`. Not `emotes.js`. Not Pixi. Not a schema migration.
+
+**Tests:** `go test`. In `api_test.go`, beside `TestConfettiSlot`: a smoke slot round-trips `aim`, `spread`, `density`, `speed`, `size`, and `colors`; a parent is `invalid parent`; opacity is dropped; `media_url` is `""`; composer HTML has `data-add-kind="smoke"` and a **Smoke** section; that kind's motion markup has no **Play**; the overlay script does not load Pixi from the smoke path. `TestOverlayPlaybackLocks` stays green.
+
+Rejected. Do not bring these back:
+
+- A spotsmoke port: radial-gradient puffs, pixelation, glitch fringe, a crosshair, URL knobs.
+- `burstSlot`, or a full-canvas layer the way confetti ignores `w,h`.
+- A new look key (lifetime, turbulence, intensity, a second color).
+- In/Out, **Play**, or a group member.
+- Pixi, a shader, or loading Pixi from this slot.
+- Arc, sparks, drain, ring, or any other new kind.
+- Opacity on the streaks.
+- A schema migration.
