@@ -215,8 +215,15 @@
     pixiPromise = new Promise(function (resolve) {
       var s = document.createElement("script");
       s.src = "/shared/vendor/pixi/pixi.min.js";
-      s.onload = function () { resolve(); };
-      s.onerror = function () { resolve(); };
+      function finish() {
+        if (!window.PIXI) {
+          pixiPromise = null;
+          if (s.parentNode) s.parentNode.removeChild(s);
+        }
+        resolve();
+      }
+      s.onload = finish;
+      s.onerror = finish;
       document.head.appendChild(s);
     });
     return pixiPromise;
@@ -234,7 +241,8 @@
       return;
     }
     ensurePixi().then(function () {
-      if (!popup.isConnected) return;
+      // The slot node stays in the canvas. The panel is what hide removes.
+      if (!panel.isConnected || !window.PIXI) return;
       fx[id].start(panel);
     });
   }

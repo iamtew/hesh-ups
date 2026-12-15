@@ -3715,6 +3715,9 @@ func TestOverlayPerf(t *testing.T) {
 	if ensAt < 0 || sendAt < ensAt || !strings.Contains(block, "data-pixi") || !strings.Contains(block, "pixi.min.js") || !strings.Contains(block, ".then(") {
 		t.Fatal("startTheme waits on the marked theme script")
 	}
+	if strings.Contains(block, "popup.isConnected") || !strings.Contains(block, "panel.isConnected") || !strings.Contains(block, "pixiPromise = null") {
+		t.Fatal("pixi start follows a detached panel or a failed load never retries")
+	}
 	emAt := strings.Index(js, "function mountEmotes(")
 	flatFn := strings.Index(js, "function flatMedia(")
 	if emAt < 0 || flatFn < emAt || strings.Contains(js[emAt:flatFn], "pixi") {
