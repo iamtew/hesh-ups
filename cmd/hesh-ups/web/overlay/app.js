@@ -737,7 +737,9 @@
       var el = host.querySelector(kind);
       var vol = (msg.volume != null ? msg.volume : 100) / 100;
       var next = mediaSrc(msg);
-      if (el && el.getAttribute("src") === next) {
+      var url = msg.media_url || "";
+      // Pooled replay keeps the old ?s= seq. Same file stays on this element.
+      if (el && (el.getAttribute("src") === next || (url && el._heshURL === url))) {
         el._heshVol = vol;
         el.volume = vol;
         if (kind === "video") el.style.opacity = solid(msg.look);

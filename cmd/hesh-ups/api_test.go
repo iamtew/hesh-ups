@@ -3732,6 +3732,11 @@ func TestOverlayPerf(t *testing.T) {
 	if parkAt < 0 || relFn < parkAt || strings.Contains(park, "mediaSrc") || strings.Contains(park, "?s=") {
 		t.Fatal("pool keyed by seq")
 	}
+	patchAt := strings.Index(js, "function patchKind(")
+	updAt := strings.Index(js, "function update(")
+	if patchAt < 0 || updAt < patchAt || !strings.Contains(js[patchAt:updAt], "_heshURL") {
+		t.Fatal("update restarts a pooled video")
+	}
 
 	obs := mustRead(t, "obs.go")
 	fnAt := strings.Index(obs, "func obsBrowserSettings")
