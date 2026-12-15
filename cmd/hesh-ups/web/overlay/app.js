@@ -742,6 +742,8 @@
       // Pooled replay keeps the old ?s= seq. Same file stays on this element.
       if (el && (el.getAttribute("src") === next || (url && el._heshURL === url))) {
         el._heshVol = vol;
+        el._heshEnded = ended || null;
+        el.loop = msg.playback === "loop";
         el.volume = vol;
         if (kind === "video") el.style.opacity = solid(msg.look);
         return;

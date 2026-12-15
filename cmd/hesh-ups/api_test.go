@@ -3734,7 +3734,7 @@ func TestOverlayPerf(t *testing.T) {
 	}
 	patchAt := strings.Index(js, "function patchKind(")
 	updAt := strings.Index(js, "function update(")
-	if patchAt < 0 || updAt < patchAt || !strings.Contains(js[patchAt:updAt], "_heshURL") {
+	if patchAt < 0 || updAt < patchAt || !strings.Contains(js[patchAt:updAt], "_heshURL") || !strings.Contains(js[patchAt:updAt], "el.loop") || !strings.Contains(js[patchAt:updAt], "_heshEnded") {
 		t.Fatal("update restarts a pooled video")
 	}
 	takeAt2 := strings.Index(js, "function takeVideo(")
