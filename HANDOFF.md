@@ -466,7 +466,7 @@ Shipped.
 
 **`just run` uses `%LOCALAPPDATA%\hesh-ups-dev`. The installed app keeps `%APPDATA%\hesh-ups`.**
 
-- The `run` recipe sets `HESH_UPS_DB` to `%LOCALAPPDATA%\hesh-ups-dev\hesh-ups.sqlite`, then `go run ./cmd/hesh-ups`. First start creates that folder and a new database. Do not copy `%APPDATA%\hesh-ups` into it.
+- The `run` recipe sets `HESH_UPS_DB` to `%LOCALAPPDATA%\hesh-ups-dev\hesh-ups.sqlite`, then `go run ./cmd/hesh-ups`. `$ErrorActionPreference` is `Stop`, so a failed assignment does not start the process. First start creates that folder and a new database. Do not copy `%APPDATA%\hesh-ups` into it.
 - Leave `run()` as it is. Empty `HESH_UPS_DB` is still the production folder. Start Menu, zip, MSI, and `dist/hesh-ups.exe` must not set the env. No new flag, no new env name.
 - Log, media, themes, emotes, and the WebView folders already follow the database directory. **Open data folder** already opens that directory, so under `just run` it opens the dev one. Do not hardcode AppData into that menu item.
 - Port stays `18745`. One listener. Quit the installed app before `just run`, and quit `just run` before the installed app. Do not bind another port. Do not set `HESH_UPS_HTTP`.

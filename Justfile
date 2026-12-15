@@ -8,7 +8,7 @@ default:
 
 # start tray from source (port 18745)
 run:
-    $env:CGO_ENABLED='0'; $env:HESH_UPS_DB = Join-Path $env:LOCALAPPDATA 'hesh-ups-dev\hesh-ups.sqlite'; go run ./cmd/hesh-ups
+    $ErrorActionPreference='Stop'; $env:CGO_ENABLED='0'; $env:HESH_UPS_DB = Join-Path $env:LOCALAPPDATA 'hesh-ups-dev\hesh-ups.sqlite'; go run ./cmd/hesh-ups
 
 # compile dist/hesh-ups.exe
 build:
