@@ -314,6 +314,7 @@
   }
 
   var smokeRun = {};
+  var smokeSpent = {};
 
   function stopSmokePreview(id) {
     var run = smokeRun[id];
@@ -341,6 +342,7 @@
 
   function startSmokePreview(s) {
     if (!s || s.media_kind !== "smoke" || !window.heshSmoke) return;
+    delete smokeSpent[s.id];
     stopSmokePreview(s.id);
     var lk = confettiLook(s.look);
     var burst = s.playback !== "loop" && !(s.duration_ms > 0);
@@ -374,7 +376,10 @@
     placeSmokeHost(s);
     if (!burst && s.duration_ms > 0) {
       setTimeout(function () {
-        if (smokeRun[s.id] && smokeRun[s.id].stop === stop) stopSmokePreview(s.id);
+        if (smokeRun[s.id] && smokeRun[s.id].stop === stop) {
+          stopSmokePreview(s.id);
+          smokeSpent[s.id] = 1;
+        }
       }, s.duration_ms);
     }
   }
@@ -5258,8 +5263,10 @@
             else if (!confettiRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startConfettiPreview(cur);
           }
           if (cur.media_kind === "smoke") {
-            if (!on) stopSmokePreview(cur.id);
-            else if (!smokeRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startSmokePreview(cur);
+            if (!on) {
+              stopSmokePreview(cur.id);
+              delete smokeSpent[cur.id];
+            } else if (!smokeSpent[cur.id] && !smokeRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startSmokePreview(cur);
           }
           if (cur.media_kind === "emote") {
             if (!on) stopEmotePreview(cur.id);

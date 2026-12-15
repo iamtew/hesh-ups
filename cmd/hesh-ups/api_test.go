@@ -2041,6 +2041,9 @@ func TestSmokeSlot(t *testing.T) {
 	if !strings.Contains(js, "s.x * z") || !strings.Contains(js, "placeSmokeHost(s)") {
 		t.Fatal("smoke preview misses the box")
 	}
+	if !strings.Contains(js, "smokeSpent") {
+		t.Fatal("smoke duration restarts the plume")
+	}
 	mot := strings.Index(js, "var motionInner")
 	play := strings.Index(js, `id="motion-play">Play<`)
 	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "smoke"`) {
