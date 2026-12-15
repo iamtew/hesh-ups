@@ -322,22 +322,33 @@
     delete smokeRun[id];
   }
 
+  // zoom scales the host from its top-left and does not scale left/top.
+  // The plot box is a percentage of the stage, so the origin is canvas px times that zoom.
+  function placeSmokeHost(s) {
+    var run = smokeRun[s.id];
+    if (!run || !run.host) return;
+    var layer = document.getElementById("fx-layer");
+    if (!layer) return;
+    var z = layer.clientWidth / (state.canvas.w || 1);
+    if (!(z > 0)) z = 1;
+    run.host.style.zoom = String(z);
+    run.host.style.left = (s.x * z) + "px";
+    run.host.style.top = (s.y * z) + "px";
+    run.host.style.width = (s.w || 1) + "px";
+    run.host.style.height = (s.h || 1) + "px";
+    run.host.style.zIndex = String(s.z || 0);
+  }
+
   function startSmokePreview(s) {
     if (!s || s.media_kind !== "smoke" || !window.heshSmoke) return;
     stopSmokePreview(s.id);
     var lk = confettiLook(s.look);
     var burst = s.playback !== "loop" && !(s.duration_ms > 0);
     var layer = fxLayer();
-    var z = layer.clientWidth / (state.canvas.w || 1);
     var host = document.createElement("div");
     host.style.position = "absolute";
     host.style.overflow = "hidden";
     host.style.pointerEvents = "none";
-    host.style.zoom = isFinite(z) && z > 0 ? String(z) : "1";
-    host.style.left = s.x + "px";
-    host.style.top = s.y + "px";
-    host.style.width = (s.w || 1) + "px";
-    host.style.height = (s.h || 1) + "px";
     layer.appendChild(host);
     var stopFx = window.heshSmoke.start({
       host: host,
@@ -359,7 +370,8 @@
       stopFx();
       if (host.parentNode) host.parentNode.removeChild(host);
     }
-    smokeRun[s.id] = { stop: stop };
+    smokeRun[s.id] = { stop: stop, host: host };
+    placeSmokeHost(s);
     if (!burst && s.duration_ms > 0) {
       setTimeout(function () {
         if (smokeRun[s.id] && smokeRun[s.id].stop === stop) stopSmokePreview(s.id);
@@ -1537,6 +1549,7 @@
     el.style.width = (s.w / state.canvas.w * 100) + "%";
     el.style.height = (s.h / state.canvas.h * 100) + "%";
     el.style.zIndex = String(s.z || 0);
+    if (s.media_kind === "smoke") placeSmokeHost(s);
   }
 
   function previewText(tmpl) {
@@ -1753,6 +1766,9 @@
   function fitFills() {
     boxes.querySelectorAll(".box").forEach(function (el) {
       fitFill(el, slotById(el.dataset.id));
+    });
+    state.slots.forEach(function (s) {
+      if (s.media_kind === "smoke") placeSmokeHost(s);
     });
   }
 
