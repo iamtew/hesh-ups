@@ -156,6 +156,10 @@
             place(id);
             return;
           }
+          if (nodes[id]._smokeStop) {
+            nodes[id]._smokeStop();
+            nodes[id]._smokeStop = null;
+          }
           if (nodes[id].parentNode) nodes[id].parentNode.removeChild(nodes[id]);
           delete nodes[id];
           clearClock(id);

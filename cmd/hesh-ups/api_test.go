@@ -2052,6 +2052,10 @@ func TestSmokeSlot(t *testing.T) {
 	if strings.Contains(strings.ToLower(mustRead(t, "web/shared/smoke.js")), "pixi") {
 		t.Fatal("smoke loads pixi")
 	}
+	cfg := ov[strings.Index(ov, `msg.type === "config"`):strings.Index(ov, `msg.type === "snapshot"`)]
+	if !strings.Contains(cfg, "_smokeStop") {
+		t.Fatal("dropping a smoke slot leaves the plume running")
+	}
 	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "smoke"`) {
 		t.Fatal("triggers smoke icon")
 	}
