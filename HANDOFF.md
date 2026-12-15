@@ -532,7 +532,7 @@ Rejected. Do not bring these back:
 
 ## Smoke
 
-Decided. Not built.
+Shipped.
 
 Confetti is `media_kind` `confetti`. `confettiLook` and `validConfetti` in `look.go` own `aim`, `spread`, `density`, `speed`, `size`, and `colors`. The save switch in `http.go` runs `confettiLook` for confetti and `stripConfetti` for every other kind. `validSlot` in `slots.go` allows the kind and rejects a parent (`invalid parent`). `mediaURLKind` returns `""` for confetti. `waitEnded` is true for confetti when playback is not `loop` and there is no duration. `mountConfetti` in `web/overlay/app.js` calls `heshConfetti.start` (`web/shared/confetti.js`). Play once with no duration passes `onDone` → `sendEnded`. A duration or `loop` passes `rate` of `density` per second. `update` returns without restarting confetti or emote. `hide` clears `_confettiStop`. `flatMedia` includes both, so they get no In/Out. `place` stretches confetti, and emote burst, to the canvas. Emote rain keeps `x,y,w,h`. Composer `burstSlot` draws confetti as a point (`w` and `h` of 0). `topFx` keeps confetti and emote out of groups. The inspector section is **Confetti**. **Play** is absent there. Add buttons are `data-add-kind="confetti"` in `web/composer/index.html`. `kindIconName` and Triggers `kindIcon` map the kind to a Tabler name.
 

@@ -22,6 +22,7 @@
     if (s.media_kind === "video") return "movie";
     if (s.media_kind === "audio") return "volume";
     if (s.media_kind === "confetti") return "confetti";
+    if (s.media_kind === "smoke") return "smoke";
     if (s.media_kind === "emote") return "mood-smile";
     return "letter-t";
   }

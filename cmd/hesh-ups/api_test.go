@@ -1984,6 +1984,82 @@ func TestConfettiSlot(t *testing.T) {
 	}
 }
 
+func TestSmokeSlot(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/plume", map[string]any{
+		"id": "plume", "label": "Plume", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "smoke", "playback": "once", "enabled": true,
+		"look": map[string]any{
+			"aim": 0, "spread": 90, "density": 12, "speed": 400, "size": 8,
+			"colors": []string{"#EE6B6B", "#5aa8e8"}, "opacity": 40,
+		},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var saved Slot
+	if json.Unmarshal(b, &saved) != nil || saved.MediaKind != "smoke" || saved.MediaPath != "" ||
+		saved.Look.Aim != 0 || saved.Look.Spread != 90 || saved.Look.Density != 12 ||
+		saved.Look.Speed != 400 || saved.Look.Size != 8 ||
+		len(saved.Look.Colors) != 2 || saved.Look.Colors[0] != "#ee6b6b" ||
+		saved.Look.Opacity != 100 || strings.Contains(string(b), `"opacity"`) {
+		t.Fatal("smoke look", string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/plume", map[string]any{
+		"id": "plume", "label": "Plume", "x": 0, "y": 0, "w": 10, "h": 10, "z": 1,
+		"media_kind": "smoke", "playback": "once", "enabled": true, "parent_id": "box",
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "invalid parent") {
+		t.Fatal("smoke in a group", res.StatusCode, string(b))
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/plume", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	if show["media_kind"] != "smoke" || show["media_url"] != "" {
+		t.Fatal(show)
+	}
+	html := mustRead(t, "web/composer/index.html")
+	if !strings.Contains(html, `data-add-kind="smoke"`) || !strings.Contains(html, `aria-label="smoke"`) {
+		t.Fatal("add smoke")
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, `inspSec("smoke", "Smoke"`) {
+		t.Fatal("Smoke section")
+	}
+	mot := strings.Index(js, "var motionInner")
+	play := strings.Index(js, `id="motion-play">Play<`)
+	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "smoke"`) {
+		t.Fatal("smoke motion has Play")
+	}
+	ov := mustRead(t, "web/overlay/app.js")
+	sm := strings.Index(ov, "function mountSmoke(")
+	flat := strings.Index(ov, "function flatMedia(")
+	if sm < 0 || flat < sm || strings.Contains(strings.ToLower(ov[sm:flat]), "pixi") {
+		t.Fatal("smoke loads pixi")
+	}
+	if strings.Contains(strings.ToLower(mustRead(t, "web/shared/smoke.js")), "pixi") {
+		t.Fatal("smoke loads pixi")
+	}
+	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "smoke"`) {
+		t.Fatal("triggers smoke icon")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-smoke"`) {
+		t.Fatal("smoke icon")
+	}
+}
+
 func TestLookThemeColors(t *testing.T) {
 	_, ts := testSrv(t)
 	put := func(look map[string]any) (*http.Response, []byte) {

@@ -537,10 +537,31 @@
     });
   }
 
+  function mountSmoke(n, msg, id) {
+    if (n._smokeStop) n._smokeStop();
+    var meta = slots[id] || {};
+    var look = msg.look || {};
+    var burst = msg.playback !== "loop" && !holdClock(msg);
+    var density = look.density || 80;
+    n._smokeStop = window.heshSmoke.start({
+      host: n,
+      w: meta.w || 320,
+      h: meta.h || 180,
+      aim: look.aim == null ? 270 : look.aim,
+      spread: look.spread || 50,
+      speed: look.speed || 900,
+      size: look.size || 10,
+      colors: look.colors,
+      burst: burst ? density : 0,
+      rate: burst ? 0 : density,
+      onDone: burst ? function () { sendEnded(id, msg.seq); } : null,
+    });
+  }
+
   // Opacity or transform on an ancestor blanks video/audio in WebView2/CEF.
   function flatMedia(msg) {
     var kind = msg.media_kind;
-    if (kind === "confetti" || kind === "emote" || kind === "video" || kind === "audio") return true;
+    if (kind === "confetti" || kind === "smoke" || kind === "emote" || kind === "video" || kind === "audio") return true;
     if (kind !== "group") return false;
     var members = msg.members || [];
     for (var i = 0; i < members.length; i++) {
@@ -635,6 +656,10 @@
       n._confettiStop();
       n._confettiStop = null;
     }
+    if (n._smokeStop) {
+      n._smokeStop();
+      n._smokeStop = null;
+    }
     if (n._emoteStop) {
       n._emoteStop();
       n._emoteStop = null;
@@ -684,6 +709,8 @@
       });
     } else if (kind === "confetti") {
       mountConfetti(n, msg, id);
+    } else if (kind === "smoke") {
+      mountSmoke(n, msg, id);
     } else if (kind === "emote") {
       mountEmotes(n, msg, id);
     } else {
@@ -769,7 +796,7 @@
     var kind = msg.media_kind;
     n.setAttribute("data-kind", kind || "");
     n.style.setProperty("--op", kind === "video" || kind === "audio" ? "1" : solid(msg.look));
-    if (kind === "confetti" || kind === "emote") return;
+    if (kind === "confetti" || kind === "smoke" || kind === "emote") return;
     if (kind === "group") {
       var once = 0;
       (msg.members || []).forEach(function (m) {
@@ -836,6 +863,10 @@
     if (n._confettiStop) {
       n._confettiStop();
       n._confettiStop = null;
+    }
+    if (n._smokeStop) {
+      n._smokeStop();
+      n._smokeStop = null;
     }
     if (n._emoteStop) {
       n._emoteStop();

@@ -256,7 +256,7 @@ func (l Look) stripOpacity() Look {
 	return l
 }
 
-// confettiLook fills cannon defaults. 0 on spread, density, speed, and size means unset.
+// confettiLook fills cannon and smoke defaults. 0 on spread, density, speed, and size means unset.
 // Omitted aim is 270 (12 o'clock). Aim 0 is right and is kept when the key was sent.
 func confettiLook(l Look) Look {
 	l = l.norm()

@@ -408,7 +408,7 @@ func waitEnded(sl Slot, members []showMember, eff *int) bool {
 	if eff != nil {
 		return false
 	}
-	if sl.MediaKind == "video" || sl.MediaKind == "audio" || sl.MediaKind == "confetti" {
+	if sl.MediaKind == "video" || sl.MediaKind == "audio" || sl.MediaKind == "confetti" || sl.MediaKind == "smoke" {
 		return sl.Playback != "loop"
 	}
 	if sl.MediaKind == "emote" {
@@ -575,7 +575,7 @@ func mediaURL(sl Slot) string {
 }
 
 func mediaURLKind(kind, path string) string {
-	if kind == "text" || kind == "group" || kind == "confetti" || kind == "emote" || path == "" {
+	if kind == "text" || kind == "group" || kind == "confetti" || kind == "smoke" || kind == "emote" || path == "" {
 		return ""
 	}
 	return "/media/" + path
@@ -617,7 +617,7 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 		return "reserved_id", "reserved id"
 	}
 	switch sl.MediaKind {
-	case "text", "image", "gif", "video", "audio", "group", "confetti", "emote":
+	case "text", "image", "gif", "video", "audio", "group", "confetti", "smoke", "emote":
 	default:
 		return "invalid_slot", "invalid media_kind"
 	}
@@ -642,10 +642,10 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 	if sl.MediaKind == "group" && sl.ParentID != "" {
 		return "invalid_slot", "nested group"
 	}
-	if (sl.MediaKind == "confetti" || sl.MediaKind == "emote") && sl.ParentID != "" {
+	if (sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "emote") && sl.ParentID != "" {
 		return "invalid_slot", "invalid parent"
 	}
-	if sl.MediaKind == "confetti" {
+	if sl.MediaKind == "confetti" || sl.MediaKind == "smoke" {
 		if key, msg := validConfetti(sl.Look); key != "" {
 			return key, msg
 		}

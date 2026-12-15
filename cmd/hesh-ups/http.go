@@ -657,7 +657,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 			sl.TextTemplate = ""
 		}
 	}
-	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" || sl.MediaKind == "emote" {
+	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "emote" {
 		sl.MediaPath = ""
 	}
 	if sl.MediaKind == "group" {
@@ -689,7 +689,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		sl.Look = sl.Look.norm()
 	}
 	switch sl.MediaKind {
-	case "confetti":
+	case "confetti", "smoke":
 		sl.Look = confettiLook(sl.Look.stripEmote())
 	case "emote":
 		sl.Look = emoteLook(sl.Look)

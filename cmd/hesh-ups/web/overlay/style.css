@@ -51,6 +51,7 @@ html.is-preview body {
 }
 
 .slot[data-kind="confetti"],
+.slot[data-kind="smoke"],
 .slot[data-kind="emote"] {
   overflow: hidden;
   background: transparent;
