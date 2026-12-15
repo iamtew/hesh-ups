@@ -18,7 +18,7 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 
 **Lock** before **Multi-select** so nudge and Trash skip a locked slot in that same pass. **Opacity** before **Play** so the plot fill already has solidity. **Last fire** before **Solo audio** so both can edit `show` in that order. **Export** and **Solo audio** before **Find** so the file menu and Settings are in `index.html` before the layer field.
 
-**Multi-select** is the only item that changes `sel` from one id. **Lock** is not the eye. **Last fire** does not change the Ada sample on Fire. **Play** does not Fire. **Solo audio** stops video and audio only. **Time left** is not chat, goals, or a second duration. **Export** does not switch the active collection.
+**Multi-select** is the only item that changes `sel` from one id. **Lock** is not the eye. **Last fire** does not change the Ada sample on Fire. **Play** does not Fire. **Solo audio** stops video and audio only. **Time left** is not chat, goals, or a second duration. **Export** does not switch the active collection. **Smoke** and **Hearts** share the slot-kind files. Finish one before the other starts.
 
 ---
 
@@ -557,4 +557,38 @@ Rejected. Do not bring these back:
 - Pixi, a shader, or loading Pixi from this slot.
 - Arc, sparks, drain, ring, or any other new kind.
 - Opacity on the streaks.
+- A schema migration.
+
+---
+
+## Hearts
+
+Decided. Not built.
+
+Emote rain keeps `x,y,w,h` as the box the pictures fall through. `emoteLook` defaults `density` 16, `speed` 480, `size` 64. `validEmote` clamps density 1–400, speed 100–3000, size 24–256. Confetti and emote are top-level (`topFx`, `invalid parent`), `flatMedia`, no In/Out, no **Play**. `burstSlot` is the cannon point and is the wrong box. `inspSec` folds a section with `<details>`. Confetti's **Add color** is `f-palette-add`, a Tabler plus, and it is left out of the markup at the cap. Font colors are `colorRow` **Fill** and **Stroke** (`fill`, `stroke`) and **Stroke w** (`stroke_w`, 0–20). `hexColorRe` is `#rgb` or `#rrggbb`. Those three fields are the text face. `lookMarks` includes `#ee6b6b`, `#e87ab0`, and `#b67ae8`. Slot **Color** swatches use `aria-pressed`.
+
+**Hearts** is a top-level slot. The word is **hearts**. The box is where they rise. Each one spawns along the bottom, sways a little, and fades out before the top. The sway is fixed. There is no knob for it.
+
+- Three built-in styles, more than one on at a time: **Classic** (`#ee6b6b`, the symmetrical heart), **Round** (`#e87ab0`, wider than it is tall, rounder lobes), **Slim** (`#b67ae8`, taller than it is wide). Toggle buttons, `aria-pressed`, same press as slot **Color**. A new slot has **Classic** on and the other two off. Turning off the last built-in while no custom heart exists leaves **Classic** on.
+- **Custom** is not a fourth toggle. **Add heart** is the Tabler plus, same pattern as **Add color**. Each one is a custom heart, up to 3. At 3 the plus is absent. A fourth on save is `400`. Each custom heart folds and unfolds. Open, it shows **Fill**, **Stroke**, and **Stroke w**, the Font controls (`colorRow`, the same 0–20 slider). Folded, those rows are gone. A new one starts open: Fill `#ee6b6b`, Stroke `#111111`, Stroke w `0`. **Remove heart** sits on that row. Zero custom hearts is fine.
+- A spawn picks evenly from the built-ins that are on and the custom hearts. Built-in colors stay the three above. Custom uses that heart's fill and stroke. Do not store this list on `fill`, `stroke`, or `stroke_w`.
+- **Density**, **Speed**, and **Size** reuse the emote rain ranges and defaults. Not **Aim**, **Spread**, or **Palette**. Play once and a blank duration is one shot of `density` hearts. The overlay sends `ended` when the last one is gone, and `waitEnded` stops the slot. A duration spawns `density` per second until the clock, then they clear with the slot. Loop spawns until Stop. **Update** does not restart them. `media_url` stays `""`.
+- Top-level only. A parent is `invalid parent`. Add it to `topFx`. Leave it out of `burstSlot`. Overlay `place` keeps the box. `flatMedia` includes it, so no In/Out and no **Play**. Opacity is dropped on save. Solo audio is unchanged.
+- Inspector section **Hearts** (`inspSec`, and **Reset** the way **Confetti** has it). Order: the three toggles, the custom hearts, **Add heart**, then Density, Speed, Size, Playback. **Reset** is one **Classic**, no custom hearts, and the rain defaults. Add control `data-add-kind="hearts"`, `aria-label` **hearts**, hint **They rise**, on the layer bar and under **Add slot**. Copy the Tabler v3.35.0 outline `heart` into `icons.svg` as `tabler-heart`. The vendored subset has no `heart` symbol. `kindIconName` and Triggers `kindIcon` use it. Plot Fire preview follows `startConfettiPreview`, drawn in the box.
+
+**Files:** `cmd/hesh-ups/look.go` and `cmd/hesh-ups/http.go` (the kind switch must keep the heart list and the rain density, speed, and size; `stripConfetti` and `emoteLook` wipe the wrong fields), `cmd/hesh-ups/slots.go` (`validSlot`, `waitEnded`, `mediaURLKind`), `cmd/hesh-ups/overlays.go` (`placeSlot` parent check), `cmd/hesh-ups/web/shared/hearts.js` (new, beside `confetti.js`), `cmd/hesh-ups/web/overlay/app.js` (`place`, `flatMedia`, `show`, `update`, `hide`) and `web/overlay/index.html`, `cmd/hesh-ups/web/composer/app.js` (`topFx`, `kindIconName`, `inspSec`, the section, the preview) and `web/composer/index.html`, `web/composer/icons.svg`, `cmd/hesh-ups/web/triggers/app.js` (`kindIcon`), `docs/SPEC.md`, `docs/md/composer.md`. Not `confetti.js`. Not `emotes.js`. Not `fill` / `stroke` / `stroke_w` as the heart store. Not Pixi. Not a schema migration.
+
+**Tests:** `go test`. In `api_test.go`, beside `TestConfettiSlot`: omitted look saves one **Classic**; three custom hearts round-trip their fill, stroke, and stroke width; a fourth is `400`; a parent is `invalid parent`; opacity is dropped; `media_url` is `""`; composer script has **Classic**, **Round**, **Slim**, **Add heart**, **Remove heart**, and the Fill rows only on a custom heart; that kind's motion markup has no **Play**; the overlay script does not load Pixi from the hearts path. `TestOverlayPlaybackLocks` stays green.
+
+Rejected. Do not bring these back:
+
+- **Aim**, **Spread**, **Palette**, or **Linger**.
+- `burstSlot`, or a full-canvas layer.
+- Storing the hearts on Font **Fill**, **Stroke**, and **Stroke w**.
+- A single-select style, so the three built-ins cannot be on together.
+- More than three custom hearts, or a custom heart with knobs past Fill, Stroke, and Stroke w.
+- An uploaded picture as a heart.
+- In/Out, **Play**, or a group member.
+- Pixi, or loading Pixi from this slot.
+- Fireworks, coins, or any other new kind in this item.
 - A schema migration.
