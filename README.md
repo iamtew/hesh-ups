@@ -34,4 +34,6 @@ just test
 just build-dist
 ```
 
+`just run` uses `%LOCALAPPDATA%\hesh-ups-dev` and does not touch the installed app's data.
+
 MIT — see [LICENSE](LICENSE).

@@ -84,7 +84,7 @@ Do not add a round trip that only moves pixels.
 | Canvas | `1920x1080` |
 | Token | empty = off |
 | DB | `%APPDATA%\hesh-ups\hesh-ups.sqlite` |
-| DB override | env `HESH_UPS_DB` (tests: temp file) |
+| DB override | env `HESH_UPS_DB` (tests: temp file). `just run` sets it to `%LOCALAPPDATA%\hesh-ups-dev\hesh-ups.sqlite` |
 | Assets dir | next to the DB file, folder `media/` |
 | Themes dir | next to the DB file, folder `themes/` (created on start) |
 | Emotes dir | next to the DB file, folder `emotes/` (created on start). `manifest.json` plus `channel\` and `global\` pictures. Not in git. Overlay loads `GET /emotes/...` only |

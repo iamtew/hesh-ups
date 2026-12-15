@@ -460,9 +460,9 @@ Rejected. Do not bring these back:
 
 ## Dev data dir
 
-Decided. Not built.
+Shipped.
 
-`just run` in `Justfile` is `go run ./cmd/hesh-ups` and does not set a database path. `run()` in `cmd/hesh-ups/main.go` uses `%APPDATA%\hesh-ups\hesh-ups.sqlite` when `HESH_UPS_DB` is empty. `NewServer` sets `dataDir` to the directory of that file (`http.go`). `setupFileLog` (`log.go`) writes `hesh-ups.log` there. `openDB` (`db.go`) creates the parent. `media/`, `themes/`, and `emotes/` are created next to the DB. Tray **Open data folder** opens `s.dataDir` (`tray.go`). WebView folders are `wv-composer`, `wv-triggers`, and `wv-overlay` under that same directory. The shipped default is the SPEC Defaults table. `go test` passes a temp file into `NewServer` and never reads `HESH_UPS_DB`.
+`just run` in `Justfile` sets `HESH_UPS_DB` to `%LOCALAPPDATA%\hesh-ups-dev\hesh-ups.sqlite`, then `go run ./cmd/hesh-ups`. `run()` in `cmd/hesh-ups/main.go` uses `%APPDATA%\hesh-ups\hesh-ups.sqlite` when `HESH_UPS_DB` is empty. `NewServer` sets `dataDir` to the directory of that file (`http.go`). `setupFileLog` (`log.go`) writes `hesh-ups.log` there. `openDB` (`db.go`) creates the parent. `media/`, `themes/`, and `emotes/` are created next to the DB. Tray **Open data folder** opens `s.dataDir` (`tray.go`). WebView folders are `wv-composer`, `wv-triggers`, and `wv-overlay` under that same directory. The shipped default is the SPEC Defaults table. `go test` passes a temp file into `NewServer` and never reads `HESH_UPS_DB`.
 
 **`just run` uses `%LOCALAPPDATA%\hesh-ups-dev`. The installed app keeps `%APPDATA%\hesh-ups`.**
 
