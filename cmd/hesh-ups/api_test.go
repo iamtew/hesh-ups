@@ -3672,12 +3672,18 @@ func TestOverlayPerf(t *testing.T) {
 		t.Fatal("will-change on a flat slot")
 	}
 	hideAt := strings.Index(js, "function hide(")
+	if hideAt < 0 {
+		t.Fatal("older hide clears will-change")
+	}
 	hide := js[hideAt:]
 	toAt := strings.Index(hide, "setTimeout")
+	if toAt < 0 {
+		t.Fatal("older hide clears will-change")
+	}
 	timeout := hide[toAt:]
 	genAt := strings.Index(timeout, "hideGen[id] !== g")
 	clrAt := strings.Index(timeout, `willChange = ""`)
-	if hideAt < 0 || toAt < 0 || genAt < 0 || clrAt < genAt {
+	if genAt < 0 || clrAt < genAt {
 		t.Fatal("older hide clears will-change")
 	}
 	if strings.Index(hide, "primeWill(") < 0 || strings.Index(hide, "primeWill(") > strings.Index(hide, `classList.remove("is-on")`) {
@@ -3686,9 +3692,12 @@ func TestOverlayPerf(t *testing.T) {
 
 	ptAt := strings.Index(js, "function paintTimeLeft(")
 	armAt := strings.Index(js, "function armClock(")
+	if ptAt < 0 || armAt < ptAt {
+		t.Fatal("time left tick")
+	}
 	pt := js[ptAt:armAt]
 	relAt := strings.Index(pt, "if (relayout")
-	if ptAt < 0 || armAt < ptAt || relAt < 0 || !strings.Contains(pt[relAt:], "applyLook") || !strings.Contains(pt[:relAt], "ticker-copy") {
+	if relAt < 0 || !strings.Contains(pt[relAt:], "applyLook") || !strings.Contains(pt[:relAt], "ticker-copy") {
 		t.Fatal("time left tick")
 	}
 	head := pt[:relAt]
@@ -3704,15 +3713,21 @@ func TestOverlayPerf(t *testing.T) {
 		t.Fatal("cache before fonts")
 	}
 	shrink := strings.Index(look, `fit !== "shrink"`)
+	if shrink < 0 {
+		t.Fatal("cache after the shrink loop")
+	}
 	tail := look[shrink:]
-	if shrink < 0 || strings.Index(tail, "scrollWidth") < strings.Index(tail, "cachedFs(") {
+	if strings.Index(tail, "scrollWidth") < strings.Index(tail, "cachedFs(") {
 		t.Fatal("cache after the shrink loop")
 	}
 
 	ensAt := strings.Index(js, "function ensurePixi(")
 	sendAt := strings.Index(js, "function sendEnded(")
+	if ensAt < 0 || sendAt < ensAt {
+		t.Fatal("startTheme waits on the marked theme script")
+	}
 	block := js[ensAt:sendAt]
-	if ensAt < 0 || sendAt < ensAt || !strings.Contains(block, "data-pixi") || !strings.Contains(block, "pixi.min.js") || !strings.Contains(block, ".then(") {
+	if !strings.Contains(block, "data-pixi") || !strings.Contains(block, "pixi.min.js") || !strings.Contains(block, ".then(") {
 		t.Fatal("startTheme waits on the marked theme script")
 	}
 	if strings.Contains(block, "popup.isConnected") || !strings.Contains(block, "panel.isConnected") || !strings.Contains(block, "pixiPromise = null") {
@@ -3728,8 +3743,11 @@ func TestOverlayPerf(t *testing.T) {
 	}
 	parkAt := strings.Index(js, "function parkVideo(")
 	relFn := strings.Index(js, "function releaseMedia(")
+	if parkAt < 0 || relFn < parkAt {
+		t.Fatal("pool keyed by seq")
+	}
 	park := js[parkAt:relFn]
-	if parkAt < 0 || relFn < parkAt || strings.Contains(park, "mediaSrc") || strings.Contains(park, "?s=") {
+	if strings.Contains(park, "mediaSrc") || strings.Contains(park, "?s=") {
 		t.Fatal("pool keyed by seq")
 	}
 	patchAt := strings.Index(js, "function patchKind(")
@@ -3755,9 +3773,12 @@ func TestOverlayPerf(t *testing.T) {
 	obs := mustRead(t, "obs.go")
 	fnAt := strings.Index(obs, "func obsBrowserSettings")
 	fnEnd := strings.Index(obs, "func (o *obsClient) ensureBrowserSource")
+	if fnAt < 0 || fnEnd < fnAt {
+		t.Fatal("fps_custom")
+	}
 	fn := obs[fnAt:fnEnd]
 	fpsAt := strings.Index(fn, `"fps_custom"`)
-	if fnAt < 0 || fnEnd < fnAt || fpsAt < 0 || !strings.Contains(fn[fpsAt:fpsAt+40], "false") {
+	if fpsAt < 0 || fpsAt+40 > len(fn) || !strings.Contains(fn[fpsAt:fpsAt+40], "false") {
 		t.Fatal("fps_custom")
 	}
 	for _, name := range []string{"../../docs/md/obs.md", "../../docs/md/overlay.md"} {
