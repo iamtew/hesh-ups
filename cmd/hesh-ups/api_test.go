@@ -2041,8 +2041,9 @@ func TestSmokeSlot(t *testing.T) {
 	if !strings.Contains(js, "s.x * z") || !strings.Contains(js, "placeSmokeHost(s)") {
 		t.Fatal("smoke preview misses the box")
 	}
-	if !strings.Contains(js, "smokeSpent") {
-		t.Fatal("smoke duration restarts the plume")
+	prev := js[strings.Index(js, "function startSmokePreview("):strings.Index(js, "var emoteRun")]
+	if strings.Contains(prev, "setTimeout") || strings.Contains(js, "smokeSpent") {
+		t.Fatal("smoke preview timer fights the slot")
 	}
 	mot := strings.Index(js, "var motionInner")
 	play := strings.Index(js, `id="motion-play">Play<`)
