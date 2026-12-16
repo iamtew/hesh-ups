@@ -69,13 +69,15 @@
     var cursor = (Math.random() * pool.length) | 0;
 
     function spawn(n) {
-      var k, pick, pad;
-      pad = size * 0.4;
+      var k, pick, margin, span;
+      // A heart wider than the box still starts on the bottom edge.
+      margin = Math.min(size * 0.4, Math.max(0, (w - 1) / 2));
+      span = Math.max(0, w - margin * 2);
       for (k = 0; k < n; k++) {
         pick = pool[cursor % pool.length];
         cursor++;
         pieces.push({
-          x0: pad + Math.random() * Math.max(1, w - pad * 2),
+          x0: margin + Math.random() * span,
           phase: Math.random() * Math.PI * 2,
           age: 0,
           life: (h / speed) * (0.85 + Math.random() * 0.3),
@@ -107,8 +109,10 @@
         }
       }
       ctx.clearRect(0, 0, w, h);
-      y0 = h - size * 0.4;
-      y1 = size * 0.55;
+      // Tip on the bottom, fade out before the top. Taller than the box still rises.
+      y0 = h - Math.min(size * 0.36, h * 0.2);
+      y1 = Math.min(size * 0.5, h * 0.25);
+      if (y1 > y0 - h * 0.35) y1 = y0 - h * 0.35;
       for (k = pieces.length - 1; k >= 0; k--) {
         p = pieces[k];
         p.age += dt;
