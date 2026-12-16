@@ -61,6 +61,16 @@
     canvas.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none";
     host.appendChild(canvas);
     var ctx = canvas.getContext("2d");
+    if (!ctx) {
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      // After start returns, so the caller can store the stop handle first.
+      var timer = 0;
+      if (opts.onDone) timer = setTimeout(opts.onDone, 0);
+      return function () {
+        if (timer) clearTimeout(timer);
+        timer = 0;
+      };
+    }
     var pieces = [];
     var acc = 0;
     var last = 0;
