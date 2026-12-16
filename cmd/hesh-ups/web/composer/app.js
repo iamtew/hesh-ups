@@ -435,6 +435,14 @@
     delete heartsRun[id];
   }
 
+  // Trash, undo, and a kind change drop the slot. The host sits on the fx layer, not the box.
+  function stopOrphanHearts() {
+    Object.keys(heartsRun).forEach(function (id) {
+      var sl = slotById(id);
+      if (!sl || sl.media_kind !== "hearts") stopHeartsPreview(id);
+    });
+  }
+
   function placeHeartsHost(s) {
     var run = heartsRun[s.id];
     if (!run || !run.host) return;
@@ -1020,6 +1028,7 @@
         forgetHistory();
       }
       state = s;
+      stopOrphanHearts();
       if (s.overlay && s.overlay.id) {
         try { sessionStorage.setItem("hesh-ups-overlay", s.overlay.id); } catch (e) { /* private mode */ }
       }
