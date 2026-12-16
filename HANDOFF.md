@@ -15,10 +15,12 @@ Side-chat dispatch. One chat per item. Start a wave when the previous wave has c
 5. **Paste** — shipped
 6. **Time left** — shipped
 7. **Find** — shipped
+8. **Smoke** — shipped
+9. **Hearts** — shipped
 
-**Lock** before **Multi-select** so nudge and Trash skip a locked slot in that same pass. **Opacity** before **Play** so the plot fill already has solidity. **Last fire** before **Solo audio** so both can edit `show` in that order. **Export** and **Solo audio** before **Find** so the file menu and Settings are in `index.html` before the layer field.
+**Lock** before **Multi-select** so nudge and Trash skip a locked slot in that same pass. **Opacity** before **Play** so the plot fill already has solidity. **Last fire** before **Solo audio** so both can edit `show` in that order. **Export** and **Solo audio** before **Find** so the file menu and Settings are in `index.html` before the layer field. **Smoke** before **Hearts** so the confetti look path gained a kind before the heart list landed on that switch.
 
-**Multi-select** is the only item that changes `sel` from one id. **Lock** is not the eye. **Last fire** does not change the Ada sample on Fire. **Play** does not Fire. **Solo audio** stops video and audio only. **Time left** is not chat, goals, or a second duration. **Export** does not switch the active collection. **Smoke** and **Hearts** share the slot-kind files. Finish one before the other starts.
+**Multi-select** is the only item that changes `sel` from one id. **Lock** is not the eye. **Last fire** does not change the Ada sample on Fire. **Play** does not Fire. **Solo audio** stops video and audio only. **Time left** is not chat, goals, or a second duration. **Export** does not switch the active collection.
 
 ---
 
