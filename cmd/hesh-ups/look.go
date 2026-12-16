@@ -18,6 +18,13 @@ var lookFonts = []string{
 	"inter", "oswald", "montserrat", "rubik", "playfair", "jetbrains", "outfit",
 }
 
+// Heart is one custom heart. Built-ins live on Look.HeartOn, not here.
+type Heart struct {
+	Fill    string `json:"fill"`
+	Stroke  string `json:"stroke"`
+	StrokeW int    `json:"stroke_w"`
+}
+
 type Look struct {
 	Font        string   `json:"font"`
 	FontSize    int      `json:"font_size"`
@@ -39,16 +46,18 @@ type Look struct {
 	Accent      string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
 	Aim         int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is right
 	aimSet      bool     // aim was in the JSON; omitted means 12 o'clock
-	Spread      int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
-	Density     int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
-	Speed       int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
-	Size        int      `json:"size,omitempty"`    // confetti: piece length px; emote: edge px; 0 = unset
-	Colors      []string `json:"colors,omitempty"`  // confetti palette; empty = the eight marks
-	Style       string   `json:"style,omitempty"`   // emote: rain | burst
-	Linger      bool     `json:"linger,omitempty"`  // emote: stay and settle; default off
-	Faces       string   `json:"faces,omitempty"`   // emote: one | these | all
-	Emotes      []string `json:"emotes,omitempty"`  // emote: set/code, set is channel or global
-	Opacity     int      `json:"opacity,omitempty"` // text, image, gif, video: 0–100; omitted is 100
+	Spread      int      `json:"spread,omitempty"`   // confetti: full cone, 1–180; 0 = unset
+	Density     int      `json:"density,omitempty"`  // confetti: pieces, or pieces per second; 0 = unset
+	Speed       int      `json:"speed,omitempty"`    // confetti: px/s; 0 = unset
+	Size        int      `json:"size,omitempty"`     // confetti: piece length px; emote: edge px; 0 = unset
+	Colors      []string `json:"colors,omitempty"`   // confetti palette; empty = the eight marks
+	Style       string   `json:"style,omitempty"`    // emote: rain | burst
+	Linger      bool     `json:"linger,omitempty"`   // emote: stay and settle; default off
+	Faces       string   `json:"faces,omitempty"`    // emote: one | these | all
+	Emotes      []string `json:"emotes,omitempty"`   // emote: set/code, set is channel or global
+	HeartOn     []string `json:"heart_on,omitempty"` // hearts: classic, round, slim; omitted is classic
+	Hearts      []Heart  `json:"hearts,omitempty"`   // hearts: custom fill, stroke, stroke width. Not Fill/Stroke/StrokeW
+	Opacity     int      `json:"opacity,omitempty"`  // text, image, gif, video: 0–100; omitted is 100
 	opacitySet  bool
 }
 
@@ -106,6 +115,8 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Linger     bool     `json:"linger"`
 		Faces      string   `json:"faces"`
 		Emotes     []string `json:"emotes"`
+		HeartOn    []string `json:"heart_on"`
+		Hearts     []Heart  `json:"hearts"`
 		Opacity    *int     `json:"opacity"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
@@ -138,6 +149,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Primary: r.Primary, Accent: r.Accent,
 		Aim: aim, aimSet: r.Aim != nil, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
 		Style: r.Style, Linger: r.Linger, Faces: r.Faces, Emotes: r.Emotes,
+		HeartOn: r.HeartOn, Hearts: r.Hearts,
 		Opacity: op, opacitySet: opSet,
 	}.norm()
 	return nil
@@ -150,6 +162,7 @@ func (l Look) empty() bool {
 		l.Primary == "" && l.Accent == "" &&
 		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0 &&
 		l.Style == "" && !l.Linger && l.Faces == "" && len(l.Emotes) == 0 &&
+		len(l.HeartOn) == 0 && len(l.Hearts) == 0 &&
 		!l.opacitySet
 }
 
@@ -235,6 +248,12 @@ func (l Look) norm() Look {
 	if len(l.Emotes) > 0 {
 		d.Emotes = append([]string(nil), l.Emotes...)
 	}
+	if len(l.HeartOn) > 0 {
+		d.HeartOn = append([]string(nil), l.HeartOn...)
+	}
+	if len(l.Hearts) > 0 {
+		d.Hearts = append([]Heart(nil), l.Hearts...)
+	}
 	d.Opacity = 100
 	if l.opacitySet {
 		d.Opacity = l.Opacity
@@ -302,6 +321,64 @@ func (l Look) stripEmote() Look {
 	return l
 }
 
+func (l Look) stripHearts() Look {
+	l.HeartOn = nil
+	l.Hearts = nil
+	return l
+}
+
+// heartsLook keeps the heart list and the emote-rain density, speed, and size.
+// Aim, spread, palette, and emote knobs are dropped. An empty list is Classic.
+func heartsLook(l Look) Look {
+	l = l.norm()
+	l.Aim, l.Spread = 0, 0
+	l.aimSet = false
+	l.Colors = nil
+	l = l.stripEmote()
+	if l.Density == 0 {
+		l.Density = 16
+	}
+	if l.Speed == 0 {
+		l.Speed = 480
+	}
+	if l.Size == 0 {
+		l.Size = 64
+	}
+	known := map[string]bool{}
+	var bad []string
+	for _, name := range l.HeartOn {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name == "" {
+			continue
+		}
+		switch name {
+		case "classic", "round", "slim":
+			known[name] = true
+		default:
+			bad = append(bad, name)
+		}
+	}
+	var on []string
+	for _, name := range []string{"classic", "round", "slim"} {
+		if known[name] {
+			on = append(on, name)
+		}
+	}
+	on = append(on, bad...)
+	hearts := make([]Heart, 0, len(l.Hearts))
+	for _, h := range l.Hearts {
+		h.Fill = strings.ToLower(strings.TrimSpace(h.Fill))
+		h.Stroke = strings.ToLower(strings.TrimSpace(h.Stroke))
+		hearts = append(hearts, h)
+	}
+	if len(on) == 0 && len(hearts) == 0 {
+		on = []string{"classic"}
+	}
+	l.HeartOn = on
+	l.Hearts = hearts
+	return l
+}
+
 // emoteLook fills rain defaults. 0 on spread, density, speed, and size means unset.
 // faces all drops the code list. Colors are the cannon palette and do not apply.
 func emoteLook(l Look) Look {
@@ -366,6 +443,8 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Linger     bool     `json:"linger,omitempty"`
 		Faces      string   `json:"faces,omitempty"`
 		Emotes     []string `json:"emotes,omitempty"`
+		HeartOn    []string `json:"heart_on,omitempty"`
+		Hearts     []Heart  `json:"hearts,omitempty"`
 		Opacity    *int     `json:"opacity,omitempty"`
 	}
 	o := lookJSON{
@@ -376,6 +455,7 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Mark: l.Mark, Primary: l.Primary, Accent: l.Accent,
 		Spread: l.Spread, Density: l.Density, Speed: l.Speed, Size: l.Size, Colors: l.Colors,
 		Style: l.Style, Linger: l.Linger, Faces: l.Faces, Emotes: l.Emotes,
+		HeartOn: l.HeartOn, Hearts: l.Hearts,
 	}
 	if l.aimSet {
 		a := l.Aim
@@ -443,6 +523,40 @@ func validEmote(l Look) (errKey, msg string) {
 	}
 	if l.Spread < 1 || l.Spread > 180 {
 		return "invalid_slot", "invalid look spread"
+	}
+	if l.Density < 1 || l.Density > 400 {
+		return "invalid_slot", "invalid look density"
+	}
+	if l.Speed < 100 || l.Speed > 3000 {
+		return "invalid_slot", "invalid look speed"
+	}
+	if l.Size < 24 || l.Size > 256 {
+		return "invalid_slot", "invalid look size"
+	}
+	return "", ""
+}
+
+func validHearts(l Look) (errKey, msg string) {
+	if len(l.Hearts) > 3 {
+		return "invalid_slot", "invalid look heart"
+	}
+	for _, name := range l.HeartOn {
+		switch name {
+		case "classic", "round", "slim":
+		default:
+			return "invalid_slot", "invalid look heart"
+		}
+	}
+	if len(l.HeartOn) == 0 && len(l.Hearts) == 0 {
+		return "invalid_slot", "invalid look heart"
+	}
+	for _, h := range l.Hearts {
+		if !hexColorRe.MatchString(h.Fill) || !hexColorRe.MatchString(h.Stroke) {
+			return "invalid_slot", "invalid look heart"
+		}
+		if h.StrokeW < 0 || h.StrokeW > 20 {
+			return "invalid_slot", "invalid look heart"
+		}
 	}
 	if l.Density < 1 || l.Density > 400 {
 		return "invalid_slot", "invalid look density"

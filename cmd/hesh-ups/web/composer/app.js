@@ -138,6 +138,7 @@
     if (kind === "audio") return "volume";
     if (kind === "confetti") return "confetti";
     if (kind === "smoke") return "smoke";
+    if (kind === "hearts") return "heart";
     if (kind === "emote") return "mood-smile";
     return "letter-t";
   }
@@ -161,12 +162,45 @@
     };
   }
 
+  var HEART_STYLES = [
+    { id: "classic", label: "Classic" },
+    { id: "round", label: "Round" },
+    { id: "slim", label: "Slim" },
+  ];
+
+  function heartsLook(lk) {
+    lk = lk || {};
+    var on = [];
+    var raw = lk.heart_on || [];
+    HEART_STYLES.forEach(function (b) {
+      if (raw.indexOf(b.id) >= 0) on.push(b.id);
+    });
+    var hearts = [];
+    (lk.hearts || []).forEach(function (h) {
+      if (hearts.length >= 3) return;
+      h = h || {};
+      hearts.push({
+        fill: lookHexOK(h.fill) ? String(h.fill).toLowerCase() : "#ee6b6b",
+        stroke: lookHexOK(h.stroke) ? String(h.stroke).toLowerCase() : "#111111",
+        stroke_w: Math.min(20, Math.max(0, +h.stroke_w || 0)),
+      });
+    });
+    if (!on.length && !hearts.length) on = ["classic"];
+    return {
+      heart_on: on,
+      hearts: hearts,
+      density: lk.density > 0 ? Math.min(400, lk.density) : 16,
+      speed: lk.speed > 0 ? Math.min(3000, Math.max(100, lk.speed)) : 480,
+      size: lk.size > 0 ? Math.min(256, Math.max(24, lk.size)) : 64,
+    };
+  }
+
   function burstSlot(s) {
     return !!(s && (s.media_kind === "confetti" || (s.media_kind === "emote" && emoteLook(s.look).style === "burst")));
   }
 
   function topFx(kind) {
-    return kind === "confetti" || kind === "smoke" || kind === "emote";
+    return kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote";
   }
 
   function fireId(s) {
@@ -372,6 +406,65 @@
     }
     smokeRun[s.id] = { stop: stop, host: host };
     placeSmokeHost(s);
+  }
+
+  var heartsRun = {};
+  var heartOpen = {};
+
+  function stopHeartsPreview(id) {
+    var run = heartsRun[id];
+    if (!run) return;
+    run.stop();
+    delete heartsRun[id];
+  }
+
+  function placeHeartsHost(s) {
+    var run = heartsRun[s.id];
+    if (!run || !run.host) return;
+    var layer = document.getElementById("fx-layer");
+    if (!layer) return;
+    var z = layer.clientWidth / (state.canvas.w || 1);
+    if (!(z > 0)) z = 1;
+    run.host.style.zoom = String(z);
+    run.host.style.left = (s.x * z) + "px";
+    run.host.style.top = (s.y * z) + "px";
+    run.host.style.width = (s.w || 1) + "px";
+    run.host.style.height = (s.h || 1) + "px";
+    run.host.style.zIndex = String(s.z || 0);
+  }
+
+  function startHeartsPreview(s) {
+    if (!s || s.media_kind !== "hearts" || !window.heshHearts) return;
+    stopHeartsPreview(s.id);
+    var lk = heartsLook(s.look);
+    var burst = s.playback !== "loop" && !(s.duration_ms > 0);
+    var layer = fxLayer();
+    var host = document.createElement("div");
+    host.style.position = "absolute";
+    host.style.overflow = "hidden";
+    host.style.pointerEvents = "none";
+    layer.appendChild(host);
+    var stopFx = window.heshHearts.start({
+      host: host,
+      w: s.w || 1,
+      h: s.h || 1,
+      heartOn: lk.heart_on,
+      hearts: lk.hearts,
+      speed: lk.speed,
+      size: lk.size,
+      burst: burst ? lk.density : 0,
+      rate: burst ? 0 : lk.density,
+      onDone: function () {
+        if (host.parentNode) host.parentNode.removeChild(host);
+        delete heartsRun[s.id];
+      },
+    });
+    function stop() {
+      stopFx();
+      if (host.parentNode) host.parentNode.removeChild(host);
+    }
+    heartsRun[s.id] = { stop: stop, host: host };
+    placeHeartsHost(s);
   }
 
   var emoteRun = {};
@@ -1312,6 +1405,18 @@
     return saveSlot(s);
   }
 
+  function resetHearts(s) {
+    var look = s.look || {};
+    look.heart_on = ["classic"];
+    look.hearts = [];
+    look.density = 16;
+    look.speed = 480;
+    look.size = 64;
+    s.look = look;
+    s.playback = "once";
+    return saveSlot(s);
+  }
+
   function resetMotion(s) {
     var look = s.look || {};
     look.motion = "fade";
@@ -1545,6 +1650,7 @@
     el.style.height = (s.h / state.canvas.h * 100) + "%";
     el.style.zIndex = String(s.z || 0);
     if (s.media_kind === "smoke") placeSmokeHost(s);
+    if (s.media_kind === "hearts") placeHeartsHost(s);
   }
 
   function previewText(tmpl) {
@@ -1764,6 +1870,7 @@
     });
     state.slots.forEach(function (s) {
       if (s.media_kind === "smoke") placeSmokeHost(s);
+    if (s.media_kind === "hearts") placeHeartsHost(s);
     });
   }
 
@@ -1946,7 +2053,7 @@
 
   function playMotion() {
     var s = slotById(sel);
-    if (!s || s.parent_id || s.media_kind === "confetti" || s.media_kind === "smoke" || s.media_kind === "emote") return;
+    if (!s || s.parent_id || s.media_kind === "confetti" || s.media_kind === "smoke" || s.media_kind === "hearts" || s.media_kind === "emote") return;
     stopMotionPlay();
     var lk = s.look || {};
     var inn = val("f-motion", lk.motion || "fade");
@@ -2354,7 +2461,7 @@
     else render();
   }
 
-  // Every selected slot must be a free top-level slot. A group, a member, a lock, confetti, smoke, or emote stays out.
+  // Every selected slot must be a free top-level slot. A group, a member, a lock, confetti, smoke, hearts, or emote stays out.
   function groupTargets() {
     var ids = selectedIds();
     var slots = [];
@@ -3107,7 +3214,7 @@
   function inspSec(id, title, inner, openDefault) {
     var open = inspOpen[id];
     if (open == null) open = openDefault;
-    var reset = (id === "font" || id === "motion" || id === "confetti" || id === "smoke" || id === "emote")
+    var reset = (id === "font" || id === "motion" || id === "confetti" || id === "smoke" || id === "hearts" || id === "emote")
       ? '<button type="button" class="insp-reset" data-reset="' + id + '" aria-label="Reset ' + title + '">' + icon("refresh") + "</button>"
       : "";
     return '<details class="insp-sec" data-sec="' + id + '"' + (open ? " open" : "") + "><summary>" + title + reset + '</summary><div class="insp-body">' + inner + "</div></details>";
@@ -3253,6 +3360,38 @@
         ], s.playback || "once") +
         '<p class="muted">0° points right, clockwise. A new plume starts at 270°, 12 o\'clock. Spread is how wide the throw opens. Density is streaks in one shot, or streaks per second while it stays up.</p>', true);
     }
+    if (kind === "hearts") {
+      var hk = heartsLook(s.look);
+      var toggles = "";
+      HEART_STYLES.forEach(function (b) {
+        var on = hk.heart_on.indexOf(b.id) >= 0;
+        toggles += '<button type="button" data-heart="' + b.id + '" aria-pressed="' + (on ? "true" : "false") + '">' + b.label + "</button>";
+      });
+      var customs = "";
+      hk.hearts.forEach(function (h, i) {
+        var open = heartOpen[s.id + ":" + i] !== false;
+        customs += '<details class="heart-fold" data-heart-i="' + i + '"' + (open ? " open" : "") + "><summary>" +
+          '<button type="button" data-heart-del="' + i + '" aria-label="Remove heart">' + icon("x") + "</button></summary><div class=\"insp-body\">" +
+          colorRow("f-heart-" + i + "-fill", "Fill", h.fill) +
+          colorRow("f-heart-" + i + "-stroke", "Stroke", h.stroke) +
+          sliderRow("f-heart-" + i + "-sw", "Stroke w", h.stroke_w, 0, 20, '<span class="unit">px</span>') +
+          "</div></details>";
+      });
+      var addHeart = hk.hearts.length < 3
+        ? '<button type="button" id="f-heart-add" aria-label="Add heart">' + icon("plus") + "</button>"
+        : "";
+      html += inspSec("hearts", "Hearts",
+        '<div class="prop heart-styles"><span class="choice">' + toggles + "</span></div>" +
+        customs + addHeart +
+        sliderRow("f-density", "Density", hk.density, 1, 400) +
+        sliderRow("f-speed", "Speed", hk.speed, 100, 3000, '<span class="unit">px/s</span>') +
+        sliderRow("f-size", "Size", hk.size, 24, 256, '<span class="unit">px</span>') +
+        choiceRow("f-play", "Playback", [
+          { value: "once", label: "once" },
+          { value: "loop", label: "loop" },
+        ], s.playback || "once") +
+        '<p class="muted">They rise from the bottom of the box and fade out before the top. Classic, Round, and Slim can be on together. Add heart is a custom one, up to three. Density is hearts in one shot, or hearts per second while it stays up.</p>', true);
+    }
     if (kind === "emote") {
       var ek = emoteLook(s.look);
       html += inspSec("emote", "Emote",
@@ -3286,9 +3425,9 @@
       var out = lookNow.motion_out || inn;
       var dur = numRow("f-dur", "Duration", s.duration_ms == null ? "" : s.duration_ms, {
         min: 0,
-        placeholder: (kind === "confetti" || kind === "smoke" || kind === "emote") ? "blank = one shot" : "blank = sticky",
+        placeholder: (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote") ? "blank = one shot" : "blank = sticky",
       });
-      var motionInner = (kind === "confetti" || kind === "smoke" || kind === "emote")
+      var motionInner = (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote")
         ? dur +
           '<p class="muted">' + (kind === "emote"
             ? "Blank and once ends when the pictures are gone. Linger keeps that shot until Stop. A number keeps spraying that many milliseconds, then clears. Loop stays until Stop."
@@ -3420,6 +3559,35 @@
       if (look.faces === "all") look.emotes = [];
       else if (document.getElementById("emote-pick")) look.emotes = selectedEmoteRefs();
       else look.emotes = ek.emotes;
+    } else if (s.media_kind === "hearts") {
+      var hk = heartsLook(prev);
+      look.density = Math.min(400, Math.max(1, +val("f-density", hk.density) || hk.density));
+      look.speed = Math.min(3000, Math.max(100, +val("f-speed", hk.speed) || hk.speed));
+      look.size = Math.min(256, Math.max(24, +val("f-size", hk.size) || hk.size));
+      var on = [];
+      if (document.querySelector("#inspector [data-heart]")) {
+        document.querySelectorAll("#inspector [data-heart]").forEach(function (b) {
+          if (b.getAttribute("aria-pressed") === "true") on.push(b.getAttribute("data-heart"));
+        });
+        var customs = [];
+        var nHeart = document.querySelectorAll("#inspector [data-heart-i]").length;
+        for (var hi = 0; hi < nHeart; hi++) {
+          var fill = val("f-heart-" + hi + "-fill", "");
+          var stroke = val("f-heart-" + hi + "-stroke", "");
+          var prevH = hk.hearts[hi] || {};
+          customs.push({
+            fill: lookHexOK(fill) ? fill.toLowerCase() : (prevH.fill || "#ee6b6b"),
+            stroke: lookHexOK(stroke) ? stroke.toLowerCase() : (prevH.stroke || "#111111"),
+            stroke_w: Math.min(20, Math.max(0, +val("f-heart-" + hi + "-sw", prevH.stroke_w || 0) || 0)),
+          });
+        }
+        if (!on.length && !customs.length) on = ["classic"];
+        look.heart_on = on;
+        look.hearts = customs;
+      } else {
+        look.heart_on = hk.heart_on;
+        look.hearts = hk.hearts;
+      }
     } else if (document.getElementById("f-spread")) {
       var ck = confettiLook(prev);
       look.aim = normDeg(Math.round(normDeg(+val("f-aim", ck.aim))));
@@ -3504,7 +3672,7 @@
     };
     if (kind !== "text") body.theme = "plain";
     if (kind !== "text") body.text_template = kind === "group" ? "" : body.text_template;
-    if (kind === "text" || kind === "group" || kind === "confetti" || kind === "smoke" || kind === "emote") body.media_path = "";
+    if (kind === "text" || kind === "group" || kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote") body.media_path = "";
     if (kind === "group") body.text_template = "";
     return body;
   }
@@ -3542,6 +3710,46 @@
       s.look.colors = kept;
       paintInspector();
       withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
+      return;
+    }
+    if (btn && btn.getAttribute("data-heart")) {
+      var pressed = btn.getAttribute("aria-pressed") === "true";
+      btn.setAttribute("aria-pressed", pressed ? "false" : "true");
+      var anyHeart = false;
+      document.querySelectorAll("#inspector [data-heart]").forEach(function (b) {
+        if (b.getAttribute("aria-pressed") === "true") anyHeart = true;
+      });
+      if (!anyHeart && !document.querySelector("#inspector [data-heart-i]")) {
+        var classicBtn = document.querySelector('#inspector [data-heart="classic"]');
+        if (classicBtn) classicBtn.setAttribute("aria-pressed", "true");
+      }
+      withForm(s, function (picked) { return persist(s, picked); }).catch(function () {});
+      return;
+    }
+    if (btn && btn.getAttribute("data-heart-del") != null) {
+      e.preventDefault();
+      e.stopPropagation();
+      var dropAt = +btn.getAttribute("data-heart-del");
+      var keptHearts = heartsLook(lookFromForm(s));
+      keptHearts.hearts.splice(dropAt, 1);
+      if (!keptHearts.heart_on.length && !keptHearts.hearts.length) keptHearts.heart_on = ["classic"];
+      s.look = lookFromForm(s);
+      s.look.heart_on = keptHearts.heart_on;
+      s.look.hearts = keptHearts.hearts;
+      paintInspector();
+      withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
+      return;
+    }
+    if (id === "f-heart-add") {
+      var addedHearts = heartsLook(lookFromForm(s));
+      if (addedHearts.hearts.length >= 3) return;
+      addedHearts.hearts.push({ fill: "#ee6b6b", stroke: "#111111", stroke_w: 0 });
+      s.look = lookFromForm(s);
+      s.look.heart_on = addedHearts.heart_on;
+      s.look.hearts = addedHearts.hearts;
+      heartOpen[s.id + ":" + (addedHearts.hearts.length - 1)] = true;
+      paintInspector();
+      withForm(s, function (added) { return persist(s, added); }).catch(function () {});
       return;
     }
     if (id === "f-palette-add") {
@@ -3601,9 +3809,10 @@
           paintSlotTree(fs);
           if (fs.media_kind === "confetti") startConfettiPreview(fs);
           if (fs.media_kind === "smoke") startSmokePreview(fs);
+          if (fs.media_kind === "hearts") startHeartsPreview(fs);
           if (fs.media_kind === "emote") startEmotePreview(fs);
         }
-        var ends = ((fired.media_kind === "confetti" || fired.media_kind === "smoke") && fired.playback !== "loop") ||
+        var ends = ((fired.media_kind === "confetti" || fired.media_kind === "smoke" || fired.media_kind === "hearts") && fired.playback !== "loop") ||
           (fired.media_kind === "emote" && fired.playback !== "loop" && !emoteLook(fired.look).linger);
         var sticky = (fired.duration_ms == null || fired.duration_ms <= 0) && fired.media_kind !== "video" && fired.media_kind !== "audio" && fired.media_kind !== "group" && !ends;
         setStatus(sticky ? "Fired (sticky — Stop to end)" : "Fired " + fid);
@@ -3638,6 +3847,7 @@
             paintSlotTree(hid);
             stopConfettiPreview(hid.id);
             stopSmokePreview(hid.id);
+            stopHeartsPreview(hid.id);
             stopEmotePreview(hid.id);
           }
           setStatus("Stopped " + fireId(s));
@@ -3718,10 +3928,17 @@
     else if (sec === "primary" || sec === "accent") resetThemeColor(s, sec);
     else if (sec === "motion") resetMotion(s);
     else if (sec === "confetti" || sec === "smoke") resetConfetti(s);
+    else if (sec === "hearts") resetHearts(s);
     else if (sec === "emote") resetEmote(s);
   }, true);
   inspector.addEventListener("toggle", function (e) {
     var el = e.target;
+    if (el.classList && el.classList.contains("heart-fold")) {
+      var slot = slotById(sel);
+      var idx = el.getAttribute("data-heart-i");
+      if (slot && idx != null) heartOpen[slot.id + ":" + idx] = el.open;
+      return;
+    }
     if (!el.classList || !el.classList.contains("insp-sec")) return;
     var id = el.getAttribute("data-sec");
     if (!id) return;
@@ -3776,7 +3993,12 @@
     }
     if (id === "f-label" || id === "f-text" || id === "f-theme" ||
         id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" ||
-        id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size") {
+        id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
+        (id && id.indexOf("f-heart-") === 0 && id.indexOf("-sw") < 0)) {
+      if (id && id.indexOf("f-heart-") === 0) {
+        if (!lookHexOK(e.target.value)) return;
+        setLookColor(id, e.target.value, false);
+      }
       applyInspectorPreview();
     }
   });
@@ -3801,7 +4023,7 @@
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
       "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1 };
-    if (!persistIds[field]) return;
+    if (!persistIds[field] && !(field && field.indexOf("f-heart-") === 0)) return;
     var s = slotById(sel);
     if (!s) return;
     var geom = field === "f-x" || field === "f-y" || field === "f-w" || field === "f-h";
@@ -4650,7 +4872,9 @@
       return { name: "Reset", key: "", text: "Restores that section's defaults." };
     }
     if (el.hasAttribute("data-add-kind") && el.closest("#layer-add")) {
-      return { name: el.getAttribute("data-add-kind"), key: "", text: "Adds a slot of that kind." };
+      var addKind = el.getAttribute("data-add-kind");
+      if (addKind === "hearts") return { name: "hearts", key: "", text: "They rise" };
+      return { name: addKind, key: "", text: "Adds a slot of that kind." };
     }
     var key = el.getAttribute("data-house") || "";
     if (!key && el.id && HOUSE[el.id]) key = el.id;
@@ -5255,6 +5479,10 @@
           if (cur.media_kind === "smoke") {
             if (!on) stopSmokePreview(cur.id);
             else if (!smokeRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startSmokePreview(cur);
+          }
+          if (cur.media_kind === "hearts") {
+            if (!on) stopHeartsPreview(cur.id);
+            else if (!heartsRun[cur.id] && (cur.playback === "loop" || (cur.duration_ms != null && cur.duration_ms > 0))) startHeartsPreview(cur);
           }
           if (cur.media_kind === "emote") {
             if (!on) stopEmotePreview(cur.id);

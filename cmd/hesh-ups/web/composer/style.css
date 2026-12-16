@@ -287,6 +287,24 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #inspector .choice button[aria-pressed="true"] { background: var(--lift); color: var(--accent); }
+#inspector .prop.heart-styles { grid-template-columns: 1fr; }
+#inspector .heart-fold { margin: 6px 0; }
+#inspector .heart-fold > summary {
+  display: flex; align-items: center; list-style: none; cursor: pointer;
+}
+#inspector .heart-fold > summary::-webkit-details-marker { display: none; }
+#inspector .heart-fold > summary::marker { content: ""; }
+#inspector .heart-fold > summary::before {
+  content: ""; width: 0; height: 0; border-style: solid;
+  border-width: 4px 0 4px 6px;
+  border-color: transparent transparent transparent var(--muted);
+  margin-right: 8px;
+}
+#inspector .heart-fold[open] > summary::before {
+  border-width: 6px 4px 0 4px;
+  border-color: var(--muted) transparent transparent transparent;
+}
+#inspector .heart-fold > summary button { margin-left: auto; padding: 2px; min-width: 22px; min-height: 22px; }
 #inspector .choice button:hover { border-color: transparent; }
 #inspector .choice button:focus-visible { outline: none; }
 #inspector label.check .prop-track {

@@ -2071,6 +2071,125 @@ func TestSmokeSlot(t *testing.T) {
 	}
 }
 
+func TestHeartsSlot(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var saved Slot
+	if json.Unmarshal(b, &saved) != nil || saved.MediaKind != "hearts" || saved.MediaPath != "" ||
+		len(saved.Look.HeartOn) != 1 || saved.Look.HeartOn[0] != "classic" || len(saved.Look.Hearts) != 0 ||
+		saved.Look.Density != 16 || saved.Look.Speed != 480 || saved.Look.Size != 64 ||
+		saved.Look.Opacity != 100 || strings.Contains(string(b), `"opacity"`) {
+		t.Fatal("omitted hearts", string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true,
+		"look": map[string]any{
+			"heart_on": []string{"slim", "round"},
+			"opacity":  40,
+			"aim":      90,
+			"hearts": []map[string]any{
+				{"fill": "#EE6B6B", "stroke": "#111111", "stroke_w": 0},
+				{"fill": "#e87ab0", "stroke": "#ffffff", "stroke_w": 4},
+				{"fill": "#b67ae8", "stroke": "#111111", "stroke_w": 20},
+			},
+		},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if json.Unmarshal(b, &saved) != nil || len(saved.Look.HeartOn) != 2 ||
+		saved.Look.HeartOn[0] != "round" || saved.Look.HeartOn[1] != "slim" ||
+		len(saved.Look.Hearts) != 3 ||
+		saved.Look.Hearts[0].Fill != "#ee6b6b" || saved.Look.Hearts[0].Stroke != "#111111" || saved.Look.Hearts[0].StrokeW != 0 ||
+		saved.Look.Hearts[1].Fill != "#e87ab0" || saved.Look.Hearts[1].Stroke != "#ffffff" || saved.Look.Hearts[1].StrokeW != 4 ||
+		saved.Look.Hearts[2].Fill != "#b67ae8" || saved.Look.Hearts[2].StrokeW != 20 ||
+		saved.Look.Fill == "#ee6b6b" || saved.Look.StrokeW != 3 || saved.Look.Aim != 0 ||
+		strings.Contains(string(b), `"opacity"`) || strings.Contains(string(b), `"aim"`) {
+		t.Fatal("custom hearts", string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true,
+		"look": map[string]any{
+			"hearts": []map[string]any{
+				{"fill": "#ee6b6b", "stroke": "#111111", "stroke_w": 0},
+				{"fill": "#ee6b6b", "stroke": "#111111", "stroke_w": 0},
+				{"fill": "#ee6b6b", "stroke": "#111111", "stroke_w": 0},
+				{"fill": "#ee6b6b", "stroke": "#111111", "stroke_w": 0},
+			},
+		},
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "heart") {
+		t.Fatal("fourth heart", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 0, "y": 0, "w": 10, "h": 10, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true, "parent_id": "box",
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "invalid parent") {
+		t.Fatal("hearts in a group", res.StatusCode, string(b))
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/rise", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	if show["media_kind"] != "hearts" || show["media_url"] != "" {
+		t.Fatal(show)
+	}
+	html := mustRead(t, "web/composer/index.html")
+	if !strings.Contains(html, `data-add-kind="hearts"`) || !strings.Contains(html, `aria-label="hearts"`) || !strings.Contains(html, "They rise") {
+		t.Fatal("add hearts")
+	}
+	js := mustRead(t, "web/composer/app.js")
+	block := js[strings.Index(js, `if (kind === "hearts") {`):strings.Index(js, `if (kind === "emote") {`)]
+	if !strings.Contains(block, "Classic") || !strings.Contains(block, "Round") || !strings.Contains(block, "Slim") ||
+		!strings.Contains(block, "Add heart") || !strings.Contains(block, "Remove heart") {
+		t.Fatal("hearts chrome")
+	}
+	fold := strings.Index(block, "data-heart-i")
+	if fold < 0 || strings.Contains(block[:fold], "Fill") || !strings.Contains(block[fold:], `colorRow("f-heart-`) {
+		t.Fatal("fill on a built-in heart")
+	}
+	mot := strings.Index(js, "var motionInner")
+	play := strings.Index(js, `id="motion-play">Play<`)
+	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "hearts"`) {
+		t.Fatal("hearts motion has Play")
+	}
+	ov := mustRead(t, "web/overlay/app.js")
+	hm := strings.Index(ov, "function mountHearts(")
+	flat := strings.Index(ov, "function flatMedia(")
+	if hm < 0 || flat < hm || strings.Contains(strings.ToLower(ov[hm:flat]), "pixi") {
+		t.Fatal("hearts loads pixi")
+	}
+	if strings.Contains(strings.ToLower(mustRead(t, "web/shared/hearts.js")), "pixi") {
+		t.Fatal("hearts loads pixi")
+	}
+	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "hearts"`) {
+		t.Fatal("triggers hearts icon")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-heart"`) {
+		t.Fatal("heart icon")
+	}
+}
+
 func TestLookThemeColors(t *testing.T) {
 	_, ts := testSrv(t)
 	put := func(look map[string]any) (*http.Response, []byte) {

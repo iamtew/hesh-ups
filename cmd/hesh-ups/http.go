@@ -657,7 +657,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 			sl.TextTemplate = ""
 		}
 	}
-	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "emote" {
+	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "hearts" || sl.MediaKind == "emote" {
 		sl.MediaPath = ""
 	}
 	if sl.MediaKind == "group" {
@@ -690,12 +690,14 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	}
 	switch sl.MediaKind {
 	case "confetti", "smoke":
-		sl.Look = confettiLook(sl.Look.stripEmote())
+		sl.Look = confettiLook(sl.Look.stripEmote().stripHearts())
 	case "emote":
-		sl.Look = emoteLook(sl.Look)
+		sl.Look = emoteLook(sl.Look.stripHearts())
 		sl.Look.Colors = nil
+	case "hearts":
+		sl.Look = heartsLook(sl.Look)
 	default:
-		sl.Look = sl.Look.stripConfetti().stripEmote()
+		sl.Look = sl.Look.stripConfetti().stripEmote().stripHearts()
 	}
 	if sl.MediaKind != "text" && sl.MediaKind != "image" && sl.MediaKind != "gif" && sl.MediaKind != "video" {
 		sl.Look = sl.Look.stripOpacity()

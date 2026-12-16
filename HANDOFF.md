@@ -563,7 +563,7 @@ Rejected. Do not bring these back:
 
 ## Hearts
 
-Decided. Not built.
+Shipped.
 
 Emote rain keeps `x,y,w,h` as the box the pictures fall through. `emoteLook` defaults `density` 16, `speed` 480, `size` 64. `validEmote` clamps density 1–400, speed 100–3000, size 24–256. Confetti and emote are top-level (`topFx`, `invalid parent`), `flatMedia`, no In/Out, no **Play**. `burstSlot` is the cannon point and is the wrong box. `inspSec` folds a section with `<details>`. Confetti's **Add color** is `f-palette-add`, a Tabler plus, and it is left out of the markup at the cap. Font colors are `colorRow` **Fill** and **Stroke** (`fill`, `stroke`) and **Stroke w** (`stroke_w`, 0–20). `hexColorRe` is `#rgb` or `#rrggbb`. Those three fields are the text face. `lookMarks` includes `#ee6b6b`, `#e87ab0`, and `#b67ae8`. Slot **Color** swatches use `aria-pressed`.
 
