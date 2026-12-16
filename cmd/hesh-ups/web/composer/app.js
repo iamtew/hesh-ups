@@ -411,6 +411,23 @@
   var heartsRun = {};
   var heartOpen = {};
 
+  // Fold state is keyed by index. A delete has to slide the ones after it down.
+  function shiftHeartOpen(id, dropAt) {
+    var prefix = id + ":";
+    var next = {};
+    Object.keys(heartOpen).forEach(function (key) {
+      if (key.indexOf(prefix) !== 0) return;
+      var i = +key.slice(prefix.length);
+      if (i === dropAt || !(i >= 0)) return;
+      var dest = i > dropAt ? i - 1 : i;
+      if (heartOpen[key] === false) next[prefix + dest] = false;
+    });
+    Object.keys(heartOpen).forEach(function (key) {
+      if (key.indexOf(prefix) === 0) delete heartOpen[key];
+    });
+    Object.keys(next).forEach(function (key) { heartOpen[key] = next[key]; });
+  }
+
   function stopHeartsPreview(id) {
     var run = heartsRun[id];
     if (!run) return;
@@ -3733,6 +3750,7 @@
       var keptHearts = heartsLook(lookFromForm(s));
       keptHearts.hearts.splice(dropAt, 1);
       if (!keptHearts.heart_on.length && !keptHearts.hearts.length) keptHearts.heart_on = ["classic"];
+      shiftHeartOpen(s.id, dropAt);
       s.look = lookFromForm(s);
       s.look.heart_on = keptHearts.heart_on;
       s.look.hearts = keptHearts.hearts;
