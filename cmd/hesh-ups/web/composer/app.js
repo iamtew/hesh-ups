@@ -4645,6 +4645,7 @@
         state.slots.forEach(function (sl) {
           sl.visible = false;
           stopConfettiPreview(sl.id);
+          stopHeartsPreview(sl.id);
         });
         state.slots.filter(function (sl) { return !sl.parent_id; }).forEach(paintSlotTree);
         setStatus("Stopped all");
