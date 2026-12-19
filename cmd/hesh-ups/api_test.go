@@ -2137,6 +2137,10 @@ func TestWashSlot(t *testing.T) {
 	if !strings.Contains(js, `kind === "wash" ? "drift"`) || !strings.Contains(js, `duration_ms: kind === "wash" ? null`) {
 		t.Fatal("wash add defaults")
 	}
+	wipe := strings.Index(js, `boxes.innerHTML = ""`)
+	if wipe < 0 || !strings.Contains(js[wipe-120:wipe], "stopWashes(el)") {
+		t.Fatal("composer wash stop before wipe")
+	}
 	mot := strings.Index(js, "var motionInner")
 	play := strings.Index(js, `id="motion-play">Play<`)
 	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "wash"`) {

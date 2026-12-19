@@ -2925,6 +2925,10 @@
     list.innerHTML = "";
     ordered.forEach(function (s) { list.appendChild(layerRow(s)); });
     applyLayerFind();
+    boxes.querySelectorAll(".box").forEach(function (el) {
+      stopThemes(el);
+      stopWashes(el);
+    });
     boxes.innerHTML = "";
     ordered.forEach(function (s) { addBox(s, boxes); });
     if (rename && slotById(rename.id) && sel === rename.id) {
