@@ -1991,6 +1991,7 @@ func TestSmokeSlot(t *testing.T) {
 		"media_kind": "smoke", "playback": "once", "enabled": true,
 		"look": map[string]any{
 			"aim": 0, "spread": 90, "density": 12, "speed": 400, "size": 8,
+			"width": 0, "turbulence": 0, "lifetime": 6,
 			"colors": []string{"#EE6B6B", "#5aa8e8"}, "opacity": 40,
 		},
 	})
@@ -1999,10 +2000,12 @@ func TestSmokeSlot(t *testing.T) {
 	}
 	var saved Slot
 	if json.Unmarshal(b, &saved) != nil || saved.MediaKind != "smoke" || saved.MediaPath != "" ||
-		saved.Look.Aim != 0 || saved.Look.Spread != 90 || saved.Look.Density != 12 ||
-		saved.Look.Speed != 400 || saved.Look.Size != 8 ||
+		saved.Look.Aim != 0 || saved.Look.Spread != 0 || saved.Look.Density != 12 ||
+		saved.Look.Speed != 0 || saved.Look.Size != 100 ||
+		saved.Look.Width != 0 || saved.Look.Turbulence != 0 || saved.Look.Lifetime != 6 ||
 		len(saved.Look.Colors) != 2 || saved.Look.Colors[0] != "#ee6b6b" ||
-		saved.Look.Opacity != 100 || strings.Contains(string(b), `"opacity"`) {
+		saved.Look.Opacity != 100 || strings.Contains(string(b), `"opacity"`) ||
+		strings.Contains(string(b), `"aim"`) || strings.Contains(string(b), `"spread"`) {
 		t.Fatal("smoke look", string(b))
 	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
@@ -2038,12 +2041,19 @@ func TestSmokeSlot(t *testing.T) {
 	if !strings.Contains(js, `inspSec("smoke", "Smoke"`) {
 		t.Fatal("Smoke section")
 	}
-	if !strings.Contains(js, "s.x * z") || !strings.Contains(js, "placeSmokeHost(s)") {
-		t.Fatal("smoke preview misses the box")
+	if strings.Contains(js, "placeSmokeHost") {
+		t.Fatal("smoke preview still boxes the cloud")
 	}
-	prev := js[strings.Index(js, "function startSmokePreview("):strings.Index(js, "var emoteRun")]
-	if strings.Contains(prev, "setTimeout") || strings.Contains(js, "smokeSpent") {
+	prev := js[strings.Index(js, "function startSmokePreview("):strings.Index(js, "var heartsRun")]
+	if !strings.Contains(prev, "fxLayer()") || !strings.Contains(prev, "state.canvas.w") || !strings.Contains(prev, "x: s.x") {
+		t.Fatal("smoke preview misses the canvas")
+	}
+	if strings.Contains(js, "smokeSpent") {
 		t.Fatal("smoke preview timer fights the slot")
+	}
+	if !strings.Contains(js, `sliderRow("f-width", "Width"`) || !strings.Contains(js, `sliderRow("f-turbulence", "Turbulence"`) ||
+		!strings.Contains(js, `sliderRow("f-lifetime", "Lifetime"`) || strings.Contains(js[strings.Index(js, `inspSec("smoke"`):strings.Index(js, `inspSec("hearts"`)], `f-aim`) {
+		t.Fatal("smoke inspector")
 	}
 	mot := strings.Index(js, "var motionInner")
 	play := strings.Index(js, `id="motion-play">Play<`)
@@ -2061,7 +2071,7 @@ func TestSmokeSlot(t *testing.T) {
 	}
 	cfg := ov[strings.Index(ov, `msg.type === "config"`):strings.Index(ov, `msg.type === "snapshot"`)]
 	if !strings.Contains(cfg, "_smokeStop") {
-		t.Fatal("dropping a smoke slot leaves the plume running")
+		t.Fatal("dropping a smoke slot leaves the cloud running")
 	}
 	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "smoke"`) || !strings.Contains(mustRead(t, "web/triggers/app.js"), `return "cloud-fog"`) {
 		t.Fatal("triggers smoke icon")
