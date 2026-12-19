@@ -250,6 +250,13 @@
   function smokeLook(lk) {
     lk = lk || {};
     var colors = lk.colors && lk.colors.length ? lk.colors.slice(0, 8) : ["#d8d8d8"];
+    if (colors.length === MARKS.length) {
+      var marks = true;
+      for (var ci = 0; ci < MARKS.length; ci++) {
+        if (String(colors[ci] || "").toLowerCase() !== MARKS[ci]) { marks = false; break; }
+      }
+      if (marks) colors = ["#d8d8d8"];
+    }
     var size = lk.size > 0 ? lk.size : 100;
     if (size < 25 || size > 400) size = 100;
     var width = lk.width == null || lk.width === "" ? 60 : +lk.width;

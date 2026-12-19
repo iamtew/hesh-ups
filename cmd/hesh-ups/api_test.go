@@ -1985,7 +1985,7 @@ func TestConfettiSlot(t *testing.T) {
 }
 
 func TestSmokeSlot(t *testing.T) {
-	_, ts := testSrv(t)
+	s, ts := testSrv(t)
 	res, b := doJSON(t, "PUT", ts+"/api/slots/plume", map[string]any{
 		"id": "plume", "label": "Plume", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
 		"media_kind": "smoke", "playback": "once", "enabled": true,
@@ -2007,6 +2007,24 @@ func TestSmokeSlot(t *testing.T) {
 		saved.Look.Opacity != 100 || strings.Contains(string(b), `"opacity"`) ||
 		strings.Contains(string(b), `"aim"`) || strings.Contains(string(b), `"spread"`) {
 		t.Fatal("smoke look", string(b))
+	}
+	oldLook := `{"aim":270,"spread":50,"density":80,"speed":900,"size":10,"colors":["#ee6b6b","#e09a4a","#b4c84a","#4ec99a","#5aa8e8","#7a8cf0","#b67ae8","#e87ab0"]}`
+	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, oldLook, "plume"); err != nil {
+		t.Fatal(err)
+	}
+	var st struct {
+		Slots []Slot `json:"slots"`
+	}
+	getJSON(t, ts, "/api/state", &st)
+	var plume Slot
+	for _, sl := range st.Slots {
+		if sl.ID == "plume" {
+			plume = sl
+		}
+	}
+	if plume.Look.Size != 100 || plume.Look.Width != 60 || plume.Look.Turbulence != 30 || plume.Look.Lifetime != 4 ||
+		len(plume.Look.Colors) != 1 || plume.Look.Colors[0] != "#d8d8d8" || plume.Look.Aim != 0 || plume.Look.Speed != 0 {
+		t.Fatalf("old smoke look %+v", plume.Look)
 	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
 		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
@@ -2030,7 +2048,10 @@ func TestSmokeSlot(t *testing.T) {
 		t.Fatal(res.StatusCode, string(b))
 	}
 	show := readType(t, c, "show", 2*time.Second)
-	if show["media_kind"] != "smoke" || show["media_url"] != "" {
+	lk, _ := show["look"].(map[string]any)
+	cols, _ := lk["colors"].([]any)
+	if show["media_kind"] != "smoke" || show["media_url"] != "" || lk["size"] != float64(100) ||
+		lk["width"] != float64(60) || lk["turbulence"] != float64(30) || len(cols) != 1 || cols[0] != "#d8d8d8" {
 		t.Fatal(show)
 	}
 	html := mustRead(t, "web/composer/index.html")
@@ -2040,6 +2061,10 @@ func TestSmokeSlot(t *testing.T) {
 	js := mustRead(t, "web/composer/app.js")
 	if !strings.Contains(js, `inspSec("smoke", "Smoke"`) {
 		t.Fatal("Smoke section")
+	}
+	smk := js[strings.Index(js, "function smokeLook("):strings.Index(js, "function clampPoint(")]
+	if !strings.Contains(smk, "MARKS") || !strings.Contains(smk, `#d8d8d8`) {
+		t.Fatal("old smoke palette")
 	}
 	if strings.Contains(js, "placeSmokeHost") {
 		t.Fatal("smoke preview still boxes the cloud")
