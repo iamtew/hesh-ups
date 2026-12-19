@@ -282,7 +282,9 @@
       return;
     }
     ensurePixi().then(function () {
+      // Stop drops is-on at once and leaves the panel until the hide timer.
       if (!panel.isConnected || !window.PIXI) return;
+      if (!popup.classList.contains("is-on") || popup.getAttribute("data-wash") !== id) return;
       fx[id].start(panel);
     });
   }

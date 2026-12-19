@@ -2146,6 +2146,9 @@ func TestWashSlot(t *testing.T) {
 	if !strings.Contains(ov, "function mountWash(") || !strings.Contains(ov, `data-wash`) {
 		t.Fatal("overlay wash")
 	}
+	if !strings.Contains(ov, `popup.classList.contains("is-on")`) || !strings.Contains(ov, `popup.getAttribute("data-wash") !== id`) {
+		t.Fatal("wash pixi start after stop")
+	}
 	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "wash"`) {
 		t.Fatal("triggers wash icon")
 	}
