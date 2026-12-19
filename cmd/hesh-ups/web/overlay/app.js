@@ -295,8 +295,8 @@
     var panel = document.createElement("div");
     panel.className = "wash-panel";
     n.appendChild(panel);
-    startWash(n);
     if (window.applyLook) window.applyLook(n, msg.look);
+    startWash(n);
   }
 
   function sendEnded(slot, seq) {

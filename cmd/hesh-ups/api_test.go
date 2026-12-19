@@ -2154,6 +2154,10 @@ func TestWashSlot(t *testing.T) {
 	if !strings.Contains(ov, "function mountWash(") || !strings.Contains(ov, `data-wash`) {
 		t.Fatal("overlay wash")
 	}
+	mount := ov[strings.Index(ov, "function mountWash("):]
+	if strings.Index(mount, "applyLook(n, msg.look)") < 0 || strings.Index(mount, "startWash(n)") < strings.Index(mount, "applyLook(n, msg.look)") {
+		t.Fatal("overlay wash colors before start")
+	}
 	if !strings.Contains(ov, `popup.classList.contains("is-on")`) || !strings.Contains(ov, `popup.getAttribute("data-wash") !== id`) {
 		t.Fatal("wash pixi start after stop")
 	}
