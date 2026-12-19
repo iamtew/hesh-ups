@@ -42,7 +42,7 @@ Each slot is one kind, chosen when you add it. The panel only shows the controls
 | **image** / **gif** | A file (pick or drop) under **Media**, and **Opacity** |
 | **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media**. Video also has **Opacity** |
 | **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
-| **smoke** | **Palette**, Density, Size, Width, Turbulence, Lifetime, and Playback. The circle is the origin. Puffs grow from that point and are not clipped to a box. |
+| **smoke** | **Palette**, Density, Size, Width, Turbulence, Lifetime, and Playback. The half-circle is the origin. Puffs grow from that point and are not clipped to a box. |
 | **hearts** | **Classic**, **Round**, and **Slim** (more than one can be on), up to three custom hearts (**Add heart**, each with **Fill**, **Stroke**, and **Stroke w**), then Density, Speed, Size, and Playback. The box is where they rise. |
 | **emote** | **Style** Rain or Burst, **Emotes** One / These / All on, **Linger**, Density, Speed, Size. Burst also has Aim and Spread. Pictures come from Settings → **Emotes**. The fire link only fires this slot. |
 | **wash** | **Wash** (see [Washes](washes.md)), **Opacity**, **Primary**, and **Accent**. The box is the field. A new wash starts on **Drift**, loops, and stays until Stop. |

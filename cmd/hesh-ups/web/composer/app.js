@@ -298,9 +298,14 @@
     return { x: 50 + Math.cos(rad) * 46, y: 50 + Math.sin(rad) * 46 };
   }
 
-  function spotNode(s) {
+  // Spawn width is Width × Size. Floor 32 px so Width 0 still has a mark to grab.
+  function smokeSpotD(s) {
     var lk = smokeLook(s.look);
-    var d = Math.max(32, lk.width);
+    return Math.max(32, lk.width * lk.size / 100);
+  }
+
+  function spotNode(s) {
+    var d = smokeSpotD(s);
     var wrap = document.createElement("div");
     wrap.className = "cannon spot";
     wrap.style.width = "calc(" + d + " * 100cqw / var(--canvas-w))";
@@ -309,7 +314,7 @@
     wrap.style.top = "calc(" + (-d / 2) + " * 100cqh / var(--canvas-h))";
     wrap.innerHTML =
       '<svg viewBox="0 0 100 100">' +
-      '<circle class="spot-ring" data-handle="move" cx="50" cy="50" r="46"/>' +
+      '<path class="spot-ring" data-handle="move" d="M 4 50 A 46 46 0 0 0 96 50 Z"/>' +
       '<circle class="cone-dot" data-handle="move" cx="50" cy="50" r="5"/>' +
       "</svg>";
     return wrap;
@@ -878,13 +883,16 @@
   }
 
   // Cannon chrome is 144 canvas px / viewBox 100. Hit the dot, knobs, axis, and wedge.
-  // Smoke is a circle whose diameter follows Width, at least 32 px so the origin stays hittable.
+  // Smoke is the upper half-disk. Diameter follows Width × Size, at least 32 px.
+  // A small pad around the origin keeps the dot easy to grab from below.
   function burstHandleAt(s, x, y) {
     if (!burstSlot(s)) return "";
     if (s.media_kind === "smoke") {
-      var sw = Math.max(32, smokeLook(s.look).width);
+      var sw = smokeSpotD(s);
       var dx = x - s.x, dy = y - s.y;
-      return dx * dx + dy * dy <= (sw / 2) * (sw / 2) ? "move" : "";
+      var r2 = (sw / 2) * (sw / 2);
+      if (dx * dx + dy * dy <= 8 * 8) return "move";
+      return y <= s.y && dx * dx + dy * dy <= r2 ? "move" : "";
     }
     var k = 100 / 144;
     var sx = (x - s.x) * k + 50;
@@ -2059,6 +2067,9 @@
       var name = document.createElement("div");
       name.className = "chrome-name";
       name.textContent = s.label || s.id;
+      if (s.media_kind === "smoke") {
+        name.style.bottom = "calc(" + (smokeSpotD(s) / 2 + 6) + " * 100cqh / var(--canvas-h))";
+      }
       add(name);
     }
     if (s.media_kind === "group" || parent) {
@@ -3498,7 +3509,7 @@
           { value: "once", label: "once" },
           { value: "loop", label: "loop" },
         ], s.playback || "once") +
-        '<p class="muted">The circle is the origin. Width is how wide the spawn is. Size is the puff scale. Lifetime is how long one puff lives. Density is puffs in one shot, or puffs per second while it stays up.</p>', true);
+        '<p class="muted">The half-circle is the origin. Width and Size set how wide it is. Size is the puff scale. Lifetime is how long one puff lives. Density is puffs in one shot, or puffs per second while it stays up.</p>', true);
     }
     if (kind === "hearts") {
       var hk = heartsLook(s.look);

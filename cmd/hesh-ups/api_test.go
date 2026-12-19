@@ -2083,6 +2083,14 @@ func TestSmokeSlot(t *testing.T) {
 		!strings.Contains(js, `sliderRow("f-lifetime", "Lifetime"`) || strings.Contains(js[strings.Index(js, `inspSec("smoke"`):strings.Index(js, `inspSec("hearts"`)], `f-aim`) {
 		t.Fatal("smoke inspector")
 	}
+	spot := js[strings.Index(js, "function smokeSpotD("):strings.Index(js, "function cannonNode(")]
+	if !strings.Contains(spot, "lk.width * lk.size / 100") || !strings.Contains(spot, `M 4 50 A 46 46 0 0 0 96 50 Z`) ||
+		strings.Contains(spot, `<circle class="spot-ring"`) {
+		t.Fatal("smoke mark is not a half-circle sized by Width and Size")
+	}
+	if !strings.Contains(js, `name.style.bottom = "calc(" + (smokeSpotD(s) / 2 + 6)`) {
+		t.Fatal("smoke name sits on the confetti offset")
+	}
 	mot := strings.Index(js, "var motionInner")
 	play := strings.Index(js, `id="motion-play">Play<`)
 	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "smoke"`) {
