@@ -653,16 +653,24 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	if sl.Playback == "" {
 		sl.Playback = "once"
 	}
-	if sl.Theme == "" {
-		sl.Theme = "base"
-	}
-	if sl.MediaKind != "text" {
-		sl.Theme = "plain"
-		if sl.MediaKind != "group" {
-			sl.TextTemplate = ""
+	if sl.MediaKind == "wash" {
+		sl.Playback = "loop"
+		if sl.Theme == "" {
+			sl.Theme = "drift"
+		}
+		sl.TextTemplate = ""
+	} else {
+		if sl.Theme == "" {
+			sl.Theme = "base"
+		}
+		if sl.MediaKind != "text" {
+			sl.Theme = "plain"
+			if sl.MediaKind != "group" {
+				sl.TextTemplate = ""
+			}
 		}
 	}
-	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "hearts" || sl.MediaKind == "emote" {
+	if sl.MediaKind == "text" || sl.MediaKind == "group" || sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "hearts" || sl.MediaKind == "emote" || sl.MediaKind == "wash" {
 		sl.MediaPath = ""
 	}
 	if sl.MediaKind == "group" {
@@ -704,7 +712,7 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	default:
 		sl.Look = sl.Look.stripConfetti().stripEmote().stripHearts()
 	}
-	if sl.MediaKind != "text" && sl.MediaKind != "image" && sl.MediaKind != "gif" && sl.MediaKind != "video" {
+	if sl.MediaKind != "text" && sl.MediaKind != "image" && sl.MediaKind != "gif" && sl.MediaKind != "video" && sl.MediaKind != "wash" {
 		sl.Look = sl.Look.stripOpacity()
 	}
 	if key, msg := s.validSlot(sl); key != "" {

@@ -2071,6 +2071,63 @@ func TestSmokeSlot(t *testing.T) {
 	}
 }
 
+func TestWashSlot(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/field", map[string]any{
+		"id": "field", "label": "Field", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "wash", "enabled": true,
+		"look": map[string]any{"opacity": 40, "primary": "#112233", "accent": "#aabbcc"},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var saved Slot
+	if json.Unmarshal(b, &saved) != nil || saved.MediaKind != "wash" || saved.MediaPath != "" ||
+		saved.Theme != "drift" || saved.Playback != "loop" ||
+		saved.Look.Opacity != 40 || saved.Look.Primary != "#112233" || saved.Look.Accent != "#aabbcc" {
+		t.Fatal("wash save", string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/field", map[string]any{
+		"id": "field", "label": "Field", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "wash", "theme": "no-such", "enabled": true,
+	})
+	if res.StatusCode != 400 {
+		t.Fatal("unknown wash", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/field", map[string]any{
+		"id": "field", "label": "Field", "x": 0, "y": 0, "w": 10, "h": 10, "z": 1,
+		"media_kind": "wash", "enabled": true, "parent_id": "box",
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "invalid parent") {
+		t.Fatal("wash in a group", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/field", map[string]any{
+		"id": "field", "label": "Field", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "wash", "theme": "drift", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/field", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	if show["media_kind"] != "wash" || show["media_url"] != "" || show["theme"] != "drift" {
+		t.Fatal(show)
+	}
+}
+
 func TestHeartsSlot(t *testing.T) {
 	_, ts := testSrv(t)
 	res, b := doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{

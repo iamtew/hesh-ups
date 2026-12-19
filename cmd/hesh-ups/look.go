@@ -57,7 +57,7 @@ type Look struct {
 	Emotes      []string `json:"emotes,omitempty"`   // emote: set/code, set is channel or global
 	HeartOn     []string `json:"heart_on,omitempty"` // hearts: classic, round, slim; omitted is classic
 	Hearts      []Heart  `json:"hearts,omitempty"`   // hearts: custom fill, stroke, stroke width. Not Fill/Stroke/StrokeW
-	Opacity     int      `json:"opacity,omitempty"`  // text, image, gif, video: 0–100; omitted is 100
+	Opacity     int      `json:"opacity,omitempty"`  // text, image, gif, video, wash: 0–100; omitted is 100
 	opacitySet  bool
 }
 

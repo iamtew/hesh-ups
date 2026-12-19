@@ -575,7 +575,7 @@ func mediaURL(sl Slot) string {
 }
 
 func mediaURLKind(kind, path string) string {
-	if kind == "text" || kind == "group" || kind == "confetti" || kind == "smoke" || kind == "hearts" || kind == "emote" || path == "" {
+	if kind == "text" || kind == "group" || kind == "confetti" || kind == "smoke" || kind == "hearts" || kind == "emote" || kind == "wash" || path == "" {
 		return ""
 	}
 	return "/media/" + path
@@ -617,7 +617,7 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 		return "reserved_id", "reserved id"
 	}
 	switch sl.MediaKind {
-	case "text", "image", "gif", "video", "audio", "group", "confetti", "smoke", "hearts", "emote":
+	case "text", "image", "gif", "video", "audio", "group", "confetti", "smoke", "hearts", "emote", "wash":
 	default:
 		return "invalid_slot", "invalid media_kind"
 	}
@@ -628,9 +628,17 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 		return "invalid_slot", "invalid playback"
 	}
 	if sl.Theme == "" {
-		sl.Theme = "plain"
+		if sl.MediaKind == "wash" {
+			sl.Theme = "drift"
+		} else {
+			sl.Theme = "plain"
+		}
 	}
-	if !s.themeOK(sl.Theme) {
+	if sl.MediaKind == "wash" {
+		if !s.washOK(sl.Theme) {
+			return "invalid_slot", "invalid wash"
+		}
+	} else if !s.themeOK(sl.Theme) {
 		return "invalid_slot", "invalid theme"
 	}
 	if sl.Look.empty() {
@@ -642,7 +650,7 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 	if sl.MediaKind == "group" && sl.ParentID != "" {
 		return "invalid_slot", "nested group"
 	}
-	if (sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "hearts" || sl.MediaKind == "emote") && sl.ParentID != "" {
+	if (sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "hearts" || sl.MediaKind == "emote" || sl.MediaKind == "wash") && sl.ParentID != "" {
 		return "invalid_slot", "invalid parent"
 	}
 	if sl.MediaKind == "confetti" || sl.MediaKind == "smoke" {
