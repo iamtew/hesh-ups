@@ -2141,6 +2141,10 @@ func TestWashSlot(t *testing.T) {
 	if wipe < 0 || !strings.Contains(js[wipe-120:wipe], "stopWashes(el)") {
 		t.Fatal("composer wash stop before wipe")
 	}
+	washBlock := js[strings.Index(js, `el.setAttribute("data-wash"`):]
+	if strings.Index(washBlock, "applyLook(fill, s.look)") < 0 || strings.Index(washBlock, "startWash(el)") < strings.Index(washBlock, "applyLook(fill, s.look)") {
+		t.Fatal("wash colors before start")
+	}
 	mot := strings.Index(js, "var motionInner")
 	play := strings.Index(js, `id="motion-play">Play<`)
 	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "wash"`) {

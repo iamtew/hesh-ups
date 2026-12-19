@@ -1995,8 +1995,8 @@
       }
       if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
       if (s.media_kind === "wash") {
-        startWash(el);
         if (window.applyLook) window.applyLook(fill, s.look);
+        startWash(el);
       }
       fitFill(el, s);
     }
