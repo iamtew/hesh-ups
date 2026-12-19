@@ -2076,6 +2076,9 @@ func TestSmokeSlot(t *testing.T) {
 	if strings.Contains(js, "smokeSpent") {
 		t.Fatal("smoke preview timer fights the slot")
 	}
+	if !strings.Contains(js, "stopOrphanSmoke") || !strings.Contains(js, "stopSmokePreview(sl.id)") {
+		t.Fatal("composer leaves a smoke cloud after trash or Stop all")
+	}
 	if !strings.Contains(js, `sliderRow("f-width", "Width"`) || !strings.Contains(js, `sliderRow("f-turbulence", "Turbulence"`) ||
 		!strings.Contains(js, `sliderRow("f-lifetime", "Lifetime"`) || strings.Contains(js[strings.Index(js, `inspSec("smoke"`):strings.Index(js, `inspSec("hearts"`)], `f-aim`) {
 		t.Fatal("smoke inspector")

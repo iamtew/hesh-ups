@@ -406,6 +406,14 @@
     delete smokeRun[id];
   }
 
+  // Trash, undo, and a kind change drop the slot. The cloud sits on the fx layer, not the box.
+  function stopOrphanSmoke() {
+    Object.keys(smokeRun).forEach(function (id) {
+      var sl = slotById(id);
+      if (!sl || sl.media_kind !== "smoke") stopSmokePreview(id);
+    });
+  }
+
   function startSmokePreview(s) {
     if (!s || s.media_kind !== "smoke" || !window.heshSmoke) return;
     stopSmokePreview(s.id);
@@ -1081,6 +1089,7 @@
         forgetHistory();
       }
       state = s;
+      stopOrphanSmoke();
       stopOrphanHearts();
       if (s.overlay && s.overlay.id) {
         try { sessionStorage.setItem("hesh-ups-overlay", s.overlay.id); } catch (e) { /* private mode */ }
@@ -4797,6 +4806,7 @@
         state.slots.forEach(function (sl) {
           sl.visible = false;
           stopConfettiPreview(sl.id);
+          stopSmokePreview(sl.id);
           stopHeartsPreview(sl.id);
         });
         state.slots.filter(function (sl) { return !sl.parent_id; }).forEach(paintSlotTree);
