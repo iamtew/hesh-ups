@@ -2084,8 +2084,8 @@ func TestSmokeSlot(t *testing.T) {
 		t.Fatal("smoke inspector")
 	}
 	spot := js[strings.Index(js, "function smokeSpotD("):strings.Index(js, "function cannonNode(")]
-	if !strings.Contains(spot, "lk.width * lk.size / 100") || !strings.Contains(spot, `M 4 50 A 46 46 0 0 0 96 50 Z`) ||
-		strings.Contains(spot, `<circle class="spot-ring"`) {
+	if !strings.Contains(spot, "lk.width * lk.size / 100") || !strings.Contains(spot, `M 4 50 A 46 46 0 0 1 96 50 Z`) ||
+		strings.Contains(spot, `M 4 50 A 46 46 0 0 0 96 50 Z`) || strings.Contains(spot, `<circle class="spot-ring"`) {
 		t.Fatal("smoke mark is not a half-circle sized by Width and Size")
 	}
 	if !strings.Contains(js, `name.style.bottom = "calc(" + (smokeSpotD(s) / 2 + 6)`) {

@@ -314,7 +314,7 @@
     wrap.style.top = "calc(" + (-d / 2) + " * 100cqh / var(--canvas-h))";
     wrap.innerHTML =
       '<svg viewBox="0 0 100 100">' +
-      '<path class="spot-ring" data-handle="move" d="M 4 50 A 46 46 0 0 0 96 50 Z"/>' +
+      '<path class="spot-ring" data-handle="move" d="M 4 50 A 46 46 0 0 1 96 50 Z"/>' +
       '<circle class="cone-dot" data-handle="move" cx="50" cy="50" r="5"/>' +
       "</svg>";
     return wrap;
