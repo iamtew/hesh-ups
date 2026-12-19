@@ -12,16 +12,36 @@
     return s === "classic" || s === "round" || s === "slim";
   }
 
+  function dirOK(s) {
+    return s === "up" || s === "down" || s === "left" || s === "right";
+  }
+
+  function fillsOf(h) {
+    var out = [];
+    var raw = h.fills || [];
+    var i;
+    for (i = 0; i < raw.length && out.length < 3; i++) {
+      if (raw[i]) out.push(raw[i]);
+    }
+    return out;
+  }
+
   function oneHeart(h, fallback) {
     h = h || {};
     var style = styleOK(h.style) ? h.style : (fallback || "classic");
-    var fill = h.fill || (BUILTIN[style] && BUILTIN[style].fill) || "#ee6b6b";
-    return {
+    var fills = fillsOf(h);
+    var fill = h.fill || (fills[0]) || (BUILTIN[style] && BUILTIN[style].fill) || "#ee6b6b";
+    var out = {
       style: style,
       fill: fill,
       stroke: h.stroke || "#111111",
-      sw: h.stroke_w > 0 ? h.stroke_w : 0,
+      sw: h.stroke_w > 0 ? h.stroke_w : (h.sw > 0 ? h.sw : 0),
     };
+    if (fills.length >= 2) {
+      out.fills = fills;
+      out.dir = dirOK(h.dir) ? h.dir : "up";
+    }
+    return out;
   }
 
   function poolOf(opts) {
@@ -57,10 +77,31 @@
     ctx.closePath();
   }
 
+  function fillStyleOf(ctx, heart, size) {
+    var fills = heart.fills;
+    if (!fills || fills.length < 2) return heart.fill;
+    var sx = size, sy = size, lobe = 0.5;
+    if (heart.style === "round") { sx = size * 1.3; sy = size * 0.82; lobe = 0.56; }
+    if (heart.style === "slim") { sx = size * 0.68; sy = size * 1.24; lobe = 0.4; }
+    var x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    var dir = heart.dir || "up";
+    // Up runs from the tip toward the lobes.
+    if (dir === "up") { y0 = sy * 0.36; y1 = -sy * 0.5; }
+    else if (dir === "down") { y0 = -sy * 0.5; y1 = sy * 0.36; }
+    else if (dir === "left") { x0 = sx * lobe; x1 = -sx * lobe; }
+    else { x0 = -sx * lobe; x1 = sx * lobe; }
+    var g = ctx.createLinearGradient(x0, y0, x1, y1);
+    var i;
+    for (i = 0; i < fills.length; i++) {
+      g.addColorStop(i / (fills.length - 1), fills[i]);
+    }
+    return g;
+  }
+
   function paintHeart(ctx, heart, size) {
     heart = oneHeart(heart);
     trace(ctx, heart.style, size);
-    ctx.fillStyle = heart.fill;
+    ctx.fillStyle = fillStyleOf(ctx, heart, size);
     ctx.fill();
     if (heart.sw > 0) {
       ctx.strokeStyle = heart.stroke;

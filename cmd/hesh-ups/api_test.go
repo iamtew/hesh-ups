@@ -2322,6 +2322,37 @@ func TestHeartsSlot(t *testing.T) {
 	if res.StatusCode != 400 || !strings.Contains(string(b), "heart") {
 		t.Fatal("seventh heart", res.StatusCode, string(b))
 	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true,
+		"look": map[string]any{
+			"hearts": []map[string]any{
+				{"style": "round", "fills": []string{"#EE6B6B", "#e87ab0", "#b67ae8"}, "dir": "left", "stroke": "#111111", "stroke_w": 2},
+			},
+		},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if json.Unmarshal(b, &saved) != nil || len(saved.Look.Hearts) != 1 ||
+		saved.Look.Hearts[0].Style != "round" || saved.Look.Hearts[0].Fill != "" ||
+		len(saved.Look.Hearts[0].Fills) != 3 || saved.Look.Hearts[0].Fills[0] != "#ee6b6b" ||
+		saved.Look.Hearts[0].Fills[2] != "#b67ae8" || saved.Look.Hearts[0].Dir != "left" ||
+		saved.Look.Hearts[0].StrokeW != 2 || strings.Contains(string(b), `"fill":"#ee6b6b"`) {
+		t.Fatal("gradient heart", string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true,
+		"look": map[string]any{
+			"hearts": []map[string]any{
+				{"style": "classic", "fills": []string{"#ee6b6b", "#e87ab0", "#b67ae8", "#ffffff"}, "stroke": "#111111", "stroke_w": 0},
+			},
+		},
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "heart") {
+		t.Fatal("fourth fill", res.StatusCode, string(b))
+	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
 		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
 		"media_kind": "group", "playback": "once", "enabled": true,
@@ -2355,7 +2386,9 @@ func TestHeartsSlot(t *testing.T) {
 	block := js[strings.Index(js, `if (kind === "hearts") {`):strings.Index(js, `if (kind === "emote") {`)]
 	if !strings.Contains(block, "data-heart-style") || !strings.Contains(block, "heart-name") ||
 		!strings.Contains(block, "Add heart") || !strings.Contains(block, "Remove heart") ||
-		!strings.Contains(block, "heart-preview") || !strings.Contains(block, `fieldRow("Shape"`) {
+		!strings.Contains(block, "heart-preview") || !strings.Contains(block, `fieldRow("Shape"`) ||
+		!strings.Contains(block, `fieldRow("Fill"`) || !strings.Contains(block, "Direction") ||
+		!strings.Contains(block, "data-heart-fill-add") {
 		t.Fatal("hearts chrome")
 	}
 	if !strings.Contains(js, `{ id: "classic", label: "Classic" }`) ||
@@ -2364,7 +2397,7 @@ func TestHeartsSlot(t *testing.T) {
 		t.Fatal("heart shape names")
 	}
 	fold := strings.Index(block, "data-heart-i")
-	if fold < 0 || !strings.Contains(block[fold:], `colorRow("f-heart-`) || strings.Contains(block, "heart-styles") {
+	if fold < 0 || !strings.Contains(block[fold:], `colorRow("f-heart-`) || !strings.Contains(block[fold:], "-stroke") || strings.Contains(block, "heart-styles") {
 		t.Fatal("heart card fill")
 	}
 	mot := strings.Index(js, "var motionInner")

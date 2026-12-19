@@ -175,15 +175,39 @@
     return s === "classic" || s === "round" || s === "slim";
   }
 
+  function heartDirOK(s) {
+    return s === "up" || s === "down" || s === "left" || s === "right";
+  }
+
+  function heartFills(h) {
+    var out = [];
+    (h.fills || []).forEach(function (c) {
+      if (out.length >= 3) return;
+      if (lookHexOK(c)) out.push(String(c).toLowerCase());
+    });
+    return out;
+  }
+
   function oneHeart(h, fallback) {
     h = h || {};
     var style = heartStyleOK(h.style) ? h.style : (fallback || "classic");
-    return {
+    var fills = heartFills(h);
+    var fill = lookHexOK(h.fill) ? String(h.fill).toLowerCase() : (fills[0] || HEART_FILL[style] || "#ee6b6b");
+    var out = {
       style: style,
-      fill: lookHexOK(h.fill) ? String(h.fill).toLowerCase() : (HEART_FILL[style] || "#ee6b6b"),
+      fill: fill,
       stroke: lookHexOK(h.stroke) ? String(h.stroke).toLowerCase() : "#111111",
       stroke_w: Math.min(20, Math.max(0, +h.stroke_w || 0)),
     };
+    if (fills.length >= 2) {
+      out.fills = fills;
+      out.dir = heartDirOK(h.dir) ? h.dir : "up";
+    }
+    return out;
+  }
+
+  function heartFillList(h) {
+    return (h.fills && h.fills.length >= 2) ? h.fills : [h.fill];
   }
 
   function heartsLook(lk) {
@@ -226,7 +250,7 @@
       if (prev) window.heshHearts.paint(prev, h);
       HEART_STYLES.forEach(function (b) {
         var canv = document.querySelector('#inspector [data-heart-for="' + i + '"][data-heart-style="' + b.id + '"] canvas');
-        if (canv) window.heshHearts.paint(canv, { style: b.id, fill: h.fill, stroke: h.stroke, stroke_w: h.stroke_w });
+        if (canv) window.heshHearts.paint(canv, { style: b.id, fill: h.fill, fills: h.fills, dir: h.dir, stroke: h.stroke, stroke_w: h.stroke_w });
       });
     });
   }
@@ -3558,13 +3582,29 @@
         var del = hk.hearts.length > 1
           ? '<button type="button" data-heart-del="' + i + '" aria-label="Remove heart">' + icon("x") + "</button>"
           : "";
+        var fills = heartFillList(h);
+        var chips = "";
+        fills.forEach(function (c, fi) {
+          chips += '<span class="palette-chip">' +
+            '<button type="button" class="color-swatch" id="f-heart-' + i + "-fill-" + fi + '-swatch" data-color-for="f-heart-' + i + "-fill-" + fi + '" style="background:' + esc(c) + '" aria-label="Fill color ' + (fi + 1) + '"></button>' +
+            '<input id="f-heart-' + i + "-fill-" + fi + '" type="hidden" value="' + esc(c) + '">' +
+            (fills.length > 1 ? '<button type="button" class="palette-x" data-heart-fill-del="' + i + '" data-heart-fill-at="' + fi + '" aria-label="Remove color">' + icon("x") + "</button>" : "") +
+            "</span>";
+        });
+        if (fills.length < 3) chips += '<button type="button" data-heart-fill-add="' + i + '" aria-label="Add color">' + icon("plus") + "</button>";
         cards += '<details class="heart-fold" data-heart-i="' + i + '"' + (open ? " open" : "") + "><summary>" +
           '<canvas class="heart-preview" data-heart-preview="' + i + '" width="22" height="22"></canvas>' +
           '<span class="heart-name">' + heartLabel(h.style) + "</span>" +
           del + "</summary><div class=\"insp-body\">" +
           fieldRow("Shape", '<span class="choice heart-shape-pick" role="group" aria-label="Shape">' +
             '<input type="hidden" id="f-heart-' + i + '-style" value="' + esc(h.style) + '">' + shapes + "</span>") +
-          colorRow("f-heart-" + i + "-fill", "Fill", h.fill) +
+          fieldRow("Fill", '<div class="palette">' + chips + "</div>", "wrap") +
+          (fills.length >= 2 ? choiceRow("f-heart-" + i + "-dir", "Direction", [
+            { value: "up", label: "Up" },
+            { value: "down", label: "Down" },
+            { value: "left", label: "Left" },
+            { value: "right", label: "Right" },
+          ], h.dir || "up") : "") +
           colorRow("f-heart-" + i + "-stroke", "Stroke", h.stroke) +
           sliderRow("f-heart-" + i + "-sw", "Stroke w", h.stroke_w, 0, 20, '<span class="unit">px</span>') +
           "</div></details>";
@@ -3581,7 +3621,7 @@
           { value: "once", label: "once" },
           { value: "loop", label: "loop" },
         ], s.playback || "once") +
-        '<p class="muted">They rise from the bottom of the box and fade out before the top. Each heart has a shape and a fill. Density is hearts in one shot, or hearts per second while it stays up.</p>', true);
+        '<p class="muted">They rise from the bottom of the box and fade out before the top. Each heart has a shape and a fill. Fill is one color, or two or three colors in a gradient. Density is hearts in one shot, or hearts per second while it stays up.</p>', true);
     }
     if (kind === "emote") {
       var ek = emoteLook(s.look);
@@ -3777,13 +3817,21 @@
         var cards = [];
         var nHeart = document.querySelectorAll("#inspector [data-heart-i]").length;
         for (var hi = 0; hi < nHeart; hi++) {
-          var fill = val("f-heart-" + hi + "-fill", "");
           var stroke = val("f-heart-" + hi + "-stroke", "");
           var style = val("f-heart-" + hi + "-style", "");
           var prevH = hk.hearts[hi] || {};
+          var fills = [];
+          for (var fi = 0; fi < 3; fi++) {
+            var fv = val("f-heart-" + hi + "-fill-" + fi, "");
+            if (!fv) break;
+            fills.push(lookHexOK(fv) ? fv.toLowerCase() : ((heartFillList(prevH)[fi]) || "#ee6b6b"));
+          }
+          if (!fills.length) fills = heartFillList(prevH);
           cards.push(oneHeart({
             style: heartStyleOK(style) ? style : (prevH.style || "classic"),
-            fill: lookHexOK(fill) ? fill.toLowerCase() : (prevH.fill || "#ee6b6b"),
+            fill: fills[0],
+            fills: fills.length >= 2 ? fills : [],
+            dir: val("f-heart-" + hi + "-dir", prevH.dir || "up"),
             stroke: lookHexOK(stroke) ? stroke.toLowerCase() : (prevH.stroke || "#111111"),
             stroke_w: Math.min(20, Math.max(0, +val("f-heart-" + hi + "-sw", prevH.stroke_w || 0) || 0)),
           }));
@@ -3963,6 +4011,52 @@
       shiftHeartOpen(s.id, dropAt);
       s.look = lookFromForm(s);
       s.look.hearts = keptHearts.hearts;
+      delete s.look.heart_on;
+      paintInspector();
+      withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
+      return;
+    }
+    if (btn && btn.getAttribute("data-heart-fill-add") != null) {
+      var addAt = +btn.getAttribute("data-heart-fill-add");
+      var addHearts = heartsLook(lookFromForm(s));
+      var addH = addHearts.hearts[addAt];
+      if (!addH) return;
+      var addFills = heartFillList(addH).slice();
+      if (addFills.length >= 3) return;
+      var nextFill = "#ffffff";
+      MARKS.forEach(function (c) {
+        if (nextFill === "#ffffff" && addFills.indexOf(c) < 0) nextFill = c;
+      });
+      addFills.push(nextFill);
+      addH.fill = addFills[0];
+      addH.fills = addFills;
+      addH.dir = addH.dir || "up";
+      s.look = lookFromForm(s);
+      s.look.hearts = addHearts.hearts;
+      delete s.look.heart_on;
+      paintInspector();
+      withForm(s, function (added) { return persist(s, added); }).catch(function () {});
+      return;
+    }
+    if (btn && btn.getAttribute("data-heart-fill-del") != null) {
+      var delHeart = +btn.getAttribute("data-heart-fill-del");
+      var delFill = +btn.getAttribute("data-heart-fill-at");
+      var delHearts = heartsLook(lookFromForm(s));
+      var delH = delHearts.hearts[delHeart];
+      if (!delH) return;
+      var keptFills = heartFillList(delH).slice();
+      if (keptFills.length < 2) return;
+      keptFills.splice(delFill, 1);
+      delH.fill = keptFills[0];
+      if (keptFills.length >= 2) {
+        delH.fills = keptFills;
+        delH.dir = delH.dir || "up";
+      } else {
+        delete delH.fills;
+        delete delH.dir;
+      }
+      s.look = lookFromForm(s);
+      s.look.hearts = delHearts.hearts;
       delete s.look.heart_on;
       paintInspector();
       withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
@@ -4225,7 +4319,7 @@
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
         id === "f-width" || id === "f-turbulence" || id === "f-lifetime" ||
         (id && id.indexOf("f-heart-") === 0 && id.indexOf("-sw") < 0)) {
-      if (id && id.indexOf("f-heart-") === 0) {
+      if (id && /^f-heart-\d+-(fill-\d+|stroke)$/.test(id)) {
         if (!lookHexOK(e.target.value)) return;
         setLookColor(id, e.target.value, false);
       }

@@ -19,11 +19,14 @@ var lookFonts = []string{
 }
 
 // Heart is one hearts card. Style is classic, round, or slim.
+// Fill is one color. Fills is a 2–3 stop gradient; Dir is up, down, left, or right.
 type Heart struct {
-	Style   string `json:"style,omitempty"`
-	Fill    string `json:"fill"`
-	Stroke  string `json:"stroke"`
-	StrokeW int    `json:"stroke_w"`
+	Style   string   `json:"style,omitempty"`
+	Fill    string   `json:"fill,omitempty"`
+	Fills   []string `json:"fills,omitempty"`
+	Dir     string   `json:"dir,omitempty"`
+	Stroke  string   `json:"stroke"`
+	StrokeW int      `json:"stroke_w"`
 }
 
 func defaultHeart() Heart {
@@ -292,7 +295,13 @@ func (l Look) norm() Look {
 		d.HeartOn = append([]string(nil), l.HeartOn...)
 	}
 	if len(l.Hearts) > 0 {
-		d.Hearts = append([]Heart(nil), l.Hearts...)
+		d.Hearts = make([]Heart, len(l.Hearts))
+		for i, h := range l.Hearts {
+			d.Hearts[i] = h
+			if len(h.Fills) > 0 {
+				d.Hearts[i].Fills = append([]string(nil), h.Fills...)
+			}
+		}
 	}
 	d.Opacity = 100
 	if l.opacitySet {
@@ -483,6 +492,7 @@ func heartsLook(l Look) Look {
 		if h.Stroke == "" {
 			h.Stroke = "#111111"
 		}
+		h = normHeartFill(h)
 		hearts = append(hearts, h)
 	}
 	if len(hearts) == 0 {
@@ -494,6 +504,43 @@ func heartsLook(l Look) Look {
 	}
 	l.Hearts = hearts
 	return l
+}
+
+func heartDirOK(s string) bool {
+	switch s {
+	case "up", "down", "left", "right":
+		return true
+	}
+	return false
+}
+
+// normHeartFill keeps a solid fill, or 2–3 gradient stops. One stop in fills
+// becomes fill. Dir is kept only for a gradient; omitted is up.
+func normHeartFill(h Heart) Heart {
+	fills := make([]string, 0, len(h.Fills))
+	for _, c := range h.Fills {
+		c = strings.ToLower(strings.TrimSpace(c))
+		if c == "" {
+			continue
+		}
+		fills = append(fills, c)
+	}
+	if len(fills) == 1 && h.Fill == "" {
+		h.Fill = fills[0]
+		fills = nil
+	}
+	if len(fills) >= 2 {
+		h.Fills = fills
+		h.Fill = ""
+		h.Dir = strings.ToLower(strings.TrimSpace(h.Dir))
+		if h.Dir == "" {
+			h.Dir = "up"
+		}
+		return h
+	}
+	h.Fills = nil
+	h.Dir = ""
+	return h
 }
 
 // emoteLook fills rain defaults. 0 on spread, density, speed, and size means unset.
@@ -705,8 +752,21 @@ func validHearts(l Look) (errKey, msg string) {
 		default:
 			return "invalid_slot", "invalid look heart"
 		}
-		if !hexColorRe.MatchString(h.Fill) || !hexColorRe.MatchString(h.Stroke) {
+		if !hexColorRe.MatchString(h.Stroke) {
 			return "invalid_slot", "invalid look heart"
+		}
+		if len(h.Fills) == 0 {
+			if !hexColorRe.MatchString(h.Fill) || h.Dir != "" {
+				return "invalid_slot", "invalid look heart"
+			}
+		} else if len(h.Fills) < 2 || len(h.Fills) > 3 || h.Fill != "" || !heartDirOK(h.Dir) {
+			return "invalid_slot", "invalid look heart"
+		} else {
+			for _, c := range h.Fills {
+				if !hexColorRe.MatchString(c) {
+					return "invalid_slot", "invalid look heart"
+				}
+			}
 		}
 		if h.StrokeW < 0 || h.StrokeW > 20 {
 			return "invalid_slot", "invalid look heart"
