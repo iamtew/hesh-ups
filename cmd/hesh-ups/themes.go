@@ -121,7 +121,7 @@ func (s *Server) handleThemes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.listThemes())
 }
 
-// userThemeFS serves themes/<id>/theme.css|js|json from the data dir first.
+// userThemeFS serves themes/<id>/theme.css|js|json and washes/<id>/wash.css|js|json from the data dir first.
 type userThemeFS struct {
 	dataDir string
 	base    fs.FS
@@ -130,6 +130,12 @@ type userThemeFS struct {
 func (u userThemeFS) Open(name string) (fs.File, error) {
 	if m := themeAssetRe.FindStringSubmatch(name); m != nil {
 		f, err := os.Open(filepath.Join(u.dataDir, "themes", m[1], m[2]))
+		if err == nil {
+			return f, nil
+		}
+	}
+	if m := washAssetRe.FindStringSubmatch(name); m != nil {
+		f, err := os.Open(filepath.Join(u.dataDir, "washes", m[1], m[2]))
 		if err == nil {
 			return f, nil
 		}

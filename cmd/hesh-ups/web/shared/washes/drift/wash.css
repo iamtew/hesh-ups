@@ -1,0 +1,41 @@
+/* Drift — example wash. Copy this folder to make your own.
+   Search for "drift" and change it in four places:
+   1. The folder name. Lowercase letters, numbers, and dashes.
+   2. data-wash="drift" in this file and in example.html.
+   3. WASH_ID in wash.js.
+   4. "name" in wash.json. That is the label in the Wash list. Spaces are fine.
+   Open example.html in a browser to see the field. The app does not have to be running.
+
+   What the app draws for a wash slot:
+     .popup[data-wash="…"]
+       .wash-panel
+   This file paints the field. It fills whatever box the slot is given.
+
+   Primary and Accent: the app sets --primary and --accent on .popup when the
+   operator picks them. Define both here (these are the defaults) and use them
+   in the field. A copied wash keeps the same two variables. */
+
+/* Colors for this field. */
+.popup[data-wash="drift"] {
+  --primary: #1a2744;
+  --accent: #7ec8e3;
+}
+
+/* The field. A slow sliding gradient. */
+.popup[data-wash="drift"] .wash-panel {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    120deg,
+    var(--primary),
+    var(--accent),
+    var(--primary)
+  );
+  background-size: 200% 200%;
+  animation: drift-slide 18s linear infinite;
+}
+
+@keyframes drift-slide {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}

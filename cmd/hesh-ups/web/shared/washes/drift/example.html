@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Static preview of this wash. Open this file in a browser.
+     The app builds the same two nodes. It does not load this page.
+     When you rename the wash, change data-wash and effects.drift below
+     to the same id as the folder, wash.css, and wash.js. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Drift wash</title>
+    <link rel="stylesheet" href="wash.css" />
+    <style>
+      /* Stand-in stage and shell. The app supplies these. Not part of the wash. */
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background:
+          linear-gradient(160deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.55)),
+          #3d4a3a;
+      }
+      .popup {
+        width: min(640px, 92vw);
+        height: 180px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="popup" data-wash="drift">
+      <div class="wash-panel"></div>
+    </div>
+    <script src="wash.js"></script>
+    <script>
+      var panel = document.querySelector(".wash-panel");
+      var fx = window.SeshWashes && window.SeshWashes.effects.drift;
+      if (fx && fx.start) fx.start(panel);
+    </script>
+  </body>
+</html>

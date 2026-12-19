@@ -69,6 +69,10 @@ func NewServer(dbPath, version string) (*Server, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := os.MkdirAll(filepath.Join(root, "washes"), 0755); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Join(root, "emotes"), 0755); err != nil {
 		db.Close()
 		return nil, err
@@ -159,6 +163,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/state", s.handleState)
 	mux.HandleFunc("GET /api/slots", s.handleSlots)
 	mux.HandleFunc("GET /api/themes", s.handleThemes)
+	mux.HandleFunc("GET /api/washes", s.handleWashes)
 	mux.HandleFunc("PUT /api/slots/{id}", s.handlePutSlot)
 	mux.HandleFunc("POST /api/slots/{id}/duplicate", s.handleDuplicateSlot)
 	mux.HandleFunc("POST /api/slots/{id}/place", s.handlePlaceSlot)
@@ -233,7 +238,7 @@ func (s *Server) pageHandler(fsys fs.FS) http.Handler {
 					return
 				}
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				_, _ = w.Write(s.injectThemes(b))
+				_, _ = w.Write(s.injectWashes(s.injectThemes(b)))
 				return
 			}
 		}
@@ -294,7 +299,7 @@ func (s *Server) writeOverlayHTML(w http.ResponseWriter, fsys fs.FS) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write(s.injectThemes(b))
+	_, _ = w.Write(s.injectWashes(s.injectThemes(b)))
 }
 
 func serveOverlayFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) {
