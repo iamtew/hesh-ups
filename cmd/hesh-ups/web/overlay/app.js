@@ -164,6 +164,7 @@
             nodes[id]._heartsStop();
             nodes[id]._heartsStop = null;
           }
+          stopWashes(nodes[id]);
           if (nodes[id].parentNode) nodes[id].parentNode.removeChild(nodes[id]);
           delete nodes[id];
           clearClock(id);
@@ -253,6 +254,47 @@
       if (!panel.isConnected || !window.PIXI) return;
       fx[id].start(panel);
     });
+  }
+
+  function washEffects() {
+    return (window.SeshWashes && window.SeshWashes.effects) || {};
+  }
+
+  function stopWashes(root) {
+    if (!root || !root.querySelectorAll) return;
+    var fx = washEffects();
+    root.querySelectorAll(".wash-panel").forEach(function (p) {
+      Object.keys(fx).forEach(function (id) {
+        if (fx[id] && fx[id].stop) fx[id].stop(p);
+      });
+    });
+  }
+
+  // A wash start that runs before PIXI exists returns and never retries.
+  function startWash(popup) {
+    var id = popup.getAttribute("data-wash");
+    var panel = popup.querySelector(".wash-panel");
+    var fx = washEffects();
+    if (!panel || !id || !fx[id] || !fx[id].start) return;
+    var marked = document.querySelector('script[data-pixi="1"][src="/shared/washes/' + id + '/wash.js"]');
+    if (!marked || window.PIXI) {
+      fx[id].start(panel);
+      return;
+    }
+    ensurePixi().then(function () {
+      if (!panel.isConnected || !window.PIXI) return;
+      fx[id].start(panel);
+    });
+  }
+
+  function mountWash(n, msg) {
+    var pack = msg.theme || "drift";
+    n.setAttribute("data-wash", pack);
+    var panel = document.createElement("div");
+    panel.className = "wash-panel";
+    n.appendChild(panel);
+    startWash(n);
+    if (window.applyLook) window.applyLook(n, msg.look);
   }
 
   function sendEnded(slot, seq) {
@@ -589,7 +631,7 @@
   // Opacity or transform on an ancestor blanks video/audio in WebView2/CEF.
   function flatMedia(msg) {
     var kind = msg.media_kind;
-    if (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote" || kind === "video" || kind === "audio") return true;
+    if (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote" || kind === "wash" || kind === "video" || kind === "audio") return true;
     if (kind !== "group") return false;
     var members = msg.members || [];
     for (var i = 0; i < members.length; i++) {
@@ -697,9 +739,11 @@
       n._emoteStop = null;
     }
     stopThemes(n);
+    stopWashes(n);
     releaseMedia(n);
     n.innerHTML = "";
     n.removeAttribute("data-theme");
+    n.removeAttribute("data-wash");
     var kind = msg.media_kind;
     n.setAttribute("data-kind", kind || "");
     n._look = msg.look || (slots[id] && slots[id].look) || {};
@@ -747,6 +791,8 @@
       mountHearts(n, msg, id);
     } else if (kind === "emote") {
       mountEmotes(n, msg, id);
+    } else if (kind === "wash") {
+      mountWash(n, msg);
     } else {
       var ended = null;
       if ((kind === "video" || kind === "audio") && msg.playback !== "loop" && !holdClock(msg)) {
@@ -831,6 +877,19 @@
     n.setAttribute("data-kind", kind || "");
     n.style.setProperty("--op", kind === "video" || kind === "audio" ? "1" : solid(msg.look));
     if (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote") return;
+    if (kind === "wash") {
+      n._look = msg.look || {};
+      if (n.getAttribute("data-wash") !== (msg.theme || "drift")) {
+        stopWashes(n);
+        n.innerHTML = "";
+        n.removeAttribute("data-wash");
+        mountWash(n, msg);
+      } else if (window.applyLook) {
+        window.applyLook(n, msg.look);
+      }
+      refreshTimeLeft(id);
+      return;
+    }
     if (kind === "group") {
       var once = 0;
       (msg.members || []).forEach(function (m) {
@@ -910,6 +969,7 @@
       n._emoteStop();
       n._emoteStop = null;
     }
+    stopWashes(n);
     var g = hideGen[id];
     var flat = n.getAttribute("data-flat") === "1";
     var wait = 220;

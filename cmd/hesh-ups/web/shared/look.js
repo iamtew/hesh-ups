@@ -68,7 +68,7 @@
     else el.style.removeProperty(name);
   }
 
-  // Theme CSS reads these on the popup that carries data-theme.
+  // Theme and wash CSS read these on the popup that carries data-theme or data-wash.
   // Composer calls applyLook on the inner fill, so walk up to that popup.
   function paintThemeColors(host, look) {
     var popup = (host.closest && host.closest(".popup")) || host;

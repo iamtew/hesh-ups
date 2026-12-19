@@ -97,6 +97,7 @@
   }
 
   var THEMES = [{ id: "plain", name: "Plain" }];
+  var WASHES = [{ id: "drift", name: "Drift" }];
   var FONTS = [
     { id: "inter", name: "Inter" },
     { id: "oswald", name: "Oswald" },
@@ -140,6 +141,7 @@
     if (kind === "smoke") return "smoke";
     if (kind === "hearts") return "heart";
     if (kind === "emote") return "mood-smile";
+    if (kind === "wash") return "ripple";
     return "letter-t";
   }
 
@@ -200,7 +202,7 @@
   }
 
   function topFx(kind) {
-    return kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote";
+    return kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote" || kind === "wash";
   }
 
   function fireId(s) {
@@ -711,6 +713,27 @@
         if (fx[id] && fx[id].stop) fx[id].stop(p);
       });
     });
+  }
+
+  function washFx() {
+    return (window.SeshWashes && window.SeshWashes.effects) || {};
+  }
+
+  function stopWashes(root) {
+    var fx = washFx();
+    root.querySelectorAll(".wash-panel").forEach(function (p) {
+      Object.keys(fx).forEach(function (id) {
+        if (fx[id] && fx[id].stop) fx[id].stop(p);
+      });
+    });
+  }
+
+  function startWash(popup) {
+    var id = popup.getAttribute("data-wash");
+    var panel = popup.querySelector(".wash-panel");
+    var fx = washFx();
+    if (!panel || !id || !fx[id] || !fx[id].start) return;
+    fx[id].start(panel);
   }
 
   function origin() {
@@ -1902,6 +1925,7 @@
 
   function fillBox(el, s) {
     stopThemes(el);
+    stopWashes(el);
     var parent = s.parent_id ? slotById(s.parent_id) : null;
     var live = slotLive(s);
     var host = !!(sel && slotById(sel) && slotById(sel).parent_id === s.id);
@@ -1917,13 +1941,14 @@
       + (host ? " host" : "");
     el.style.setProperty("--mark", markOf(s));
     el.removeAttribute("data-theme");
+    el.removeAttribute("data-wash");
     el.querySelectorAll(":scope > .box-fill, :scope > .chrome-tag, :scope > .chrome-name, :scope > .cannon").forEach(function (n) { n.remove(); });
     var before = el.querySelector(".handle");
     function add(node) {
       if (before) el.insertBefore(node, before);
       else el.appendChild(node);
     }
-    if (filled && (s.media_kind === "image" || s.media_kind === "gif" || (s.media_kind === "video" && s.media_path) || s.media_kind === "text")) {
+    if (filled && (s.media_kind === "image" || s.media_kind === "gif" || (s.media_kind === "video" && s.media_path) || s.media_kind === "text" || s.media_kind === "wash")) {
       var fill = document.createElement("div");
       fill.className = "box-fill";
       fill.style.width = s.w + "px";
@@ -1951,6 +1976,12 @@
         fill.appendChild(wrap);
         var fx = themeFx();
         if (theme !== "plain" && fx[theme] && fx[theme].start) fx[theme].start(wrap);
+      } else if (s.media_kind === "wash") {
+        var pack = s.theme || "drift";
+        el.setAttribute("data-wash", pack);
+        var washPanel = document.createElement("div");
+        washPanel.className = "wash-panel";
+        fill.appendChild(washPanel);
       }
       add(fill);
       var op = s.look && s.look.opacity != null ? +s.look.opacity : 100;
@@ -1963,6 +1994,10 @@
         fill.style.opacity = String(op / 100);
       }
       if (s.media_kind === "text" && window.applyLook) window.applyLook(fill, s.look);
+      if (s.media_kind === "wash") {
+        startWash(el);
+        if (window.applyLook) window.applyLook(fill, s.look);
+      }
       fitFill(el, s);
     }
     if (motionPlay && motionPlay.id === s.id) showPhase(motionPlay, motionPlay.phase, true);
@@ -2079,7 +2114,7 @@
 
   function playMotion() {
     var s = slotById(sel);
-    if (!s || s.parent_id || s.media_kind === "confetti" || s.media_kind === "smoke" || s.media_kind === "hearts" || s.media_kind === "emote") return;
+    if (!s || s.parent_id || s.media_kind === "confetti" || s.media_kind === "smoke" || s.media_kind === "hearts" || s.media_kind === "emote" || s.media_kind === "wash") return;
     stopMotionPlay();
     var lk = s.look || {};
     var inn = val("f-motion", lk.motion || "fade");
@@ -2175,6 +2210,8 @@
     if (ft) s.text_template = ft.value;
     var fth = document.getElementById("f-theme");
     if (fth) s.theme = fth.value;
+    var fwsh = document.getElementById("f-wash");
+    if (fwsh) s.theme = fwsh.value;
     if (inspector.querySelector(".swatch")) s.look = lookFromForm(s);
     var el = boxes.querySelector('.box[data-id="' + s.id + '"]');
     if (s.parent_id) {
@@ -2979,9 +3016,17 @@
 
   // Theme CSS is the default. A throwaway popup reads --primary and --accent.
   function themeColorDefaults(theme) {
+    return packColorDefaults("data-theme", theme);
+  }
+
+  function washColorDefaults(pack) {
+    return packColorDefaults("data-wash", pack);
+  }
+
+  function packColorDefaults(attr, id) {
     var popup = document.createElement("div");
     popup.className = "popup";
-    popup.setAttribute("data-theme", theme || "");
+    popup.setAttribute(attr, id || "");
     popup.style.cssText = "position:absolute;left:-9999px;top:0;width:1px;height:1px;";
     document.body.appendChild(popup);
     var cs = getComputedStyle(popup);
@@ -3445,6 +3490,20 @@
         ], s.playback || "once") +
         '<p class="muted">One is a single emote. These is the ones you turn on here. All on uses every emote left on in Settings. Density is pictures in one shot, or pictures per second while it stays up. Linger bounces them until they rest on the floor.</p>', true);
     }
+    if (kind === "wash") {
+      var wlk = s.look || {};
+      var washOpts = "";
+      WASHES.forEach(function (w) {
+        washOpts += '<option value="' + esc(w.id) + '"' + ((s.theme || "drift") === w.id ? " selected" : "") + ">" + esc(w.name) + "</option>";
+      });
+      var washNow = s.theme || "drift";
+      var washDefs = washColorDefaults(washNow);
+      html += inspSec("wash", "Wash",
+        menuRow("f-wash", "Wash", washOpts) +
+        opacityRow(s) +
+        colorRow("f-primary", "Primary", wlk.primary || washDefs.primary || "#ffffff", { reset: "primary", themeDefault: washDefs.primary || "" }) +
+        colorRow("f-accent", "Accent", wlk.accent || washDefs.accent || "#ffffff", { reset: "accent", themeDefault: washDefs.accent || "" }), true);
+    }
     if (!child) {
       var lookNow = s.look || {};
       var inn = lookNow.motion || "fade";
@@ -3458,6 +3517,9 @@
           '<p class="muted">' + (kind === "emote"
             ? "Blank and once ends when the pictures are gone. Linger keeps that shot until Stop. A number keeps spraying that many milliseconds, then clears. Loop stays until Stop."
             : "Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.") + "</p>"
+        : kind === "wash"
+        ? dur +
+          '<p class="muted">Blank stays on until Stop (milliseconds). A number keeps the wash that long, then clears.</p>'
         : choiceRow("f-motion", "In", MOTION_TYPES, inn) +
           (inn === "slide" ? choiceRow("f-motion-from", "From", MOTION_EDGES, lookNow.motion_from || "bottom") : "") +
           choiceRow("f-motion-out", "Out", MOTION_TYPES, out) +
@@ -3687,18 +3749,18 @@
       media_path: val("f-media", s.media_path || "") || s.media_path || "",
       text_template: val("f-text", s.text_template || ""),
       youtube: kind === "text" ? val("f-youtube", s.youtube || "") : "",
-      playback: val("f-play", s.playback || "once"),
+      playback: kind === "wash" ? "loop" : val("f-play", s.playback || "once"),
       duration_ms: durEl ? (durEl.value === "" ? null : +durEl.value) : s.duration_ms,
       volume: document.getElementById("f-vol") ? +document.getElementById("f-vol").value : s.volume,
-      theme: val("f-theme", s.theme || "plain"),
+      theme: kind === "wash" ? val("f-wash", s.theme || "drift") : val("f-theme", s.theme || "plain"),
       parent_id: s.parent_id || "",
       enabled: s.enabled,
       locked: !!s.locked,
       look: lookFromForm(s),
     };
-    if (kind !== "text") body.theme = "plain";
+    if (kind !== "text" && kind !== "wash") body.theme = "plain";
     if (kind !== "text") body.text_template = kind === "group" ? "" : body.text_template;
-    if (kind === "text" || kind === "group" || kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote") body.media_path = "";
+    if (kind === "text" || kind === "group" || kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote" || kind === "wash") body.media_path = "";
     if (kind === "group") body.text_template = "";
     return body;
   }
@@ -4018,7 +4080,7 @@
       applyInspectorPreview();
       return;
     }
-    if (id === "f-label" || id === "f-text" || id === "f-theme" ||
+    if (id === "f-label" || id === "f-text" || id === "f-theme" || id === "f-wash" ||
         id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
         (id && id.indexOf("f-heart-") === 0 && id.indexOf("-sw") < 0)) {
@@ -4045,7 +4107,7 @@
     if (e.target.id === "f-id") return;
     if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
     var field = syncSlider(e.target);
-    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-label": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1,
+    var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-label": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1, "f-wash": 1,
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
@@ -4530,9 +4592,9 @@
         id: id, label: label, x: x, y: y, w: w, h: h, z: z,
         media_kind: kind, media_path: "",
         text_template: kind === "text" ? "New slot" : "",
-        playback: "once",
-        duration_ms: dur, volume: 100, enabled: true, parent_id: parentId,
-        theme: kind === "text" ? "base" : "plain",
+        playback: kind === "wash" ? "loop" : "once",
+        duration_ms: kind === "wash" ? null : dur, volume: 100, enabled: true, parent_id: parentId,
+        theme: kind === "text" ? "base" : kind === "wash" ? "drift" : "plain",
         look: { mark: nextMark() },
         collection_id: state.collection && state.collection.id,
       }),
@@ -4902,6 +4964,7 @@
     if (el.hasAttribute("data-add-kind") && el.closest("#layer-add")) {
       var addKind = el.getAttribute("data-add-kind");
       if (addKind === "hearts") return { name: "hearts", key: "", text: "They rise" };
+      if (addKind === "wash") return { name: "wash", key: "", text: "A moving field" };
       return { name: addKind, key: "", text: "Adds a slot of that kind." };
     }
     var key = el.getAttribute("data-house") || "";
@@ -5472,6 +5535,13 @@
   }).then(function (list) {
     if (list && list.length) THEMES = list;
   }).catch(function () {}).then(function () {
+    return fetch("/api/washes").then(function (r) {
+      if (!r.ok) throw new Error("washes");
+      return r.json();
+    }).then(function (list) {
+      if (list && list.length) WASHES = list;
+    }).catch(function () {});
+  }).then(function () {
     return fetch("/api/settings");
   }).then(function (r) { return r.json(); }).then(function (kv) {
     if (window.heshFillSettings) window.heshFillSettings(kv);

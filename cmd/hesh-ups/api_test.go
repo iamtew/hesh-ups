@@ -2126,6 +2126,32 @@ func TestWashSlot(t *testing.T) {
 	if show["media_kind"] != "wash" || show["media_url"] != "" || show["theme"] != "drift" {
 		t.Fatal(show)
 	}
+	html := mustRead(t, "web/composer/index.html")
+	if !strings.Contains(html, `data-add-kind="wash"`) || !strings.Contains(html, `aria-label="wash"`) || !strings.Contains(html, "A moving field") {
+		t.Fatal("add wash")
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, `inspSec("wash", "Wash"`) || !strings.Contains(js, `menuRow("f-wash", "Wash"`) {
+		t.Fatal("Wash section")
+	}
+	if !strings.Contains(js, `kind === "wash" ? "drift"`) || !strings.Contains(js, `duration_ms: kind === "wash" ? null`) {
+		t.Fatal("wash add defaults")
+	}
+	mot := strings.Index(js, "var motionInner")
+	play := strings.Index(js, `id="motion-play">Play<`)
+	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "wash"`) {
+		t.Fatal("wash motion has Play")
+	}
+	ov := mustRead(t, "web/overlay/app.js")
+	if !strings.Contains(ov, "function mountWash(") || !strings.Contains(ov, `data-wash`) {
+		t.Fatal("overlay wash")
+	}
+	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "wash"`) {
+		t.Fatal("triggers wash icon")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-ripple"`) {
+		t.Fatal("wash icon")
+	}
 }
 
 func TestHeartsSlot(t *testing.T) {

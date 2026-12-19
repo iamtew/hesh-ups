@@ -650,7 +650,7 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
   background: rgba(255, 255, 255, 0.04);
 }
 .box.sel { outline: 2px solid var(--mark); }
-.box-fill img, .box-fill video, .box-fill .banner-content {
+.box-fill img, .box-fill video, .box-fill .banner-content, .box-fill .wash-panel {
   width: 100%;
   height: 100%;
   object-fit: contain;

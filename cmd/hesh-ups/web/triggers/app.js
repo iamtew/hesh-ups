@@ -25,6 +25,7 @@
     if (s.media_kind === "smoke") return "smoke";
     if (s.media_kind === "hearts") return "heart";
     if (s.media_kind === "emote") return "mood-smile";
+    if (s.media_kind === "wash") return "ripple";
     return "letter-t";
   }
 
