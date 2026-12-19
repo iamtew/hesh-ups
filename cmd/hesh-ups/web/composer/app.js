@@ -198,7 +198,7 @@
   }
 
   function burstSlot(s) {
-    return !!(s && (s.media_kind === "confetti" || (s.media_kind === "emote" && emoteLook(s.look).style === "burst")));
+    return !!(s && (s.media_kind === "confetti" || s.media_kind === "smoke" || (s.media_kind === "emote" && emoteLook(s.look).style === "burst")));
   }
 
   function topFx(kind) {
@@ -246,6 +246,29 @@
     };
   }
 
+  // Size is hundredths of 1×. Width 0 and turbulence 0 are real. Old streak sizes fall back.
+  function smokeLook(lk) {
+    lk = lk || {};
+    var colors = lk.colors && lk.colors.length ? lk.colors.slice(0, 8) : ["#d8d8d8"];
+    var size = lk.size > 0 ? lk.size : 100;
+    if (size < 25 || size > 400) size = 100;
+    var width = lk.width == null || lk.width === "" ? 60 : +lk.width;
+    if (!(width >= 0)) width = 60;
+    if (width > 400) width = 400;
+    var turb = lk.turbulence == null || lk.turbulence === "" ? 30 : +lk.turbulence;
+    if (!(turb >= 0)) turb = 30;
+    if (turb > 100) turb = 100;
+    var life = lk.lifetime > 0 ? Math.min(60, lk.lifetime) : 4;
+    return {
+      density: lk.density > 0 ? Math.min(400, lk.density) : 24,
+      size: size,
+      width: Math.round(width),
+      turbulence: Math.round(turb),
+      lifetime: life,
+      colors: colors,
+    };
+  }
+
   function clampPoint(x, y) {
     return {
       x: Math.max(0, Math.min(state.canvas.w, x)),
@@ -268,7 +291,25 @@
     return { x: 50 + Math.cos(rad) * 46, y: 50 + Math.sin(rad) * 46 };
   }
 
+  function spotNode(s) {
+    var lk = smokeLook(s.look);
+    var d = Math.max(32, lk.width);
+    var wrap = document.createElement("div");
+    wrap.className = "cannon spot";
+    wrap.style.width = "calc(" + d + " * 100cqw / var(--canvas-w))";
+    wrap.style.height = "calc(" + d + " * 100cqh / var(--canvas-h))";
+    wrap.style.left = "calc(" + (-d / 2) + " * 100cqw / var(--canvas-w))";
+    wrap.style.top = "calc(" + (-d / 2) + " * 100cqh / var(--canvas-h))";
+    wrap.innerHTML =
+      '<svg viewBox="0 0 100 100">' +
+      '<circle class="spot-ring" data-handle="move" cx="50" cy="50" r="46"/>' +
+      '<circle class="cone-dot" data-handle="move" cx="50" cy="50" r="5"/>' +
+      "</svg>";
+    return wrap;
+  }
+
   function cannonNode(s) {
+    if (s.media_kind === "smoke") return spotNode(s);
     var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
     var a = edgeXY(lk.spread, -1);
     var b = edgeXY(lk.spread, 1);
@@ -358,56 +399,32 @@
     delete smokeRun[id];
   }
 
-  // zoom scales the host from its top-left and does not scale left/top.
-  // The plot box is a percentage of the stage, so the origin is canvas px times that zoom.
-  function placeSmokeHost(s) {
-    var run = smokeRun[s.id];
-    if (!run || !run.host) return;
-    var layer = document.getElementById("fx-layer");
-    if (!layer) return;
-    var z = layer.clientWidth / (state.canvas.w || 1);
-    if (!(z > 0)) z = 1;
-    run.host.style.zoom = String(z);
-    run.host.style.left = (s.x * z) + "px";
-    run.host.style.top = (s.y * z) + "px";
-    run.host.style.width = (s.w || 1) + "px";
-    run.host.style.height = (s.h || 1) + "px";
-    run.host.style.zIndex = String(s.z || 0);
-  }
-
   function startSmokePreview(s) {
     if (!s || s.media_kind !== "smoke" || !window.heshSmoke) return;
     stopSmokePreview(s.id);
-    var lk = confettiLook(s.look);
+    var lk = smokeLook(s.look);
     var burst = s.playback !== "loop" && !(s.duration_ms > 0);
-    var layer = fxLayer();
-    var host = document.createElement("div");
-    host.style.position = "absolute";
-    host.style.overflow = "hidden";
-    host.style.pointerEvents = "none";
-    layer.appendChild(host);
-    var stopFx = window.heshSmoke.start({
-      host: host,
-      w: s.w || 1,
-      h: s.h || 1,
-      aim: lk.aim,
-      spread: lk.spread,
-      speed: lk.speed,
+    var stop = window.heshSmoke.start({
+      host: fxLayer(),
+      w: state.canvas.w,
+      h: state.canvas.h,
+      x: s.x,
+      y: s.y,
       size: lk.size,
+      width: lk.width,
+      turbulence: lk.turbulence,
+      lifetime: lk.lifetime,
       colors: lk.colors,
       burst: burst ? lk.density : 0,
       rate: burst ? 0 : lk.density,
-      onDone: function () {
-        if (host.parentNode) host.parentNode.removeChild(host);
-        delete smokeRun[s.id];
-      },
+      onDone: function () { delete smokeRun[s.id]; },
     });
-    function stop() {
-      stopFx();
-      if (host.parentNode) host.parentNode.removeChild(host);
+    smokeRun[s.id] = { stop: stop, hold: !burst };
+    if (!burst && s.duration_ms > 0) {
+      setTimeout(function () {
+        if (smokeRun[s.id] && smokeRun[s.id].stop === stop) stopSmokePreview(s.id);
+      }, s.duration_ms);
     }
-    smokeRun[s.id] = { stop: stop, host: host };
-    placeSmokeHost(s);
   }
 
   var heartsRun = {};
@@ -846,8 +863,14 @@
   }
 
   // Cannon chrome is 144 canvas px / viewBox 100. Hit the dot, knobs, axis, and wedge.
+  // Smoke is a circle whose diameter follows Width, at least 32 px so the origin stays hittable.
   function burstHandleAt(s, x, y) {
     if (!burstSlot(s)) return "";
+    if (s.media_kind === "smoke") {
+      var sw = Math.max(32, smokeLook(s.look).width);
+      var dx = x - s.x, dy = y - s.y;
+      return dx * dx + dy * dy <= (sw / 2) * (sw / 2) ? "move" : "";
+    }
     var k = 100 / 144;
     var sx = (x - s.x) * k + 50;
     var sy = (y - s.y) * k + 50;
@@ -1698,7 +1721,6 @@
     el.style.width = (s.w / state.canvas.w * 100) + "%";
     el.style.height = (s.h / state.canvas.h * 100) + "%";
     el.style.zIndex = String(s.z || 0);
-    if (s.media_kind === "smoke") placeSmokeHost(s);
     if (s.media_kind === "hearts") placeHeartsHost(s);
   }
 
@@ -1918,8 +1940,7 @@
       fitFill(el, slotById(el.dataset.id));
     });
     state.slots.forEach(function (s) {
-      if (s.media_kind === "smoke") placeSmokeHost(s);
-    if (s.media_kind === "hearts") placeHeartsHost(s);
+      if (s.media_kind === "hearts") placeHeartsHost(s);
     });
   }
 
@@ -5321,7 +5342,7 @@
       pickFront: pickFront,
       frontId: front && front.id,
     };
-    if (burstSlot(s)) {
+    if (burstSlot(s) && s.media_kind !== "smoke") {
       var lk = s.media_kind === "emote" ? emoteLook(s.look) : confettiLook(s.look);
       drag.fixed = handle === "edge-a" ? normDeg(lk.aim + lk.spread / 2) : normDeg(lk.aim - lk.spread / 2);
     }

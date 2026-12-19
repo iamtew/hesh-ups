@@ -423,7 +423,7 @@
         });
       }
     }
-    if (meta.media_kind === "confetti" || (meta.media_kind === "emote" && (meta.look || {}).style === "burst")) {
+    if (meta.media_kind === "confetti" || meta.media_kind === "smoke" || (meta.media_kind === "emote" && (meta.look || {}).style === "burst")) {
       n.style.left = "0px";
       n.style.top = "0px";
       n.style.width = (canvasW || 0) + "px";
@@ -594,15 +594,17 @@
     var meta = slots[id] || {};
     var look = msg.look || {};
     var burst = msg.playback !== "loop" && !holdClock(msg);
-    var density = look.density || 80;
+    var density = look.density || 24;
     n._smokeStop = window.heshSmoke.start({
       host: n,
-      w: meta.w || 320,
-      h: meta.h || 180,
-      aim: look.aim == null ? 270 : look.aim,
-      spread: look.spread || 50,
-      speed: look.speed || 900,
-      size: look.size || 10,
+      w: canvasW || 1920,
+      h: canvasH || 1080,
+      x: meta.x || 0,
+      y: meta.y || 0,
+      size: look.size || 100,
+      width: look.width == null ? 60 : look.width,
+      turbulence: look.turbulence == null ? 30 : look.turbulence,
+      lifetime: look.lifetime || 4,
       colors: look.colors,
       burst: burst ? density : 0,
       rate: burst ? 0 : density,

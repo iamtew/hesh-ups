@@ -63,7 +63,8 @@ html.is-preview body {
   height: 100%;
 }
 
-.slot[data-kind="confetti"] {
+.slot[data-kind="confetti"],
+.slot[data-kind="smoke"] {
   overflow: visible;
 }
 

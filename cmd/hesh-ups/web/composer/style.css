@@ -719,6 +719,7 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
 .box.cannon .cone-dot { fill: currentColor; stroke: #111; stroke-width: 1; cursor: move; }
 .box.cannon .cone-knob { fill: #111; stroke: currentColor; stroke-width: 1.5; cursor: grab; }
 .box.cannon:not(.sel) .cone-knob { display: none; }
+.box.cannon .spot-ring { fill: currentColor; fill-opacity: 0.18; stroke: currentColor; stroke-width: 1.5; cursor: move; }
 .box.cannon .chrome-name {
   left: 0;
   bottom: calc(78 * 100cqh / var(--canvas-h));
