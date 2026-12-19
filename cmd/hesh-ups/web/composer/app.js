@@ -1461,6 +1461,22 @@
     return saveSlot(s);
   }
 
+  function resetSmoke(s) {
+    var look = s.look || {};
+    look.density = 24;
+    look.size = 100;
+    look.width = 60;
+    look.turbulence = 30;
+    look.lifetime = 4;
+    look.colors = ["#d8d8d8"];
+    delete look.aim;
+    delete look.spread;
+    delete look.speed;
+    s.look = look;
+    s.playback = "once";
+    return saveSlot(s);
+  }
+
   function resetEmote(s) {
     var look = s.look || {};
     look.style = "rain";
@@ -3294,6 +3310,18 @@
       "</span></label>";
   }
 
+  // Stored size is hundredths of 1×. The Meat Bag sees the multiplier.
+  function smokeSizeRow(stored) {
+    var shown = (stored / 100).toFixed(2);
+    return '<label class="prop slider" style="--p:' + sliderPct(stored, 25, 400) + '%">' +
+      '<span class="prop-name">Size</span>' +
+      '<span class="slider-track">' +
+      '<input id="f-size" type="number" min="0.25" max="4" step="0.05" value="' + shown + '">' +
+      '<span class="unit">×</span>' +
+      '<input id="f-size-range" type="range" tabindex="-1" min="0.25" max="4" step="0.05" value="' + shown + '" data-for="f-size" aria-hidden="true">' +
+      "</span></label>";
+  }
+
   var MOTION_TYPES = [
     { value: "fade", label: "fade" },
     { value: "slide", label: "slide" },
@@ -3433,7 +3461,7 @@
         '<p class="muted">0° points right, clockwise. A new cannon starts at 270°, 12 o\'clock. Spread is the cone, up to a half circle. Density is pieces in one shot, or pieces per second while it stays up.</p>', true);
     }
     if (kind === "smoke") {
-      var sk = confettiLook(s.look);
+      var sk = smokeLook(s.look);
       var smokeChips = "";
       sk.colors.forEach(function (c, i) {
         smokeChips += '<span class="palette-chip">' +
@@ -3446,15 +3474,15 @@
       html += inspSec("smoke", "Smoke",
         fieldRow("Palette", '<div class="palette">' + smokeChips + "</div>", "wrap") +
         sliderRow("f-density", "Density", sk.density, 1, 400) +
-        sliderRow("f-spread", "Spread", sk.spread, 1, 180, '<span class="unit">°</span>') +
-        sliderRow("f-aim", "Aim", sk.aim, 0, 359, '<span class="unit">°</span>') +
-        sliderRow("f-speed", "Speed", sk.speed, 100, 3000, '<span class="unit">px/s</span>') +
-        sliderRow("f-size", "Size", sk.size, 4, 32, '<span class="unit">px</span>') +
+        smokeSizeRow(sk.size) +
+        sliderRow("f-width", "Width", sk.width, 0, 400, '<span class="unit">px</span>') +
+        sliderRow("f-turbulence", "Turbulence", sk.turbulence, 0, 100) +
+        sliderRow("f-lifetime", "Lifetime", sk.lifetime, 1, 60, '<span class="unit">s</span>') +
         choiceRow("f-play", "Playback", [
           { value: "once", label: "once" },
           { value: "loop", label: "loop" },
         ], s.playback || "once") +
-        '<p class="muted">0° points right, clockwise. A new plume starts at 270°, 12 o\'clock. Spread is how wide the throw opens. Density is streaks in one shot, or streaks per second while it stays up.</p>', true);
+        '<p class="muted">The circle is the origin. Width is how wide the spawn is. Size is the puff scale. Lifetime is how long one puff lives. Density is puffs in one shot, or puffs per second while it stays up.</p>', true);
     }
     if (kind === "hearts") {
       var hk = heartsLook(s.look);
@@ -3701,6 +3729,24 @@
         look.heart_on = hk.heart_on;
         look.hearts = hk.hearts;
       }
+    } else if (s.media_kind === "smoke") {
+      var sk = smokeLook(prev);
+      look.density = Math.min(400, Math.max(1, +val("f-density", sk.density) || sk.density));
+      look.size = Math.min(400, Math.max(25, Math.round((+val("f-size", sk.size / 100) || (sk.size / 100)) * 100)));
+      var widthEl = document.getElementById("f-width");
+      look.width = widthEl && String(widthEl.value).trim() !== "" ? Math.min(400, Math.max(0, Math.round(+widthEl.value))) : sk.width;
+      if (!(look.width >= 0)) look.width = sk.width;
+      var turbEl = document.getElementById("f-turbulence");
+      look.turbulence = turbEl && String(turbEl.value).trim() !== "" ? Math.min(100, Math.max(0, Math.round(+turbEl.value))) : sk.turbulence;
+      if (!(look.turbulence >= 0)) look.turbulence = sk.turbulence;
+      look.lifetime = Math.min(60, Math.max(1, +val("f-lifetime", sk.lifetime) || sk.lifetime));
+      var smokeColors = [];
+      for (var si = 0; si < 8; si++) {
+        var ssw = document.getElementById("f-color-" + si);
+        if (!ssw) break;
+        if (lookHexOK(ssw.value)) smokeColors.push(ssw.value.toLowerCase());
+      }
+      look.colors = smokeColors.length ? smokeColors : sk.colors;
     } else if (document.getElementById("f-spread")) {
       var ck = confettiLook(prev);
       look.aim = normDeg(Math.round(normDeg(+val("f-aim", ck.aim))));
@@ -3816,7 +3862,7 @@
       return;
     }
     if (btn && btn.getAttribute("data-palette-del") != null) {
-      var kept = confettiLook(s.look).colors.slice();
+      var kept = (s.media_kind === "smoke" ? smokeLook(s.look) : confettiLook(s.look)).colors.slice();
       kept.splice(+btn.getAttribute("data-palette-del"), 1);
       if (kept.length < 1) return;
       s.look = lookFromForm(s);
@@ -3867,7 +3913,7 @@
       return;
     }
     if (id === "f-palette-add") {
-      var have = confettiLook(s.look).colors.slice();
+      var have = (s.media_kind === "smoke" ? smokeLook(s.look) : confettiLook(s.look)).colors.slice();
       if (have.length >= 8) return;
       var next = "#ffffff";
       MARKS.forEach(function (c) {
@@ -4041,7 +4087,8 @@
     else if (sec === "color") resetColor(s);
     else if (sec === "primary" || sec === "accent") resetThemeColor(s, sec);
     else if (sec === "motion") resetMotion(s);
-    else if (sec === "confetti" || sec === "smoke") resetConfetti(s);
+    else if (sec === "confetti") resetConfetti(s);
+    else if (sec === "smoke") resetSmoke(s);
     else if (sec === "hearts") resetHearts(s);
     else if (sec === "emote") resetEmote(s);
   }, true);
@@ -4108,6 +4155,7 @@
     if (id === "f-label" || id === "f-text" || id === "f-theme" || id === "f-wash" ||
         id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
+        id === "f-width" || id === "f-turbulence" || id === "f-lifetime" ||
         (id && id.indexOf("f-heart-") === 0 && id.indexOf("-sw") < 0)) {
       if (id && id.indexOf("f-heart-") === 0) {
         if (!lookHexOK(e.target.value)) return;
@@ -4136,6 +4184,7 @@
       "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
+      "f-width": 1, "f-turbulence": 1, "f-lifetime": 1,
       "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1 };
     if (!persistIds[field] && !(field && field.indexOf("f-heart-") === 0)) return;
     var s = slotById(sel);

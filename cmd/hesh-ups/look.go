@@ -49,8 +49,13 @@ type Look struct {
 	Spread      int      `json:"spread,omitempty"`   // confetti: full cone, 1–180; 0 = unset
 	Density     int      `json:"density,omitempty"`  // confetti: pieces, or pieces per second; 0 = unset
 	Speed       int      `json:"speed,omitempty"`    // confetti: px/s; 0 = unset
-	Size        int      `json:"size,omitempty"`     // confetti: piece length px; emote: edge px; 0 = unset
-	Colors      []string `json:"colors,omitempty"`   // confetti palette; empty = the eight marks
+	Size        int      `json:"size,omitempty"`     // confetti: piece length px; emote: edge px; smoke: hundredths of 1×; 0 = unset
+	Colors      []string `json:"colors,omitempty"`   // confetti and smoke palette
+	Width       int      `json:"width,omitempty"`    // smoke: horizontal spawn spread px; 0 is none
+	widthSet    bool     // width was in the JSON; omitted means 60
+	Turbulence  int      `json:"turbulence,omitempty"` // smoke: sway and drift, 0–100; 0 is still
+	turbSet     bool     // turbulence was in the JSON; omitted means 30
+	Lifetime    int      `json:"lifetime,omitempty"` // smoke: puff life in seconds; 0 = unset
 	Style       string   `json:"style,omitempty"`    // emote: rain | burst
 	Linger      bool     `json:"linger,omitempty"`   // emote: stay and settle; default off
 	Faces       string   `json:"faces,omitempty"`    // emote: one | these | all
@@ -111,6 +116,9 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Speed      int      `json:"speed"`
 		Size       int      `json:"size"`
 		Colors     []string `json:"colors"`
+		Width      *int     `json:"width"`
+		Turbulence *int     `json:"turbulence"`
+		Lifetime   int      `json:"lifetime"`
 		Style      string   `json:"style"`
 		Linger     bool     `json:"linger"`
 		Faces      string   `json:"faces"`
@@ -130,6 +138,14 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 	if r.Aim != nil {
 		aim = *r.Aim
 	}
+	width := 0
+	if r.Width != nil {
+		width = *r.Width
+	}
+	turb := 0
+	if r.Turbulence != nil {
+		turb = *r.Turbulence
+	}
 	ms := 0
 	if r.MotionMS != nil {
 		ms = *r.MotionMS
@@ -148,6 +164,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		MotionFrom: r.MotionFrom, MotionTo: r.MotionTo,
 		Primary: r.Primary, Accent: r.Accent,
 		Aim: aim, aimSet: r.Aim != nil, Spread: r.Spread, Density: r.Density, Speed: r.Speed, Size: r.Size, Colors: r.Colors,
+		Width: width, widthSet: r.Width != nil, Turbulence: turb, turbSet: r.Turbulence != nil, Lifetime: r.Lifetime,
 		Style: r.Style, Linger: r.Linger, Faces: r.Faces, Emotes: r.Emotes,
 		HeartOn: r.HeartOn, Hearts: r.Hearts,
 		Opacity: op, opacitySet: opSet,
@@ -161,6 +178,7 @@ func (l Look) empty() bool {
 		l.MotionOut == "" && !l.motionMSSet && l.MotionFrom == "" && l.MotionTo == "" &&
 		l.Primary == "" && l.Accent == "" &&
 		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0 &&
+		!l.widthSet && !l.turbSet && l.Lifetime == 0 &&
 		l.Style == "" && !l.Linger && l.Faces == "" && len(l.Emotes) == 0 &&
 		len(l.HeartOn) == 0 && len(l.Hearts) == 0 &&
 		!l.opacitySet
@@ -242,6 +260,11 @@ func (l Look) norm() Look {
 	if len(l.Colors) > 0 {
 		d.Colors = append([]string(nil), l.Colors...)
 	}
+	d.Width = l.Width
+	d.widthSet = l.widthSet
+	d.Turbulence = l.Turbulence
+	d.turbSet = l.turbSet
+	d.Lifetime = l.Lifetime
 	d.Style = strings.ToLower(strings.TrimSpace(l.Style))
 	d.Linger = l.Linger
 	d.Faces = strings.ToLower(strings.TrimSpace(l.Faces))
@@ -275,10 +298,11 @@ func (l Look) stripOpacity() Look {
 	return l
 }
 
-// confettiLook fills cannon and smoke defaults. 0 on spread, density, speed, and size means unset.
+// confettiLook fills cannon defaults. 0 on spread, density, speed, and size means unset.
 // Omitted aim is 270 (12 o'clock). Aim 0 is right and is kept when the key was sent.
 func confettiLook(l Look) Look {
 	l = l.norm()
+	l = l.stripSmoke()
 	if !l.aimSet {
 		l.Aim = 270
 		l.aimSet = true
@@ -311,6 +335,72 @@ func (l Look) stripConfetti() Look {
 	l.Aim, l.Spread, l.Density, l.Speed, l.Size = 0, 0, 0, 0, 0
 	l.aimSet = false
 	l.Colors = nil
+	return l.stripSmoke()
+}
+
+func (l Look) stripSmoke() Look {
+	l.Width, l.Turbulence, l.Lifetime = 0, 0, 0
+	l.widthSet, l.turbSet = false, false
+	return l
+}
+
+func lookColorsAreMarks(cols []string) bool {
+	if len(cols) != len(lookMarks) {
+		return false
+	}
+	for i, c := range cols {
+		if strings.ToLower(strings.TrimSpace(c)) != lookMarks[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// smokeLook fills cloud defaults. Size 4–32 is the old streak length and becomes 1×.
+// Width 0 and turbulence 0 are kept when the key was sent. The mark palette becomes gray.
+func smokeLook(l Look) Look {
+	l = l.norm()
+	l.Aim, l.Spread, l.Speed = 0, 0, 0
+	l.aimSet = false
+	l = l.stripEmote().stripHearts()
+	if l.Density == 0 {
+		l.Density = 24
+	}
+	if l.Size < 25 || l.Size > 400 {
+		l.Size = 100
+	}
+	if !l.widthSet {
+		l.Width = 60
+		l.widthSet = true
+	}
+	if l.Width < 0 {
+		l.Width = 0
+	}
+	if l.Width > 400 {
+		l.Width = 400
+	}
+	if !l.turbSet {
+		l.Turbulence = 30
+		l.turbSet = true
+	}
+	if l.Turbulence < 0 {
+		l.Turbulence = 0
+	}
+	if l.Turbulence > 100 {
+		l.Turbulence = 100
+	}
+	if l.Lifetime < 1 || l.Lifetime > 60 {
+		l.Lifetime = 4
+	}
+	if len(l.Colors) == 0 || lookColorsAreMarks(l.Colors) {
+		l.Colors = []string{"#d8d8d8"}
+	} else {
+		cols := make([]string, len(l.Colors))
+		for i, c := range l.Colors {
+			cols[i] = strings.ToLower(strings.TrimSpace(c))
+		}
+		l.Colors = cols
+	}
 	return l
 }
 
@@ -334,7 +424,7 @@ func heartsLook(l Look) Look {
 	l.Aim, l.Spread = 0, 0
 	l.aimSet = false
 	l.Colors = nil
-	l = l.stripEmote()
+	l = l.stripEmote().stripSmoke()
 	if l.Density == 0 {
 		l.Density = 16
 	}
@@ -409,7 +499,7 @@ func emoteLook(l Look) Look {
 		l.Size = 64
 	}
 	l.Colors = nil
-	return l
+	return l.stripSmoke()
 }
 
 // Aim 0 is a real direction, so omitempty would turn "point right" into "unset".
@@ -439,6 +529,9 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Speed      int      `json:"speed,omitempty"`
 		Size       int      `json:"size,omitempty"`
 		Colors     []string `json:"colors,omitempty"`
+		Width      *int     `json:"width,omitempty"`
+		Turbulence *int     `json:"turbulence,omitempty"`
+		Lifetime   int      `json:"lifetime,omitempty"`
 		Style      string   `json:"style,omitempty"`
 		Linger     bool     `json:"linger,omitempty"`
 		Faces      string   `json:"faces,omitempty"`
@@ -461,6 +554,15 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		a := l.Aim
 		o.Aim = &a
 	}
+	if l.widthSet {
+		w := l.Width
+		o.Width = &w
+	}
+	if l.turbSet {
+		t := l.Turbulence
+		o.Turbulence = &t
+	}
+	o.Lifetime = l.Lifetime
 	if l.opacitySet {
 		op := l.Opacity
 		o.Opacity = &op
@@ -483,6 +585,33 @@ func validConfetti(l Look) (errKey, msg string) {
 	}
 	if l.Size < 4 || l.Size > 32 {
 		return "invalid_slot", "invalid look size"
+	}
+	if len(l.Colors) < 1 || len(l.Colors) > 8 {
+		return "invalid_slot", "invalid look color"
+	}
+	for _, c := range l.Colors {
+		if !hexColorRe.MatchString(c) {
+			return "invalid_slot", "invalid look color"
+		}
+	}
+	return "", ""
+}
+
+func validSmoke(l Look) (errKey, msg string) {
+	if l.Density < 1 || l.Density > 400 {
+		return "invalid_slot", "invalid look density"
+	}
+	if l.Size < 25 || l.Size > 400 {
+		return "invalid_slot", "invalid look size"
+	}
+	if l.Width < 0 || l.Width > 400 {
+		return "invalid_slot", "invalid look width"
+	}
+	if l.Turbulence < 0 || l.Turbulence > 100 {
+		return "invalid_slot", "invalid look turbulence"
+	}
+	if l.Lifetime < 1 || l.Lifetime > 60 {
+		return "invalid_slot", "invalid look lifetime"
 	}
 	if len(l.Colors) < 1 || len(l.Colors) > 8 {
 		return "invalid_slot", "invalid look color"

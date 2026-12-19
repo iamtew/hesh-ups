@@ -653,8 +653,13 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 	if (sl.MediaKind == "confetti" || sl.MediaKind == "smoke" || sl.MediaKind == "hearts" || sl.MediaKind == "emote" || sl.MediaKind == "wash") && sl.ParentID != "" {
 		return "invalid_slot", "invalid parent"
 	}
-	if sl.MediaKind == "confetti" || sl.MediaKind == "smoke" {
+	if sl.MediaKind == "confetti" {
 		if key, msg := validConfetti(sl.Look); key != "" {
+			return key, msg
+		}
+	}
+	if sl.MediaKind == "smoke" {
+		if key, msg := validSmoke(sl.Look); key != "" {
 			return key, msg
 		}
 	}

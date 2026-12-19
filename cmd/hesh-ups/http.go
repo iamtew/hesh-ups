@@ -702,10 +702,12 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		sl.Look = sl.Look.norm()
 	}
 	switch sl.MediaKind {
-	case "confetti", "smoke":
+	case "confetti":
 		sl.Look = confettiLook(sl.Look.stripEmote().stripHearts())
+	case "smoke":
+		sl.Look = smokeLook(sl.Look)
 	case "emote":
-		sl.Look = emoteLook(sl.Look.stripHearts())
+		sl.Look = emoteLook(sl.Look.stripHearts().stripSmoke())
 		sl.Look.Colors = nil
 	case "hearts":
 		sl.Look = heartsLook(sl.Look)
