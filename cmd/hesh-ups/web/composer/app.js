@@ -138,7 +138,7 @@
     if (kind === "video") return "movie";
     if (kind === "audio") return "volume";
     if (kind === "confetti") return "confetti";
-    if (kind === "smoke") return "smoke";
+    if (kind === "smoke") return "cloud-fog";
     if (kind === "hearts") return "heart";
     if (kind === "emote") return "mood-smile";
     if (kind === "wash") return "ripple";

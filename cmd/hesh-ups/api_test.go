@@ -2063,10 +2063,10 @@ func TestSmokeSlot(t *testing.T) {
 	if !strings.Contains(cfg, "_smokeStop") {
 		t.Fatal("dropping a smoke slot leaves the plume running")
 	}
-	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "smoke"`) {
+	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "smoke"`) || !strings.Contains(mustRead(t, "web/triggers/app.js"), `return "cloud-fog"`) {
 		t.Fatal("triggers smoke icon")
 	}
-	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-smoke"`) {
+	if !strings.Contains(html, `icons.svg#tabler-cloud-fog`) || !strings.Contains(js, `return "cloud-fog"`) || !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-cloud-fog"`) {
 		t.Fatal("smoke icon")
 	}
 }
