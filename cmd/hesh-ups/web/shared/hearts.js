@@ -8,26 +8,38 @@
     slim: { style: "slim", fill: "#b67ae8" },
   };
 
+  function styleOK(s) {
+    return s === "classic" || s === "round" || s === "slim";
+  }
+
+  function oneHeart(h, fallback) {
+    h = h || {};
+    var style = styleOK(h.style) ? h.style : (fallback || "classic");
+    var fill = h.fill || (BUILTIN[style] && BUILTIN[style].fill) || "#ee6b6b";
+    return {
+      style: style,
+      fill: fill,
+      stroke: h.stroke || "#111111",
+      sw: h.stroke_w > 0 ? h.stroke_w : 0,
+    };
+  }
+
   function poolOf(opts) {
     var pool = [];
     var on = opts.heartOn || [];
     var i, name, h;
+    // Old slots still send heart_on until the next save.
     for (i = 0; i < on.length; i++) {
       name = on[i];
       if (!BUILTIN[name]) continue;
-      pool.push({ style: BUILTIN[name].style, fill: BUILTIN[name].fill, stroke: "", sw: 0 });
+      pool.push(oneHeart({ style: BUILTIN[name].style, fill: BUILTIN[name].fill, stroke_w: 0 }));
     }
     var custom = opts.hearts || [];
     for (i = 0; i < custom.length; i++) {
       h = custom[i] || {};
-      pool.push({
-        style: "classic",
-        fill: h.fill || "#ee6b6b",
-        stroke: h.stroke || "#111111",
-        sw: h.stroke_w > 0 ? h.stroke_w : 0,
-      });
+      pool.push(oneHeart(h, "classic"));
     }
-    if (!pool.length) pool.push({ style: "classic", fill: "#ee6b6b", stroke: "", sw: 0 });
+    if (!pool.length) pool.push(oneHeart({}));
     return pool;
   }
 
@@ -43,6 +55,32 @@
     ctx.bezierCurveTo(sx * 0.1, -sy * 0.5, sx * lobe, -sy * 0.46, sx * lobe, -sy * 0.06);
     ctx.bezierCurveTo(sx * lobe, sy * 0.12, sx * 0.02, sy * 0.1, 0, sy * 0.36);
     ctx.closePath();
+  }
+
+  function paintHeart(ctx, heart, size) {
+    heart = oneHeart(heart);
+    trace(ctx, heart.style, size);
+    ctx.fillStyle = heart.fill;
+    ctx.fill();
+    if (heart.sw > 0) {
+      ctx.strokeStyle = heart.stroke;
+      ctx.lineWidth = heart.sw;
+      ctx.stroke();
+    }
+  }
+
+  // Inspector fold and Shape picker. Same path as the rising hearts.
+  function paint(canvas, heart) {
+    if (!canvas) return;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    var w = canvas.width;
+    var h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(w / 2, h / 2 + 1);
+    paintHeart(ctx, heart, Math.min(w, h) * 0.72);
+    ctx.restore();
   }
 
   function start(opts) {
@@ -135,14 +173,7 @@
         ctx.save();
         ctx.translate(p.x0 + Math.sin(p.phase + u * Math.PI * 2) * SWAY, y0 + (y1 - y0) * u);
         ctx.globalAlpha = alpha;
-        trace(ctx, p.pick.style, size);
-        ctx.fillStyle = p.pick.fill;
-        ctx.fill();
-        if (p.pick.sw > 0) {
-          ctx.strokeStyle = p.pick.stroke;
-          ctx.lineWidth = p.pick.sw;
-          ctx.stroke();
-        }
+        paintHeart(ctx, p.pick, size);
         ctx.restore();
       }
       ctx.globalAlpha = 1;
@@ -160,5 +191,5 @@
     return finish;
   }
 
-  window.heshHearts = { start: start };
+  window.heshHearts = { start: start, paint: paint };
 })();

@@ -169,32 +169,66 @@
     { id: "round", label: "Round" },
     { id: "slim", label: "Slim" },
   ];
+  var HEART_FILL = { classic: "#ee6b6b", round: "#e87ab0", slim: "#b67ae8" };
+
+  function heartStyleOK(s) {
+    return s === "classic" || s === "round" || s === "slim";
+  }
+
+  function oneHeart(h, fallback) {
+    h = h || {};
+    var style = heartStyleOK(h.style) ? h.style : (fallback || "classic");
+    return {
+      style: style,
+      fill: lookHexOK(h.fill) ? String(h.fill).toLowerCase() : (HEART_FILL[style] || "#ee6b6b"),
+      stroke: lookHexOK(h.stroke) ? String(h.stroke).toLowerCase() : "#111111",
+      stroke_w: Math.min(20, Math.max(0, +h.stroke_w || 0)),
+    };
+  }
 
   function heartsLook(lk) {
     lk = lk || {};
-    var on = [];
+    var hearts = [];
     var raw = lk.heart_on || [];
     HEART_STYLES.forEach(function (b) {
-      if (raw.indexOf(b.id) >= 0) on.push(b.id);
+      if (raw.indexOf(b.id) >= 0) hearts.push(oneHeart({ style: b.id, fill: HEART_FILL[b.id], stroke: "#111111", stroke_w: 0 }));
     });
-    var hearts = [];
     (lk.hearts || []).forEach(function (h) {
-      if (hearts.length >= 3) return;
-      h = h || {};
-      hearts.push({
-        fill: lookHexOK(h.fill) ? String(h.fill).toLowerCase() : "#ee6b6b",
-        stroke: lookHexOK(h.stroke) ? String(h.stroke).toLowerCase() : "#111111",
-        stroke_w: Math.min(20, Math.max(0, +h.stroke_w || 0)),
-      });
+      if (hearts.length >= 6) return;
+      hearts.push(oneHeart(h, "classic"));
     });
-    if (!on.length && !hearts.length) on = ["classic"];
+    if (!hearts.length) hearts.push(oneHeart({}));
     return {
-      heart_on: on,
       hearts: hearts,
       density: lk.density > 0 ? Math.min(400, lk.density) : 16,
       speed: lk.speed > 0 ? Math.min(3000, Math.max(100, lk.speed)) : 480,
       size: lk.size > 0 ? Math.min(256, Math.max(24, lk.size)) : 64,
     };
+  }
+
+  function heartLabel(style) {
+    var i;
+    for (i = 0; i < HEART_STYLES.length; i++) {
+      if (HEART_STYLES[i].id === style) return HEART_STYLES[i].label;
+    }
+    return "Classic";
+  }
+
+  function paintHeartCards() {
+    if (!window.heshHearts || !window.heshHearts.paint) return;
+    var s = slotById(sel);
+    if (!s || s.media_kind !== "hearts") return;
+    var hearts = document.querySelector("#inspector [data-heart-i]")
+      ? heartsLook(lookFromForm(s)).hearts
+      : heartsLook(s.look).hearts;
+    hearts.forEach(function (h, i) {
+      var prev = document.querySelector('#inspector [data-heart-preview="' + i + '"]');
+      if (prev) window.heshHearts.paint(prev, h);
+      HEART_STYLES.forEach(function (b) {
+        var canv = document.querySelector('#inspector [data-heart-for="' + i + '"][data-heart-style="' + b.id + '"] canvas');
+        if (canv) window.heshHearts.paint(canv, { style: b.id, fill: h.fill, stroke: h.stroke, stroke_w: h.stroke_w });
+      });
+    });
   }
 
   function burstSlot(s) {
@@ -512,7 +546,6 @@
       host: host,
       w: s.w || 1,
       h: s.h || 1,
-      heartOn: lk.heart_on,
       hearts: lk.hearts,
       speed: lk.speed,
       size: lk.size,
@@ -1519,8 +1552,8 @@
 
   function resetHearts(s) {
     var look = s.look || {};
-    look.heart_on = ["classic"];
-    look.hearts = [];
+    look.hearts = [{ style: "classic", fill: "#ee6b6b", stroke: "#111111", stroke_w: 0 }];
+    delete look.heart_on;
     look.density = 16;
     look.speed = 480;
     look.size = 64;
@@ -2300,6 +2333,7 @@
       if (name) name.textContent = shown;
     }
     paintLayerName(s, typed);
+    if (s.media_kind === "hearts") paintHeartCards();
   }
 
   // Empty typed stays empty in the field. Plot name falls back to the id.
@@ -3513,27 +3547,33 @@
     }
     if (kind === "hearts") {
       var hk = heartsLook(s.look);
-      var toggles = "";
-      HEART_STYLES.forEach(function (b) {
-        var on = hk.heart_on.indexOf(b.id) >= 0;
-        toggles += '<button type="button" data-heart="' + b.id + '" aria-pressed="' + (on ? "true" : "false") + '">' + b.label + "</button>";
-      });
-      var customs = "";
+      var cards = "";
       hk.hearts.forEach(function (h, i) {
         var open = heartOpen[s.id + ":" + i] !== false;
-        customs += '<details class="heart-fold" data-heart-i="' + i + '"' + (open ? " open" : "") + "><summary>" +
-          '<button type="button" data-heart-del="' + i + '" aria-label="Remove heart">' + icon("x") + "</button></summary><div class=\"insp-body\">" +
+        var shapes = "";
+        HEART_STYLES.forEach(function (b) {
+          var on = b.id === h.style;
+          shapes += '<button type="button" data-heart-style="' + b.id + '" data-heart-for="' + i + '" aria-label="' + b.label + '" aria-pressed="' + (on ? "true" : "false") + '"><canvas class="heart-shape" width="22" height="22"></canvas></button>';
+        });
+        var del = hk.hearts.length > 1
+          ? '<button type="button" data-heart-del="' + i + '" aria-label="Remove heart">' + icon("x") + "</button>"
+          : "";
+        cards += '<details class="heart-fold" data-heart-i="' + i + '"' + (open ? " open" : "") + "><summary>" +
+          '<canvas class="heart-preview" data-heart-preview="' + i + '" width="22" height="22"></canvas>' +
+          '<span class="heart-name">' + heartLabel(h.style) + "</span>" +
+          del + "</summary><div class=\"insp-body\">" +
+          fieldRow("Shape", '<span class="choice heart-shape-pick" role="group" aria-label="Shape">' +
+            '<input type="hidden" id="f-heart-' + i + '-style" value="' + esc(h.style) + '">' + shapes + "</span>") +
           colorRow("f-heart-" + i + "-fill", "Fill", h.fill) +
           colorRow("f-heart-" + i + "-stroke", "Stroke", h.stroke) +
           sliderRow("f-heart-" + i + "-sw", "Stroke w", h.stroke_w, 0, 20, '<span class="unit">px</span>') +
           "</div></details>";
       });
-      var addHeart = hk.hearts.length < 3
+      var addHeart = hk.hearts.length < 6
         ? '<button type="button" id="f-heart-add" aria-label="Add heart">' + icon("plus") + "</button>"
         : "";
       html += inspSec("hearts", "Hearts",
-        '<div class="prop heart-styles"><span class="choice">' + toggles + "</span></div>" +
-        customs + addHeart +
+        cards + addHeart +
         sliderRow("f-density", "Density", hk.density, 1, 400) +
         sliderRow("f-speed", "Speed", hk.speed, 100, 3000, '<span class="unit">px/s</span>') +
         sliderRow("f-size", "Size", hk.size, 24, 256, '<span class="unit">px</span>') +
@@ -3541,7 +3581,7 @@
           { value: "once", label: "once" },
           { value: "loop", label: "loop" },
         ], s.playback || "once") +
-        '<p class="muted">They rise from the bottom of the box and fade out before the top. Classic, Round, and Slim can be on together. Add heart is a custom one, up to three. Density is hearts in one shot, or hearts per second while it stays up.</p>', true);
+        '<p class="muted">They rise from the bottom of the box and fade out before the top. Each heart has a shape and a fill. Density is hearts in one shot, or hearts per second while it stays up.</p>', true);
     }
     if (kind === "emote") {
       var ek = emoteLook(s.look);
@@ -3627,6 +3667,7 @@
             : "Canvas pixels."))) + "</p>", false);
     inspector.innerHTML = html;
     inspector.dataset.slot = s.id;
+    if (kind === "hearts") paintHeartCards();
     var play = document.getElementById("f-play");
     if (play) play.value = s.playback || "once";
     var styleSel = document.getElementById("f-style");
@@ -3732,30 +3773,27 @@
       look.density = Math.min(400, Math.max(1, +val("f-density", hk.density) || hk.density));
       look.speed = Math.min(3000, Math.max(100, +val("f-speed", hk.speed) || hk.speed));
       look.size = Math.min(256, Math.max(24, +val("f-size", hk.size) || hk.size));
-      var on = [];
-      if (document.querySelector("#inspector [data-heart]")) {
-        document.querySelectorAll("#inspector [data-heart]").forEach(function (b) {
-          if (b.getAttribute("aria-pressed") === "true") on.push(b.getAttribute("data-heart"));
-        });
-        var customs = [];
+      if (document.querySelector("#inspector [data-heart-i]")) {
+        var cards = [];
         var nHeart = document.querySelectorAll("#inspector [data-heart-i]").length;
         for (var hi = 0; hi < nHeart; hi++) {
           var fill = val("f-heart-" + hi + "-fill", "");
           var stroke = val("f-heart-" + hi + "-stroke", "");
+          var style = val("f-heart-" + hi + "-style", "");
           var prevH = hk.hearts[hi] || {};
-          customs.push({
+          cards.push(oneHeart({
+            style: heartStyleOK(style) ? style : (prevH.style || "classic"),
             fill: lookHexOK(fill) ? fill.toLowerCase() : (prevH.fill || "#ee6b6b"),
             stroke: lookHexOK(stroke) ? stroke.toLowerCase() : (prevH.stroke || "#111111"),
             stroke_w: Math.min(20, Math.max(0, +val("f-heart-" + hi + "-sw", prevH.stroke_w || 0) || 0)),
-          });
+          }));
         }
-        if (!on.length && !customs.length) on = ["classic"];
-        look.heart_on = on;
-        look.hearts = customs;
+        if (!cards.length) cards.push(oneHeart({}));
+        look.hearts = cards;
       } else {
-        look.heart_on = hk.heart_on;
         look.hearts = hk.hearts;
       }
+      delete look.heart_on;
     } else if (s.media_kind === "smoke") {
       var sk = smokeLook(prev);
       look.density = Math.min(400, Math.max(1, +val("f-density", sk.density) || sk.density));
@@ -3898,17 +3936,20 @@
       withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
       return;
     }
-    if (btn && btn.getAttribute("data-heart")) {
-      var pressed = btn.getAttribute("aria-pressed") === "true";
-      btn.setAttribute("aria-pressed", pressed ? "false" : "true");
-      var anyHeart = false;
-      document.querySelectorAll("#inspector [data-heart]").forEach(function (b) {
-        if (b.getAttribute("aria-pressed") === "true") anyHeart = true;
-      });
-      if (!anyHeart && !document.querySelector("#inspector [data-heart-i]")) {
-        var classicBtn = document.querySelector('#inspector [data-heart="classic"]');
-        if (classicBtn) classicBtn.setAttribute("aria-pressed", "true");
+    if (btn && btn.getAttribute("data-heart-style")) {
+      var styleAt = btn.getAttribute("data-heart-for");
+      var styleId = "f-heart-" + styleAt + "-style";
+      var styleEl = document.getElementById(styleId);
+      if (styleEl) styleEl.value = btn.getAttribute("data-heart-style");
+      var group = btn.closest(".heart-shape-pick");
+      if (group) {
+        group.querySelectorAll("[data-heart-style]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
       }
+      var nameEl = document.querySelector('#inspector [data-heart-i="' + styleAt + '"] .heart-name');
+      if (nameEl) nameEl.textContent = heartLabel(btn.getAttribute("data-heart-style"));
+      paintHeartCards();
       withForm(s, function (picked) { return persist(s, picked); }).catch(function () {});
       return;
     }
@@ -3917,23 +3958,23 @@
       e.stopPropagation();
       var dropAt = +btn.getAttribute("data-heart-del");
       var keptHearts = heartsLook(lookFromForm(s));
+      if (keptHearts.hearts.length < 2) return;
       keptHearts.hearts.splice(dropAt, 1);
-      if (!keptHearts.heart_on.length && !keptHearts.hearts.length) keptHearts.heart_on = ["classic"];
       shiftHeartOpen(s.id, dropAt);
       s.look = lookFromForm(s);
-      s.look.heart_on = keptHearts.heart_on;
       s.look.hearts = keptHearts.hearts;
+      delete s.look.heart_on;
       paintInspector();
       withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
       return;
     }
     if (id === "f-heart-add") {
       var addedHearts = heartsLook(lookFromForm(s));
-      if (addedHearts.hearts.length >= 3) return;
-      addedHearts.hearts.push({ fill: "#ee6b6b", stroke: "#111111", stroke_w: 0 });
+      if (addedHearts.hearts.length >= 6) return;
+      addedHearts.hearts.push(oneHeart({}));
       s.look = lookFromForm(s);
-      s.look.heart_on = addedHearts.heart_on;
       s.look.hearts = addedHearts.hearts;
+      delete s.look.heart_on;
       heartOpen[s.id + ":" + (addedHearts.hearts.length - 1)] = true;
       paintInspector();
       withForm(s, function (added) { return persist(s, added); }).catch(function () {});

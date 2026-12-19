@@ -18,11 +18,28 @@ var lookFonts = []string{
 	"inter", "oswald", "montserrat", "rubik", "playfair", "jetbrains", "outfit",
 }
 
-// Heart is one custom heart. Built-ins live on Look.HeartOn, not here.
+// Heart is one hearts card. Style is classic, round, or slim.
 type Heart struct {
+	Style   string `json:"style,omitempty"`
 	Fill    string `json:"fill"`
 	Stroke  string `json:"stroke"`
 	StrokeW int    `json:"stroke_w"`
+}
+
+func defaultHeart() Heart {
+	return Heart{Style: "classic", Fill: "#ee6b6b", Stroke: "#111111", StrokeW: 0}
+}
+
+func builtinHeart(name string) Heart {
+	h := defaultHeart()
+	h.Style = name
+	switch name {
+	case "round":
+		h.Fill = "#e87ab0"
+	case "slim":
+		h.Fill = "#b67ae8"
+	}
+	return h
 }
 
 type Look struct {
@@ -46,12 +63,12 @@ type Look struct {
 	Accent      string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
 	Aim         int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is right
 	aimSet      bool     // aim was in the JSON; omitted means 12 o'clock
-	Spread      int      `json:"spread,omitempty"`   // confetti: full cone, 1–180; 0 = unset
-	Density     int      `json:"density,omitempty"`  // confetti: pieces, or pieces per second; 0 = unset
-	Speed       int      `json:"speed,omitempty"`    // confetti: px/s; 0 = unset
-	Size        int      `json:"size,omitempty"`     // confetti: piece length px; emote: edge px; smoke: hundredths of 1×; 0 = unset
-	Colors      []string `json:"colors,omitempty"`   // confetti and smoke palette
-	Width       int      `json:"width,omitempty"`    // smoke: horizontal spawn spread px; 0 is none
+	Spread      int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
+	Density     int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
+	Speed       int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
+	Size        int      `json:"size,omitempty"`    // confetti: piece length px; emote: edge px; smoke: hundredths of 1×; 0 = unset
+	Colors      []string `json:"colors,omitempty"`  // confetti and smoke palette
+	Width       int      `json:"width,omitempty"`   // smoke: horizontal spawn spread px; 0 is none
 	widthSet    bool     // width was in the JSON; omitted means 60
 	Turbulence  int      `json:"turbulence,omitempty"` // smoke: sway and drift, 0–100; 0 is still
 	turbSet     bool     // turbulence was in the JSON; omitted means 30
@@ -60,8 +77,8 @@ type Look struct {
 	Linger      bool     `json:"linger,omitempty"`   // emote: stay and settle; default off
 	Faces       string   `json:"faces,omitempty"`    // emote: one | these | all
 	Emotes      []string `json:"emotes,omitempty"`   // emote: set/code, set is channel or global
-	HeartOn     []string `json:"heart_on,omitempty"` // hearts: classic, round, slim; omitted is classic
-	Hearts      []Heart  `json:"hearts,omitempty"`   // hearts: custom fill, stroke, stroke width. Not Fill/Stroke/StrokeW
+	HeartOn     []string `json:"heart_on,omitempty"` // hearts: old built-in names; read migrates into Hearts
+	Hearts      []Heart  `json:"hearts,omitempty"`   // hearts: 1–6 cards. Not Fill/Stroke/StrokeW
 	Opacity     int      `json:"opacity,omitempty"`  // text, image, gif, video, wash: 0–100; omitted is 100
 	opacitySet  bool
 }
@@ -418,7 +435,9 @@ func (l Look) stripHearts() Look {
 }
 
 // heartsLook keeps the heart list and the emote-rain density, speed, and size.
-// Aim, spread, palette, and emote knobs are dropped. An empty list is Classic.
+// Aim, spread, palette, and emote knobs are dropped. Old heart_on names become
+// cards. An empty list is one Classic heart. Unknown heart_on names stay so
+// validHearts can reject them.
 func heartsLook(l Look) Look {
 	l = l.norm()
 	l.Aim, l.Spread = 0, 0
@@ -448,23 +467,31 @@ func heartsLook(l Look) Look {
 			bad = append(bad, name)
 		}
 	}
-	var on []string
+	hearts := make([]Heart, 0, len(l.HeartOn)+len(l.Hearts))
 	for _, name := range []string{"classic", "round", "slim"} {
 		if known[name] {
-			on = append(on, name)
+			hearts = append(hearts, builtinHeart(name))
 		}
 	}
-	on = append(on, bad...)
-	hearts := make([]Heart, 0, len(l.Hearts))
 	for _, h := range l.Hearts {
+		h.Style = strings.ToLower(strings.TrimSpace(h.Style))
+		if h.Style == "" {
+			h.Style = "classic"
+		}
 		h.Fill = strings.ToLower(strings.TrimSpace(h.Fill))
 		h.Stroke = strings.ToLower(strings.TrimSpace(h.Stroke))
+		if h.Stroke == "" {
+			h.Stroke = "#111111"
+		}
 		hearts = append(hearts, h)
 	}
-	if len(on) == 0 && len(hearts) == 0 {
-		on = []string{"classic"}
+	if len(hearts) == 0 {
+		hearts = []Heart{defaultHeart()}
 	}
-	l.HeartOn = on
+	l.HeartOn = bad
+	if len(bad) == 0 {
+		l.HeartOn = nil
+	}
 	l.Hearts = hearts
 	return l
 }
@@ -666,20 +693,18 @@ func validEmote(l Look) (errKey, msg string) {
 }
 
 func validHearts(l Look) (errKey, msg string) {
-	if len(l.Hearts) > 3 {
+	if len(l.Hearts) < 1 || len(l.Hearts) > 6 {
 		return "invalid_slot", "invalid look heart"
 	}
-	for _, name := range l.HeartOn {
-		switch name {
+	if len(l.HeartOn) > 0 {
+		return "invalid_slot", "invalid look heart"
+	}
+	for _, h := range l.Hearts {
+		switch h.Style {
 		case "classic", "round", "slim":
 		default:
 			return "invalid_slot", "invalid look heart"
 		}
-	}
-	if len(l.HeartOn) == 0 && len(l.Hearts) == 0 {
-		return "invalid_slot", "invalid look heart"
-	}
-	for _, h := range l.Hearts {
 		if !hexColorRe.MatchString(h.Fill) || !hexColorRe.MatchString(h.Stroke) {
 			return "invalid_slot", "invalid look heart"
 		}
