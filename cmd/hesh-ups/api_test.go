@@ -2072,7 +2072,7 @@ func TestSmokeSlot(t *testing.T) {
 }
 
 func TestWashSlot(t *testing.T) {
-	_, ts := testSrv(t)
+	s, ts := testSrv(t)
 	res, b := doJSON(t, "PUT", ts+"/api/slots/field", map[string]any{
 		"id": "field", "label": "Field", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
 		"media_kind": "wash", "enabled": true,
@@ -2154,6 +2154,50 @@ func TestWashSlot(t *testing.T) {
 	}
 	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-ripple"`) {
 		t.Fatal("wash icon")
+	}
+	raw, err := json.Marshal(colPack{
+		Label: "Wash pack",
+		Slots: []packSlot{{ID: "field", Label: "Field", MediaKind: "wash"}},
+		Overlays: []packOv{{
+			Label: "Main", CanvasW: 1920, CanvasH: 1080,
+			Placements: []packPlace{{SlotID: "field", W: 320, H: 180, Enabled: true}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.Create("collection.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodPost, ts+"/api/collections/import", &buf)
+	imp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	impBody, _ := io.ReadAll(imp.Body)
+	imp.Body.Close()
+	if imp.StatusCode != 200 {
+		t.Fatal("import wash", imp.StatusCode, string(impBody))
+	}
+	var imported Collection
+	if json.Unmarshal(impBody, &imported) != nil || imported.ID == "" {
+		t.Fatal(string(impBody))
+	}
+	var theme, playback string
+	if err := s.db.QueryRow(`SELECT theme, playback FROM slots WHERE collection_id=? AND id=?`, imported.ID, "field").Scan(&theme, &playback); err != nil {
+		t.Fatal(err)
+	}
+	if theme != "drift" || playback != "loop" {
+		t.Fatal("import wash defaults", theme, playback)
 	}
 }
 

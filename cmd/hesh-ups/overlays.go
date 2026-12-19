@@ -337,6 +337,9 @@ func scanPlaced(sc interface{ Scan(...any) error }) (Slot, error) {
 	}
 	if sl.Theme == "" {
 		sl.Theme = "plain"
+		if sl.MediaKind == "wash" {
+			sl.Theme = "drift"
+		}
 	}
 	sl.Look = decodeLook(look)
 	return sl, nil

@@ -675,10 +675,16 @@ func (s *Server) importCollection(b []byte) (Collection, int, string, string) {
 		theme := sl.Theme
 		if theme == "" {
 			theme = "plain"
+			if sl.MediaKind == "wash" {
+				theme = "drift"
+			}
 		}
 		playback := sl.Playback
 		if playback == "" {
 			playback = "once"
+		}
+		if sl.MediaKind == "wash" {
+			playback = "loop"
 		}
 		var dur any
 		if sl.DurationMS != nil {

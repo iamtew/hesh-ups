@@ -525,6 +525,9 @@ func scanSlot(rows interface {
 	}
 	if sl.Theme == "" {
 		sl.Theme = "plain"
+		if sl.MediaKind == "wash" {
+			sl.Theme = "drift"
+		}
 	}
 	sl.Look = decodeLook(look)
 	return sl, nil
