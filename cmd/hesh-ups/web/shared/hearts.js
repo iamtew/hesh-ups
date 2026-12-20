@@ -63,23 +63,76 @@
     return pool;
   }
 
-  // Classic is symmetrical. Round is wider, with rounder lobes. Slim is taller.
+  // Classic is a round-lobe heart. Round is wider. Slim is taller.
+  // Mild scale only, so every style still reads as a heart.
   function metrics(style) {
-    var sx = 1, sy = 1, lobe = 0.5;
-    if (style === "round") { sx = 1.3; sy = 0.82; lobe = 0.56; }
-    if (style === "slim") { sx = 0.68; sy = 1.24; lobe = 0.4; }
-    return { sx: sx, sy: sy, lobe: lobe };
+    var sx = 1, sy = 1;
+    if (style === "round") { sx = 1.12; sy = 0.94; }
+    if (style === "slim") { sx = 0.88; sy = 1.12; }
+    return { sx: sx, sy: sy, halfW: 0.5, top: 0.45, tip: 0.5 };
+  }
+
+  // Cubic pieces of a circular arc, each at most a quarter turn.
+  function arcCubics(cx, cy, r, a0, a1) {
+    var segs = [];
+    var da = a1 - a0;
+    var n = Math.max(1, Math.ceil(Math.abs(da) / (Math.PI / 2)));
+    var step = da / n;
+    var i, a, a2, k, p0x, p0y, p3x, p3y;
+    for (i = 0; i < n; i++) {
+      a = a0 + step * i;
+      a2 = a + step;
+      k = (4 / 3) * Math.tan(step / 4);
+      p0x = cx + r * Math.cos(a);
+      p0y = cy + r * Math.sin(a);
+      p3x = cx + r * Math.cos(a2);
+      p3y = cy + r * Math.sin(a2);
+      segs.push([
+        p0x, p0y,
+        p0x - k * r * Math.sin(a), p0y + k * r * Math.cos(a),
+        p3x + k * r * Math.sin(a2), p3y - k * r * Math.cos(a2),
+        p3x, p3y,
+      ]);
+    }
+    return segs;
   }
 
   function trace(ctx, style, size) {
     var m = metrics(style);
-    var sx = size * m.sx, sy = size * m.sy, lobe = m.lobe;
+    var sx = m.sx, sy = m.sy;
+    var r = size * 0.27;
+    var cy = -size * 0.18;
+    var leftCx = -size * 0.23;
+    var rightCx = size * 0.23;
+    var dx = size * 0.23;
+    var cleftY = cy - Math.sqrt(Math.max(0, r * r - dx * dx));
+    var tipY = size * 0.5;
+    var leftEqX = leftCx - r;
+    var aCleftL = Math.atan2(cleftY - cy, -leftCx);
+    var aCleftR = Math.atan2(cleftY - cy, -rightCx);
+    var a0, a1, segs, i, s;
+    function X(x) { return x * sx; }
+    function Y(y) { return y * sy; }
     ctx.beginPath();
-    ctx.moveTo(0, sy * 0.36);
-    ctx.bezierCurveTo(-sx * 0.02, sy * 0.1, -sx * lobe, sy * 0.12, -sx * lobe, -sy * 0.06);
-    ctx.bezierCurveTo(-sx * lobe, -sy * 0.46, -sx * 0.1, -sy * 0.5, 0, -sy * 0.16);
-    ctx.bezierCurveTo(sx * 0.1, -sy * 0.5, sx * lobe, -sy * 0.46, sx * lobe, -sy * 0.06);
-    ctx.bezierCurveTo(sx * lobe, sy * 0.12, sx * 0.02, sy * 0.1, 0, sy * 0.36);
+    ctx.moveTo(X(0), Y(tipY));
+    ctx.bezierCurveTo(X(-size * 0.06), Y(size * 0.47), X(-size * 0.5), Y(size * 0.16), X(leftEqX), Y(cy));
+    a0 = Math.PI;
+    a1 = aCleftL;
+    if (a1 < a0) a1 += Math.PI * 2;
+    segs = arcCubics(leftCx, cy, r, a0, a1);
+    for (i = 0; i < segs.length; i++) {
+      s = segs[i];
+      ctx.bezierCurveTo(X(s[2]), Y(s[3]), X(s[4]), Y(s[5]), X(s[6]), Y(s[7]));
+    }
+    a0 = aCleftR;
+    a1 = 0;
+    if (a1 < a0) a1 += Math.PI * 2;
+    segs = arcCubics(rightCx, cy, r, a0, a1);
+    for (i = 0; i < segs.length; i++) {
+      s = segs[i];
+      ctx.bezierCurveTo(X(s[2]), Y(s[3]), X(s[4]), Y(s[5]), X(s[6]), Y(s[7]));
+    }
+    ctx.bezierCurveTo(X(size * 0.5), Y(size * 0.16), X(size * 0.06), Y(size * 0.47), X(0), Y(tipY));
     ctx.closePath();
   }
 
@@ -87,14 +140,14 @@
     var fills = heart.fills;
     if (!fills || fills.length < 2) return heart.fill;
     var m = metrics(heart.style);
-    var sx = size * m.sx, sy = size * m.sy, lobe = m.lobe;
+    var sx = size * m.sx, sy = size * m.sy;
     var x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     var dir = heart.dir || "up";
     // Up runs from the tip toward the lobes.
-    if (dir === "up") { y0 = sy * 0.36; y1 = -sy * 0.5; }
-    else if (dir === "down") { y0 = -sy * 0.5; y1 = sy * 0.36; }
-    else if (dir === "left") { x0 = sx * lobe; x1 = -sx * lobe; }
-    else { x0 = -sx * lobe; x1 = sx * lobe; }
+    if (dir === "up") { y0 = sy * m.tip; y1 = -sy * m.top; }
+    else if (dir === "down") { y0 = -sy * m.top; y1 = sy * m.tip; }
+    else if (dir === "left") { x0 = sx * m.halfW; x1 = -sx * m.halfW; }
+    else { x0 = -sx * m.halfW; x1 = sx * m.halfW; }
     var g = ctx.createLinearGradient(x0, y0, x1, y1);
     var i;
     for (i = 0; i < fills.length; i++) {
@@ -111,6 +164,8 @@
     if (heart.sw > 0) {
       ctx.strokeStyle = heart.stroke;
       ctx.lineWidth = heart.sw;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
       ctx.stroke();
     }
   }
@@ -132,8 +187,8 @@
     if (heart.sw > 0) sw = Math.max(1, heart.sw * (Math.min(w, h) * 0.5) / ref);
     var pad = 1 + sw / 2;
     var size = Math.min(
-      (w / 2 - pad) / (m.sx * m.lobe),
-      (h / 2 - pad) / Math.max(m.sy * 0.5, m.sy * 0.36)
+      (w / 2 - pad) / (m.sx * m.halfW),
+      (h / 2 - pad) / (m.sy * Math.max(m.top, m.tip))
     );
     if (!(size > 0)) size = 1;
     if (heart.sw > 0) sw = Math.max(1, heart.sw * size / ref);
@@ -184,13 +239,14 @@
     var cursor = (Math.random() * pool.length) | 0;
 
     function spawn(n) {
-      var k, pick, margin, span;
-      // A heart wider than the box still starts on the bottom edge.
-      margin = Math.min(size * 0.4, Math.max(0, (w - 1) / 2));
-      span = Math.max(0, w - margin * 2);
+      var k, pick, m, margin, span;
       for (k = 0; k < n; k++) {
         pick = pool[cursor % pool.length];
         cursor++;
+        m = metrics(pick.style);
+        // A heart wider than the box still starts on the bottom edge.
+        margin = Math.min(size * m.sx * m.halfW, Math.max(0, (w - 1) / 2));
+        span = Math.max(0, w - margin * 2);
         pieces.push({
           x0: margin + Math.random() * span,
           phase: Math.random() * Math.PI * 2,
@@ -209,7 +265,7 @@
     }
 
     function frame(now) {
-      var dt, n, k, p, u, y0, y1, alpha;
+      var dt, n, k, p, u, y0, y1, alpha, m;
       if (dead) return;
       if (!last) last = now;
       dt = Math.min(0.05, (now - last) / 1000);
@@ -224,10 +280,6 @@
         }
       }
       ctx.clearRect(0, 0, w, h);
-      // Tip on the bottom, fade out before the top. Taller than the box still rises.
-      y0 = h - Math.min(size * 0.36, h * 0.2);
-      y1 = Math.min(size * 0.5, h * 0.25);
-      if (y1 > y0 - h * 0.35) y1 = y0 - h * 0.35;
       for (k = pieces.length - 1; k >= 0; k--) {
         p = pieces[k];
         p.age += dt;
@@ -236,6 +288,11 @@
           pieces.splice(k, 1);
           continue;
         }
+        m = metrics(p.pick.style);
+        // Tip on the bottom, fade out before the top. Taller than the box still rises.
+        y0 = h - Math.min(size * m.sy * m.tip, h * 0.2);
+        y1 = Math.min(size * m.sy * m.top, h * 0.25);
+        if (y1 > y0 - h * 0.35) y1 = y0 - h * 0.35;
         alpha = u < 0.62 ? 1 : (1 - u) / 0.38;
         ctx.save();
         ctx.translate(p.x0 + Math.sin(p.phase + u * Math.PI * 2) * SWAY, y0 + (y1 - y0) * u);
