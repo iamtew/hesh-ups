@@ -506,6 +506,38 @@ func heartsLook(l Look) Look {
 	return l
 }
 
+// heartsRead is heartsLook plus clamps so GET and fire stay inside 1–6 cards.
+// PUT still uses heartsLook and validHearts, so a seventh heart stays 400.
+func heartsRead(l Look) Look {
+	l = heartsLook(l)
+	l.HeartOn = nil
+	if len(l.Hearts) > 6 {
+		l.Hearts = append([]Heart(nil), l.Hearts[:6]...)
+	}
+	for i, h := range l.Hearts {
+		if len(h.Fills) > 3 {
+			h.Fills = append([]string(nil), h.Fills[:3]...)
+		}
+		if h.StrokeW < 0 {
+			h.StrokeW = 0
+		}
+		if h.StrokeW > 20 {
+			h.StrokeW = 20
+		}
+		l.Hearts[i] = h
+	}
+	if l.Density < 1 || l.Density > 400 {
+		l.Density = 16
+	}
+	if l.Speed < 100 || l.Speed > 3000 {
+		l.Speed = 480
+	}
+	if l.Size < 24 || l.Size > 256 {
+		l.Size = 64
+	}
+	return l
+}
+
 func heartDirOK(s string) bool {
 	switch s {
 	case "up", "down", "left", "right":

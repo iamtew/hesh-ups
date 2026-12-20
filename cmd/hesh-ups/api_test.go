@@ -2373,6 +2373,37 @@ func TestHeartsSlot(t *testing.T) {
 		rise.Look.Hearts[2].Style != "classic" || rise.Look.Hearts[2].Fill != "#ee6b6b" {
 		t.Fatal("old hearts on read", rise.Look)
 	}
+	wideLook := `{"hearts":[{"style":"classic","fill":"#ee6b6b","stroke":"#111111","stroke_w":99},{"style":"classic","fill":"#ee6b6b","stroke":"#111111","stroke_w":0},{"style":"classic","fill":"#ee6b6b","stroke":"#111111","stroke_w":0},{"style":"classic","fill":"#ee6b6b","stroke":"#111111","stroke_w":0},{"style":"classic","fill":"#ee6b6b","stroke":"#111111","stroke_w":0},{"style":"classic","fill":"#ee6b6b","stroke":"#111111","stroke_w":0},{"style":"classic","fill":"#ee6b6b","stroke":"#111111","stroke_w":0}],"density":999,"speed":480,"size":64}`
+	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, wideLook, "rise"); err != nil {
+		t.Fatal(err)
+	}
+	getJSON(t, ts, "/api/state", &st)
+	rise = Slot{}
+	for _, sl := range st.Slots {
+		if sl.ID == "rise" {
+			rise = sl
+		}
+	}
+	if len(rise.Look.Hearts) != 6 || rise.Look.Hearts[0].StrokeW != 20 || rise.Look.Density != 16 {
+		t.Fatal("wide hearts on read", rise.Look)
+	}
+	fillLook := `{"hearts":[{"style":"classic","fills":["#ee6b6b","#e87ab0","#b67ae8","#ffffff"],"dir":"up","stroke":"#111111","stroke_w":0}],"density":16,"speed":480,"size":64}`
+	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, fillLook, "rise"); err != nil {
+		t.Fatal(err)
+	}
+	getJSON(t, ts, "/api/state", &st)
+	rise = Slot{}
+	for _, sl := range st.Slots {
+		if sl.ID == "rise" {
+			rise = sl
+		}
+	}
+	if len(rise.Look.Hearts) != 1 || len(rise.Look.Hearts[0].Fills) != 3 || rise.Look.Hearts[0].Fills[2] != "#b67ae8" {
+		t.Fatal("fourth fill on read", rise.Look)
+	}
+	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, oldLook, "rise"); err != nil {
+		t.Fatal(err)
+	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
 		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
 		"media_kind": "group", "playback": "once", "enabled": true,
