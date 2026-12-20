@@ -2401,6 +2401,20 @@ func TestHeartsSlot(t *testing.T) {
 	if len(rise.Look.Hearts) != 1 || len(rise.Look.Hearts[0].Fills) != 3 || rise.Look.Hearts[0].Fills[2] != "#b67ae8" {
 		t.Fatal("fourth fill on read", rise.Look)
 	}
+	oddLook := `{"hearts":[{"style":"blob","fills":["#ee6b6b","#e87ab0"],"dir":"diagonal","stroke":"#111111","stroke_w":0}],"density":16,"speed":480,"size":64}`
+	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, oddLook, "rise"); err != nil {
+		t.Fatal(err)
+	}
+	getJSON(t, ts, "/api/state", &st)
+	rise = Slot{}
+	for _, sl := range st.Slots {
+		if sl.ID == "rise" {
+			rise = sl
+		}
+	}
+	if len(rise.Look.Hearts) != 1 || rise.Look.Hearts[0].Style != "classic" || rise.Look.Hearts[0].Dir != "up" {
+		t.Fatal("odd heart on read", rise.Look)
+	}
 	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, oldLook, "rise"); err != nil {
 		t.Fatal(err)
 	}

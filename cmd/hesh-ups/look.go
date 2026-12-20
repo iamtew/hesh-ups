@@ -515,8 +515,16 @@ func heartsRead(l Look) Look {
 		l.Hearts = append([]Heart(nil), l.Hearts[:6]...)
 	}
 	for i, h := range l.Hearts {
+		switch h.Style {
+		case "classic", "round", "slim":
+		default:
+			h.Style = "classic"
+		}
 		if len(h.Fills) > 3 {
 			h.Fills = append([]string(nil), h.Fills[:3]...)
+		}
+		if len(h.Fills) >= 2 && !heartDirOK(h.Dir) {
+			h.Dir = "up"
 		}
 		if h.StrokeW < 0 {
 			h.StrokeW = 0
