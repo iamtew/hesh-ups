@@ -111,6 +111,8 @@
   }
 
   // Inspector fold and Shape picker. Same path as the rising hearts.
+  // Fit Round (widest) and Slim (tallest) in the canvas. Stroke w is slot
+  // pixels; scale it so a 22px preview is not a blob.
   function paint(canvas, heart) {
     if (!canvas) return;
     var ctx = canvas.getContext("2d");
@@ -118,9 +120,29 @@
     var w = canvas.width;
     var h = canvas.height;
     ctx.clearRect(0, 0, w, h);
+    heart = oneHeart(heart);
+    var sx = 1, sy = 1, lobe = 0.5;
+    if (heart.style === "round") { sx = 1.3; sy = 0.82; lobe = 0.56; }
+    if (heart.style === "slim") { sx = 0.68; sy = 1.24; lobe = 0.4; }
+    var sw = 0;
+    if (heart.sw > 0) sw = Math.max(1, heart.sw * (Math.min(w, h) * 0.5) / 64);
+    var pad = 1 + sw / 2;
+    var size = Math.min(
+      (w / 2 - pad) / (sx * lobe),
+      (h / 2 - pad) / Math.max(sy * 0.5, sy * 0.36)
+    );
+    if (!(size > 0)) size = 1;
+    if (heart.sw > 0) sw = Math.max(1, heart.sw * size / 64);
     ctx.save();
     ctx.translate(w / 2, h / 2 + 1);
-    paintHeart(ctx, heart, Math.min(w, h) * 0.72);
+    paintHeart(ctx, {
+      style: heart.style,
+      fill: heart.fill,
+      fills: heart.fills,
+      dir: heart.dir,
+      stroke: heart.stroke,
+      sw: sw,
+    }, size);
     ctx.restore();
   }
 

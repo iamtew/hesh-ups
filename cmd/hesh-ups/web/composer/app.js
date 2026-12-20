@@ -4318,7 +4318,7 @@
         id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
         id === "f-width" || id === "f-turbulence" || id === "f-lifetime" ||
-        (id && id.indexOf("f-heart-") === 0 && id.indexOf("-sw") < 0)) {
+        (id && id.indexOf("f-heart-") === 0)) {
       if (id && /^f-heart-\d+-(fill-\d+|stroke)$/.test(id)) {
         if (!lookHexOK(e.target.value)) return;
         setLookColor(id, e.target.value, false);
