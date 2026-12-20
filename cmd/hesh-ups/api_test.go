@@ -2353,6 +2353,30 @@ func TestHeartsSlot(t *testing.T) {
 	if res.StatusCode != 400 || !strings.Contains(string(b), "heart") {
 		t.Fatal("fourth fill", res.StatusCode, string(b))
 	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true,
+		"look": map[string]any{
+			"hearts": []map[string]any{
+				{"style": "blob", "fill": "#ee6b6b", "stroke": "#111111", "stroke_w": 0},
+			},
+		},
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "heart") {
+		t.Fatal("bad heart style", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
+		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "hearts", "playback": "once", "enabled": true,
+		"look": map[string]any{
+			"hearts": []map[string]any{
+				{"style": "classic", "fills": []string{"#ee6b6b", "#e87ab0"}, "dir": "diagonal", "stroke": "#111111", "stroke_w": 0},
+			},
+		},
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "heart") {
+		t.Fatal("bad heart dir", res.StatusCode, string(b))
+	}
 	oldLook := `{"heart_on":["slim","round"],"hearts":[{"fill":"#ee6b6b","stroke":"#111111","stroke_w":0}],"density":16,"speed":480,"size":64}`
 	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, oldLook, "rise"); err != nil {
 		t.Fatal(err)

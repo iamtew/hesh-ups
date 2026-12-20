@@ -520,11 +520,32 @@ func heartsRead(l Look) Look {
 		default:
 			h.Style = "classic"
 		}
-		if len(h.Fills) > 3 {
-			h.Fills = append([]string(nil), h.Fills[:3]...)
+		if !hexColorRe.MatchString(h.Stroke) {
+			h.Stroke = "#111111"
 		}
-		if len(h.Fills) >= 2 && !heartDirOK(h.Dir) {
-			h.Dir = "up"
+		fills := make([]string, 0, len(h.Fills))
+		for _, c := range h.Fills {
+			if hexColorRe.MatchString(c) {
+				fills = append(fills, c)
+			}
+		}
+		if len(fills) > 3 {
+			fills = fills[:3]
+		}
+		if len(fills) >= 2 {
+			h.Fills = fills
+			h.Fill = ""
+			if !heartDirOK(h.Dir) {
+				h.Dir = "up"
+			}
+		} else {
+			h.Fills = nil
+			h.Dir = ""
+			if len(fills) == 1 {
+				h.Fill = fills[0]
+			} else if !hexColorRe.MatchString(h.Fill) {
+				h.Fill = builtinHeart(h.Style).Fill
+			}
 		}
 		if h.StrokeW < 0 {
 			h.StrokeW = 0
