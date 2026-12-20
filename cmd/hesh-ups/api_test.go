@@ -2395,8 +2395,16 @@ func TestHeartsSlot(t *testing.T) {
 		t.Fatal(res.StatusCode, string(b))
 	}
 	show := readType(t, c, "show", 2*time.Second)
-	if show["media_kind"] != "hearts" || show["media_url"] != "" {
-		t.Fatal(show)
+	lk, _ := show["look"].(map[string]any)
+	fired, _ := lk["hearts"].([]any)
+	if show["media_kind"] != "hearts" || show["media_url"] != "" || len(fired) != 3 || lk["heart_on"] != nil {
+		t.Fatal("old hearts on fire", show)
+	}
+	h0, _ := fired[0].(map[string]any)
+	h1, _ := fired[1].(map[string]any)
+	h2, _ := fired[2].(map[string]any)
+	if h0["style"] != "round" || h0["fill"] != "#e87ab0" || h1["style"] != "slim" || h2["style"] != "classic" {
+		t.Fatal("old hearts on fire", show)
 	}
 	html := mustRead(t, "web/composer/index.html")
 	if !strings.Contains(html, `data-add-kind="hearts"`) || !strings.Contains(html, `aria-label="hearts"`) || !strings.Contains(html, "They rise") {
