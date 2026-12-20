@@ -416,6 +416,20 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
 }
 #font-pop button:hover, #font-pop button[aria-selected="true"] { background: var(--lift); }
 #color-pop { padding: 10px; }
+#color-pop .color-hex {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 8px; font-size: 12px; color: var(--muted);
+}
+#color-pop .color-hex input {
+  flex: 1; min-width: 0; width: auto;
+  font-family: Consolas, "JetBrains Mono", monospace;
+}
+#color-pop .color-foot {
+  display: flex; justify-content: flex-end; gap: 8px;
+  margin-top: 8px;
+}
+#color-pop .color-foot button { width: auto; margin: 0; padding: 6px 12px; }
+#color-save { color: var(--accent); border-color: var(--accent); }
 #layer-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; user-select: none; }
 #layer-list li { padding: 0; }
 #layer-list button.chev {

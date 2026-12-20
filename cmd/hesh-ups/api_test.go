@@ -3221,6 +3221,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "pt</span>") || !strings.Contains(comp, "font-pop") || !strings.Contains(comp, "color-pop") {
 		t.Fatal("Look size is pt; font and color pops")
 	}
+	if !strings.Contains(html, `id="color-hex"`) || !strings.Contains(html, `id="color-save"`) || !strings.Contains(html, `id="color-cancel"`) {
+		t.Fatal("color pop must have HEX, Save, and Cancel")
+	}
+	if !strings.Contains(html, ">Save</button>") || !strings.Contains(html, ">Cancel</button>") {
+		t.Fatal("color pop Save and Cancel are the job names")
+	}
+	if strings.Contains(comp, `iroPicker.on("input:end"`) {
+		t.Fatal("color pop must stay open until Save or Cancel")
+	}
+	if !strings.Contains(comp, "function saveColorPop") || !strings.Contains(comp, "function cancelColorPop") {
+		t.Fatal("color pop Save writes and Cancel restores")
+	}
 	lookJS := mustRead(t, "web/shared/look.js")
 	if strings.Contains(lookJS, "look.mark") || strings.Contains(js, "look.mark") {
 		t.Fatal("overlay must not paint plot mark")

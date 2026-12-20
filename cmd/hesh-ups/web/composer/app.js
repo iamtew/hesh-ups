@@ -19,6 +19,7 @@
   function onlySel(id) {
     var next = id || null;
     if (next !== sel || selMore.length) stopMotionPlay();
+    if (next !== sel) cancelColorPop();
     sel = next;
     selMore = [];
   }
@@ -27,6 +28,7 @@
   function ctrlSelect(id) {
     if (!id || !slotById(id)) return;
     stopMotionPlay();
+    cancelColorPop();
     if (id === sel) {
       if (!selMore.length) { sel = null; return; }
       sel = selMore[0];
@@ -111,6 +113,7 @@
   var iroPicker = null;
   var iroTarget = null;
   var iroSilent = false;
+  var iroSnap = null;
   var FIRE_PH = [
     { name: "user", label: "user" },
     { name: "amount", label: "amount" },
@@ -1961,7 +1964,7 @@
     var ft = document.getElementById("f-text");
     if (!ft) return;
     closeFontPop();
-    closeColorPop();
+    cancelColorPop();
     var fileMenu = document.getElementById("file-menu");
     if (fileMenu) fileMenu.hidden = true;
     textDraft = ft.value;
@@ -3076,7 +3079,9 @@
     var ae = document.activeElement;
     var typing = ae && inspector.contains(ae) && ae.id !== "f-file" &&
       (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && ae.type !== "file"));
-    if (textOverlay.hidden && !(typing && inspector.dataset.slot === (sel || "")) && !(renameHad && rename && rename.id === sel)) paintInspector();
+    if (colorPopOpen() && inspector.dataset.slot !== (sel || "")) cancelColorPop();
+    if (textOverlay.hidden && !colorPopOpen() && !(typing && inspector.dataset.slot === (sel || "")) && !(renameHad && rename && rename.id === sel)) paintInspector();
+    if (colorPopOpen()) applyInspectorPreview();
     var cur = slotById(sel);
     var many = selectedIds().length > 1;
     document.getElementById("group-slot").disabled = !groupTargets().length;
@@ -3225,10 +3230,42 @@
     if (btn) btn.setAttribute("aria-expanded", "false");
   }
 
+  function colorPopOpen() {
+    var pop = document.getElementById("color-pop");
+    return !!(pop && !pop.hidden && iroTarget);
+  }
+
+  function paintColorHex(hex) {
+    var el = document.getElementById("color-hex");
+    if (!el || document.activeElement === el) return;
+    el.value = hex;
+  }
+
   function closeColorPop() {
     var pop = document.getElementById("color-pop");
     if (pop) pop.hidden = true;
     iroTarget = null;
+    iroSnap = null;
+  }
+
+  // Put back the hex from when the pop opened. Preview only; no PUT.
+  function cancelColorPop() {
+    if (iroTarget && iroSnap != null) {
+      setLookColor(iroTarget, iroSnap, false);
+      applyInspectorPreview();
+    }
+    closeColorPop();
+  }
+
+  function saveColorPop() {
+    if (!colorPopOpen()) return;
+    var hexEl = document.getElementById("color-hex");
+    if (hexEl && lookHexOK(hexEl.value)) {
+      setLookColor(iroTarget, hexEl.value.toLowerCase(), false);
+      applyInspectorPreview();
+    }
+    persistLookNow();
+    closeColorPop();
   }
 
   function fillFontPop() {
@@ -3273,10 +3310,6 @@
       setLookColor(iroTarget, c.hexString, true);
       applyInspectorPreview();
     });
-    iroPicker.on("input:end", function () {
-      if (!iroTarget) return;
-      persistLookNow();
-    });
   }
 
   function setLookColor(id, hex, fromPicker) {
@@ -3284,6 +3317,7 @@
     var sw = document.getElementById(id + "-swatch");
     if (inp) inp.value = hex;
     if (sw) sw.style.background = hex;
+    if (iroTarget === id) paintColorHex(hex);
     if (!fromPicker && iroPicker && iroTarget === id) {
       iroSilent = true;
       iroPicker.color.hexString = hex;
@@ -3294,6 +3328,7 @@
   function openColorPop(id, swatch) {
     var pop = document.getElementById("color-pop");
     if (!pop) return;
+    if (colorPopOpen() && iroTarget !== id) cancelColorPop();
     pop.hidden = false;
     ensureIro();
     if (!iroPicker) {
@@ -3303,6 +3338,9 @@
     iroTarget = id;
     var inp = document.getElementById(id);
     var hex = (inp && lookHexOK(inp.value)) ? inp.value : "#ffffff";
+    if (iroSnap == null) iroSnap = hex;
+    var hexEl = document.getElementById("color-hex");
+    if (hexEl) hexEl.value = hex;
     iroSilent = true;
     iroPicker.color.set(hex);
     iroSilent = false;
@@ -3439,7 +3477,7 @@
 
   function paintInspector() {
     closeFontPop();
-    closeColorPop();
+    cancelColorPop();
     var s = slotById(sel);
     if (!s) {
       document.getElementById("inspector-pane").classList.remove("in-group", "member");
@@ -3962,6 +4000,10 @@
     if (!s) return;
     var btn = buttonFrom(e);
     var id = btn ? btn.id : e.target.id;
+    if (colorPopOpen() && id !== "f-save" && !(btn && btn.classList.contains("color-swatch")) && e.target.id !== iroTarget) {
+      var onPlot = e.target.closest && (e.target.closest("#stage-wrap") || e.target.closest("#boxes"));
+      if (!onPlot) cancelColorPop();
+    }
     if (btn && btn.getAttribute("data-emote") && s.media_kind === "emote") {
       var facesNow = val("f-faces", "these");
       if (facesNow === "one") {
@@ -4077,7 +4119,7 @@
       return;
     }
     if (id === "f-font-btn") {
-      closeColorPop();
+      cancelColorPop();
       var list = document.getElementById("font-pop");
       if (list && !list.hidden) closeFontPop();
       else openFontPop(btn);
@@ -4097,7 +4139,8 @@
       return;
     }
     if (id === "f-save") {
-      withForm(s, function (body) { return persist(s, body); }).catch(function () {});
+      if (colorPopOpen()) saveColorPop();
+      else withForm(s, function (body) { return persist(s, body); }).catch(function () {});
     }
     if (id === "f-test") {
       withForm(s, function (fired) {
@@ -4180,9 +4223,21 @@
     var t = e.target;
     if (!t.closest) return;
     if (!t.closest("#font-pop") && t.id !== "f-font-btn") closeFontPop();
-    if (!t.closest("#color-pop") && !t.closest(".color-swatch")) closeColorPop();
     if (!t.closest("#add-overlay") && t.id !== "add-slot") closeAdd();
   });
+  document.getElementById("color-hex").addEventListener("input", function () {
+    if (!iroTarget || !lookHexOK(this.value)) return;
+    setLookColor(iroTarget, this.value.toLowerCase(), false);
+    applyInspectorPreview();
+  });
+  document.getElementById("color-hex").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      saveColorPop();
+    }
+  });
+  document.getElementById("color-save").addEventListener("click", saveColorPop);
+  document.getElementById("color-cancel").addEventListener("click", cancelColorPop);
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || String(e.key).toLowerCase() !== "s") return;
     var settingsOverlay = document.getElementById("settings-overlay");
@@ -4199,6 +4254,10 @@
       syncTextSourceToForm();
       var src = document.getElementById("text-source");
       if (src) textDraft = src.value;
+    }
+    if (colorPopOpen()) {
+      saveColorPop();
+      return;
     }
     withForm(s, function (body) { return persist(s, body); }).catch(function () {});
   });
@@ -4225,6 +4284,7 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    cancelColorPop();
     var s = slotById(sel);
     if (!s) return;
     var sec = btn.getAttribute("data-reset");
@@ -4347,6 +4407,8 @@
       "f-width": 1, "f-turbulence": 1, "f-lifetime": 1,
       "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1 };
     if (!persistIds[field] && !(field && field.indexOf("f-heart-") === 0)) return;
+    if (colorPopOpen() && field === iroTarget) return;
+    if (colorPopOpen()) cancelColorPop();
     var s = slotById(sel);
     if (!s) return;
     var geom = field === "f-x" || field === "f-y" || field === "f-w" || field === "f-h";
@@ -5413,7 +5475,7 @@
       var colorPop = document.getElementById("color-pop");
       if ((fontPop && !fontPop.hidden) || (colorPop && !colorPop.hidden)) {
         closeFontPop();
-        closeColorPop();
+        cancelColorPop();
         return;
       }
       if (addDialog && !addDialog.hidden) {
