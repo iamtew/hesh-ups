@@ -242,15 +242,15 @@
     if (!window.heshHearts || !window.heshHearts.paint) return;
     var s = slotById(sel);
     if (!s || s.media_kind !== "hearts") return;
-    var hearts = document.querySelector("#inspector [data-heart-i]")
-      ? heartsLook(lookFromForm(s)).hearts
-      : heartsLook(s.look).hearts;
-    hearts.forEach(function (h, i) {
+    var lk = document.querySelector("#inspector [data-heart-i]")
+      ? heartsLook(lookFromForm(s))
+      : heartsLook(s.look);
+    lk.hearts.forEach(function (h, i) {
       var prev = document.querySelector('#inspector [data-heart-preview="' + i + '"]');
-      if (prev) window.heshHearts.paint(prev, h);
+      if (prev) window.heshHearts.paint(prev, h, lk.size);
       HEART_STYLES.forEach(function (b) {
         var canv = document.querySelector('#inspector [data-heart-for="' + i + '"][data-heart-style="' + b.id + '"] canvas');
-        if (canv) window.heshHearts.paint(canv, { style: b.id, fill: h.fill, fills: h.fills, dir: h.dir, stroke: h.stroke, stroke_w: h.stroke_w });
+        if (canv) window.heshHearts.paint(canv, { style: b.id, fill: h.fill, fills: h.fills, dir: h.dir, stroke: h.stroke, stroke_w: h.stroke_w }, lk.size);
       });
     });
   }

@@ -64,10 +64,16 @@
   }
 
   // Classic is symmetrical. Round is wider, with rounder lobes. Slim is taller.
+  function metrics(style) {
+    var sx = 1, sy = 1, lobe = 0.5;
+    if (style === "round") { sx = 1.3; sy = 0.82; lobe = 0.56; }
+    if (style === "slim") { sx = 0.68; sy = 1.24; lobe = 0.4; }
+    return { sx: sx, sy: sy, lobe: lobe };
+  }
+
   function trace(ctx, style, size) {
-    var sx = size, sy = size, lobe = 0.5;
-    if (style === "round") { sx = size * 1.3; sy = size * 0.82; lobe = 0.56; }
-    if (style === "slim") { sx = size * 0.68; sy = size * 1.24; lobe = 0.4; }
+    var m = metrics(style);
+    var sx = size * m.sx, sy = size * m.sy, lobe = m.lobe;
     ctx.beginPath();
     ctx.moveTo(0, sy * 0.36);
     ctx.bezierCurveTo(-sx * 0.02, sy * 0.1, -sx * lobe, sy * 0.12, -sx * lobe, -sy * 0.06);
@@ -80,9 +86,8 @@
   function fillStyleOf(ctx, heart, size) {
     var fills = heart.fills;
     if (!fills || fills.length < 2) return heart.fill;
-    var sx = size, sy = size, lobe = 0.5;
-    if (heart.style === "round") { sx = size * 1.3; sy = size * 0.82; lobe = 0.56; }
-    if (heart.style === "slim") { sx = size * 0.68; sy = size * 1.24; lobe = 0.4; }
+    var m = metrics(heart.style);
+    var sx = size * m.sx, sy = size * m.sy, lobe = m.lobe;
     var x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     var dir = heart.dir || "up";
     // Up runs from the tip toward the lobes.
@@ -113,7 +118,7 @@
   // Inspector fold and Shape picker. Same path as the rising hearts.
   // Fit Round (widest) and Slim (tallest) in the canvas. Stroke w is slot
   // pixels; scale it so a 22px preview is not a blob.
-  function paint(canvas, heart) {
+  function paint(canvas, heart, slotSize) {
     if (!canvas) return;
     var ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -121,18 +126,17 @@
     var h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     heart = oneHeart(heart);
-    var sx = 1, sy = 1, lobe = 0.5;
-    if (heart.style === "round") { sx = 1.3; sy = 0.82; lobe = 0.56; }
-    if (heart.style === "slim") { sx = 0.68; sy = 1.24; lobe = 0.4; }
+    var m = metrics(heart.style);
+    var ref = slotSize > 0 ? slotSize : 64;
     var sw = 0;
-    if (heart.sw > 0) sw = Math.max(1, heart.sw * (Math.min(w, h) * 0.5) / 64);
+    if (heart.sw > 0) sw = Math.max(1, heart.sw * (Math.min(w, h) * 0.5) / ref);
     var pad = 1 + sw / 2;
     var size = Math.min(
-      (w / 2 - pad) / (sx * lobe),
-      (h / 2 - pad) / Math.max(sy * 0.5, sy * 0.36)
+      (w / 2 - pad) / (m.sx * m.lobe),
+      (h / 2 - pad) / Math.max(m.sy * 0.5, m.sy * 0.36)
     );
     if (!(size > 0)) size = 1;
-    if (heart.sw > 0) sw = Math.max(1, heart.sw * size / 64);
+    if (heart.sw > 0) sw = Math.max(1, heart.sw * size / ref);
     ctx.save();
     ctx.translate(w / 2, h / 2 + 1);
     paintHeart(ctx, {
