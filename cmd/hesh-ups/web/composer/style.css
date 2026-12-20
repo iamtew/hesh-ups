@@ -304,12 +304,10 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
   border-width: 6px 4px 0 4px;
   border-color: var(--muted) transparent transparent transparent;
 }
-#inspector .heart-preview, #inspector .heart-shape {
+#inspector .heart-preview {
   width: 22px; height: 22px; flex: none; display: block;
 }
-#inspector .heart-name { flex: 1; min-width: 0; font-size: 12px; }
 #inspector .heart-fold > summary button { margin-left: auto; padding: 2px; min-width: 22px; min-height: 22px; }
-#inspector .heart-shape-pick button { padding: 0; display: flex; align-items: center; justify-content: center; }
 #inspector .choice button:hover { border-color: transparent; }
 #inspector .choice button:focus-visible { outline: none; }
 #inspector label.check .prop-track {

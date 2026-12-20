@@ -3,14 +3,10 @@
 (function () {
   var SWAY = 12;
   var BUILTIN = {
-    classic: { style: "classic", fill: "#ee6b6b" },
-    round: { style: "round", fill: "#e87ab0" },
-    slim: { style: "slim", fill: "#b67ae8" },
+    classic: { fill: "#ee6b6b" },
+    round: { fill: "#e87ab0" },
+    slim: { fill: "#b67ae8" },
   };
-
-  function styleOK(s) {
-    return s === "classic" || s === "round" || s === "slim";
-  }
 
   function dirOK(s) {
     return s === "up" || s === "down" || s === "left" || s === "right";
@@ -26,13 +22,11 @@
     return out;
   }
 
-  function oneHeart(h, fallback) {
+  function oneHeart(h) {
     h = h || {};
-    var style = styleOK(h.style) ? h.style : (fallback || "classic");
     var fills = fillsOf(h);
-    var fill = h.fill || (fills[0]) || (BUILTIN[style] && BUILTIN[style].fill) || "#ee6b6b";
+    var fill = h.fill || (fills[0]) || "#ee6b6b";
     var out = {
-      style: style,
       fill: fill,
       stroke: h.stroke || "#111111",
       sw: h.stroke_w > 0 ? h.stroke_w : (h.sw > 0 ? h.sw : 0),
@@ -52,31 +46,24 @@
     for (i = 0; i < on.length; i++) {
       name = on[i];
       if (!BUILTIN[name]) continue;
-      pool.push(oneHeart({ style: BUILTIN[name].style, fill: BUILTIN[name].fill, stroke_w: 0 }));
+      pool.push(oneHeart({ fill: BUILTIN[name].fill, stroke_w: 0 }));
     }
     var custom = opts.hearts || [];
     for (i = 0; i < custom.length; i++) {
       h = custom[i] || {};
-      pool.push(oneHeart(h, "classic"));
+      pool.push(oneHeart(h));
     }
     if (!pool.length) pool.push(oneHeart({}));
     return pool;
   }
 
-  // Classic is a round-lobe heart. Round is plump with a short tip.
-  // Slim is tall with a long tip.
-  function geom(style) {
-    if (style === "round") {
-      return { r: 0.32, sep: 0.22, cy: -0.14, tip: 0.42, c1x: 0.10, c1y: 0.40, c2x: 0.54, c2y: 0.10 };
-    }
-    if (style === "slim") {
-      return { r: 0.22, sep: 0.18, cy: -0.22, tip: 0.58, c1x: 0.04, c1y: 0.54, c2x: 0.40, c2y: 0.18 };
-    }
+  // Classic is a round-lobe heart.
+  function geom() {
     return { r: 0.27, sep: 0.23, cy: -0.18, tip: 0.50, c1x: 0.06, c1y: 0.47, c2x: 0.50, c2y: 0.16 };
   }
 
-  function metrics(style) {
-    var g = geom(style);
+  function metrics() {
+    var g = geom();
     return { halfW: g.sep + g.r, top: -g.cy + g.r, tip: g.tip };
   }
 
@@ -105,8 +92,8 @@
     return segs;
   }
 
-  function trace(ctx, style, size) {
-    var g = geom(style);
+  function trace(ctx, size) {
+    var g = geom();
     var r = size * g.r;
     var cy = size * g.cy;
     var leftCx = -size * g.sep;
@@ -144,7 +131,7 @@
   function fillStyleOf(ctx, heart, size) {
     var fills = heart.fills;
     if (!fills || fills.length < 2) return heart.fill;
-    var m = metrics(heart.style);
+    var m = metrics();
     var x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     var dir = heart.dir || "up";
     // Up runs from the tip toward the lobes.
@@ -162,7 +149,7 @@
 
   function paintHeart(ctx, heart, size) {
     heart = oneHeart(heart);
-    trace(ctx, heart.style, size);
+    trace(ctx, size);
     ctx.fillStyle = fillStyleOf(ctx, heart, size);
     ctx.fill();
     if (heart.sw > 0) {
@@ -174,9 +161,8 @@
     }
   }
 
-  // Inspector fold and Shape picker. Same path as the rising hearts.
-  // Fit Round (widest) and Slim (tallest) in the canvas. Stroke w is slot
-  // pixels; scale it so a 22px preview is not a blob.
+  // Inspector fold. Same path as the rising hearts.
+  // Stroke w is slot pixels; scale it so a 22px preview is not a blob.
   function paint(canvas, heart, slotSize) {
     if (!canvas) return;
     var ctx = canvas.getContext("2d");
@@ -185,7 +171,7 @@
     var h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     heart = oneHeart(heart);
-    var m = metrics(heart.style);
+    var m = metrics();
     var ref = slotSize > 0 ? slotSize : 64;
     var sw = 0;
     if (heart.sw > 0) sw = Math.max(1, heart.sw * (Math.min(w, h) * 0.5) / ref);
@@ -199,7 +185,6 @@
     ctx.save();
     ctx.translate(w / 2, h / 2 + 1);
     paintHeart(ctx, {
-      style: heart.style,
       fill: heart.fill,
       fills: heart.fills,
       dir: heart.dir,
@@ -247,7 +232,7 @@
       for (k = 0; k < n; k++) {
         pick = pool[cursor % pool.length];
         cursor++;
-        m = metrics(pick.style);
+        m = metrics();
         // A heart wider than the box still starts on the bottom edge.
         margin = Math.min(size * m.halfW, Math.max(0, (w - 1) / 2));
         span = Math.max(0, w - margin * 2);
@@ -292,7 +277,7 @@
           pieces.splice(k, 1);
           continue;
         }
-        m = metrics(p.pick.style);
+        m = metrics();
         // Tip on the bottom, fade out before the top. Taller than the box still rises.
         y0 = h - Math.min(size * m.tip, h * 0.2);
         y1 = Math.min(size * m.top, h * 0.25);

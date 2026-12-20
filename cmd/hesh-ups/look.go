@@ -18,10 +18,9 @@ var lookFonts = []string{
 	"inter", "oswald", "montserrat", "rubik", "playfair", "jetbrains", "outfit",
 }
 
-// Heart is one hearts card. Style is classic, round, or slim.
-// Fill is one color. Fills is a 2–3 stop gradient; Dir is up, down, left, or right.
+// Heart is one hearts card. Fill is one color. Fills is a 2–3 stop gradient;
+// Dir is up, down, left, or right. Every heart draws as Classic.
 type Heart struct {
-	Style   string   `json:"style,omitempty"`
 	Fill    string   `json:"fill,omitempty"`
 	Fills   []string `json:"fills,omitempty"`
 	Dir     string   `json:"dir,omitempty"`
@@ -30,12 +29,11 @@ type Heart struct {
 }
 
 func defaultHeart() Heart {
-	return Heart{Style: "classic", Fill: "#ee6b6b", Stroke: "#111111", StrokeW: 0}
+	return Heart{Fill: "#ee6b6b", Stroke: "#111111", StrokeW: 0}
 }
 
 func builtinHeart(name string) Heart {
 	h := defaultHeart()
-	h.Style = name
 	switch name {
 	case "round":
 		h.Fill = "#e87ab0"
@@ -483,10 +481,6 @@ func heartsLook(l Look) Look {
 		}
 	}
 	for _, h := range l.Hearts {
-		h.Style = strings.ToLower(strings.TrimSpace(h.Style))
-		if h.Style == "" {
-			h.Style = "classic"
-		}
 		h.Fill = strings.ToLower(strings.TrimSpace(h.Fill))
 		h.Stroke = strings.ToLower(strings.TrimSpace(h.Stroke))
 		if h.Stroke == "" {
@@ -515,11 +509,6 @@ func heartsRead(l Look) Look {
 		l.Hearts = append([]Heart(nil), l.Hearts[:6]...)
 	}
 	for i, h := range l.Hearts {
-		switch h.Style {
-		case "classic", "round", "slim":
-		default:
-			h.Style = "classic"
-		}
 		if !hexColorRe.MatchString(h.Stroke) {
 			h.Stroke = "#111111"
 		}
@@ -544,7 +533,7 @@ func heartsRead(l Look) Look {
 			if len(fills) == 1 {
 				h.Fill = fills[0]
 			} else if !hexColorRe.MatchString(h.Fill) {
-				h.Fill = builtinHeart(h.Style).Fill
+				h.Fill = defaultHeart().Fill
 			}
 		}
 		if h.StrokeW < 0 {
@@ -808,11 +797,6 @@ func validHearts(l Look) (errKey, msg string) {
 		return "invalid_slot", "invalid look heart"
 	}
 	for _, h := range l.Hearts {
-		switch h.Style {
-		case "classic", "round", "slim":
-		default:
-			return "invalid_slot", "invalid look heart"
-		}
 		if !hexColorRe.MatchString(h.Stroke) {
 			return "invalid_slot", "invalid look heart"
 		}

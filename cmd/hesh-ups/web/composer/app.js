@@ -164,16 +164,8 @@
     };
   }
 
-  var HEART_STYLES = [
-    { id: "classic", label: "Classic" },
-    { id: "round", label: "Round" },
-    { id: "slim", label: "Slim" },
-  ];
+  var HEART_ON = ["classic", "round", "slim"];
   var HEART_FILL = { classic: "#ee6b6b", round: "#e87ab0", slim: "#b67ae8" };
-
-  function heartStyleOK(s) {
-    return s === "classic" || s === "round" || s === "slim";
-  }
 
   function heartDirOK(s) {
     return s === "up" || s === "down" || s === "left" || s === "right";
@@ -188,13 +180,11 @@
     return out;
   }
 
-  function oneHeart(h, fallback) {
+  function oneHeart(h) {
     h = h || {};
-    var style = heartStyleOK(h.style) ? h.style : (fallback || "classic");
     var fills = heartFills(h);
-    var fill = lookHexOK(h.fill) ? String(h.fill).toLowerCase() : (fills[0] || HEART_FILL[style] || "#ee6b6b");
+    var fill = lookHexOK(h.fill) ? String(h.fill).toLowerCase() : (fills[0] || "#ee6b6b");
     var out = {
-      style: style,
       fill: fill,
       stroke: lookHexOK(h.stroke) ? String(h.stroke).toLowerCase() : "#111111",
       stroke_w: Math.min(20, Math.max(0, +h.stroke_w || 0)),
@@ -214,12 +204,12 @@
     lk = lk || {};
     var hearts = [];
     var raw = lk.heart_on || [];
-    HEART_STYLES.forEach(function (b) {
-      if (raw.indexOf(b.id) >= 0) hearts.push(oneHeart({ style: b.id, fill: HEART_FILL[b.id], stroke: "#111111", stroke_w: 0 }));
+    HEART_ON.forEach(function (id) {
+      if (raw.indexOf(id) >= 0) hearts.push(oneHeart({ fill: HEART_FILL[id], stroke: "#111111", stroke_w: 0 }));
     });
     (lk.hearts || []).forEach(function (h) {
       if (hearts.length >= 6) return;
-      hearts.push(oneHeart(h, "classic"));
+      hearts.push(oneHeart(h));
     });
     if (!hearts.length) hearts.push(oneHeart({}));
     return {
@@ -228,14 +218,6 @@
       speed: lk.speed > 0 ? Math.min(3000, Math.max(100, lk.speed)) : 480,
       size: lk.size > 0 ? Math.min(256, Math.max(24, lk.size)) : 64,
     };
-  }
-
-  function heartLabel(style) {
-    var i;
-    for (i = 0; i < HEART_STYLES.length; i++) {
-      if (HEART_STYLES[i].id === style) return HEART_STYLES[i].label;
-    }
-    return "Classic";
   }
 
   function paintHeartCards() {
@@ -248,10 +230,6 @@
     lk.hearts.forEach(function (h, i) {
       var prev = document.querySelector('#inspector [data-heart-preview="' + i + '"]');
       if (prev) window.heshHearts.paint(prev, h, lk.size);
-      HEART_STYLES.forEach(function (b) {
-        var canv = document.querySelector('#inspector [data-heart-for="' + i + '"][data-heart-style="' + b.id + '"] canvas');
-        if (canv) window.heshHearts.paint(canv, { style: b.id, fill: h.fill, fills: h.fills, dir: h.dir, stroke: h.stroke, stroke_w: h.stroke_w }, lk.size);
-      });
     });
   }
 
@@ -1576,7 +1554,7 @@
 
   function resetHearts(s) {
     var look = s.look || {};
-    look.hearts = [{ style: "classic", fill: "#ee6b6b", stroke: "#111111", stroke_w: 0 }];
+    look.hearts = [{ fill: "#ee6b6b", stroke: "#111111", stroke_w: 0 }];
     delete look.heart_on;
     look.density = 16;
     look.speed = 480;
@@ -3604,11 +3582,6 @@
       var cards = "";
       hk.hearts.forEach(function (h, i) {
         var open = heartOpen[s.id + ":" + i] !== false;
-        var shapes = "";
-        HEART_STYLES.forEach(function (b) {
-          var on = b.id === h.style;
-          shapes += '<button type="button" data-heart-style="' + b.id + '" data-heart-for="' + i + '" aria-label="' + b.label + '" aria-pressed="' + (on ? "true" : "false") + '"><canvas class="heart-shape" width="22" height="22"></canvas></button>';
-        });
         var del = hk.hearts.length > 1
           ? '<button type="button" data-heart-del="' + i + '" aria-label="Remove heart">' + icon("x") + "</button>"
           : "";
@@ -3624,10 +3597,7 @@
         if (fills.length < 3) chips += '<button type="button" data-heart-fill-add="' + i + '" aria-label="Add color">' + icon("plus") + "</button>";
         cards += '<details class="heart-fold" data-heart-i="' + i + '"' + (open ? " open" : "") + "><summary>" +
           '<canvas class="heart-preview" data-heart-preview="' + i + '" width="22" height="22"></canvas>' +
-          '<span class="heart-name">' + heartLabel(h.style) + "</span>" +
           del + "</summary><div class=\"insp-body\">" +
-          fieldRow("Shape", '<span class="choice heart-shape-pick" role="group" aria-label="Shape">' +
-            '<input type="hidden" id="f-heart-' + i + '-style" value="' + esc(h.style) + '">' + shapes + "</span>") +
           fieldRow("Fill", '<div class="palette">' + chips + "</div>", "wrap") +
           (fills.length >= 2 ? choiceRow("f-heart-" + i + "-dir", "Direction", [
             { value: "up", label: "Up" },
@@ -3651,7 +3621,7 @@
           { value: "once", label: "once" },
           { value: "loop", label: "loop" },
         ], s.playback || "once") +
-        '<p class="muted">They rise from the bottom of the box and fade out before the top. Each heart has a shape and a fill. Fill is one color, or two or three colors in a gradient. Density is hearts in one shot, or hearts per second while it stays up.</p>', true);
+        '<p class="muted">They rise from the bottom of the box and fade out before the top. Fill is one color, or two or three colors in a gradient. Density is hearts in one shot, or hearts per second while it stays up.</p>', true);
     }
     if (kind === "emote") {
       var ek = emoteLook(s.look);
@@ -3850,7 +3820,6 @@
         var nHeart = document.querySelectorAll("#inspector [data-heart-i]").length;
         for (var hi = 0; hi < nHeart; hi++) {
           var stroke = val("f-heart-" + hi + "-stroke", "");
-          var style = val("f-heart-" + hi + "-style", "");
           var prevH = hk.hearts[hi] || {};
           var fills = [];
           for (var fi = 0; fi < 3; fi++) {
@@ -3860,7 +3829,6 @@
           }
           if (!fills.length) fills = heartFillList(prevH);
           cards.push(oneHeart({
-            style: heartStyleOK(style) ? style : (prevH.style || "classic"),
             fill: fills[0],
             fills: fills.length >= 2 ? fills : [],
             dir: val("f-heart-" + hi + "-dir", prevH.dir || "up"),
@@ -4014,23 +3982,6 @@
       s.look.colors = kept;
       paintInspector();
       withForm(s, function (trimmed) { return persist(s, trimmed); }).catch(function () {});
-      return;
-    }
-    if (btn && btn.getAttribute("data-heart-style")) {
-      var styleAt = btn.getAttribute("data-heart-for");
-      var styleId = "f-heart-" + styleAt + "-style";
-      var styleEl = document.getElementById(styleId);
-      if (styleEl) styleEl.value = btn.getAttribute("data-heart-style");
-      var group = btn.closest(".heart-shape-pick");
-      if (group) {
-        group.querySelectorAll("[data-heart-style]").forEach(function (b) {
-          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-        });
-      }
-      var nameEl = document.querySelector('#inspector [data-heart-i="' + styleAt + '"] .heart-name');
-      if (nameEl) nameEl.textContent = heartLabel(btn.getAttribute("data-heart-style"));
-      paintHeartCards();
-      withForm(s, function (picked) { return persist(s, picked); }).catch(function () {});
       return;
     }
     if (btn && btn.getAttribute("data-heart-del") != null) {
