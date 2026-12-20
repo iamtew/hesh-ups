@@ -2260,7 +2260,7 @@ func TestWashSlot(t *testing.T) {
 }
 
 func TestHeartsSlot(t *testing.T) {
-	_, ts := testSrv(t)
+	s, ts := testSrv(t)
 	res, b := doJSON(t, "PUT", ts+"/api/slots/rise", map[string]any{
 		"id": "rise", "label": "Rise", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
 		"media_kind": "hearts", "playback": "once", "enabled": true,
@@ -2352,6 +2352,26 @@ func TestHeartsSlot(t *testing.T) {
 	})
 	if res.StatusCode != 400 || !strings.Contains(string(b), "heart") {
 		t.Fatal("fourth fill", res.StatusCode, string(b))
+	}
+	oldLook := `{"heart_on":["slim","round"],"hearts":[{"fill":"#ee6b6b","stroke":"#111111","stroke_w":0}],"density":16,"speed":480,"size":64}`
+	if _, err := s.db.Exec(`UPDATE slots SET look=? WHERE id=?`, oldLook, "rise"); err != nil {
+		t.Fatal(err)
+	}
+	var st struct {
+		Slots []Slot `json:"slots"`
+	}
+	getJSON(t, ts, "/api/state", &st)
+	var rise Slot
+	for _, sl := range st.Slots {
+		if sl.ID == "rise" {
+			rise = sl
+		}
+	}
+	if len(rise.Look.HeartOn) != 0 || len(rise.Look.Hearts) != 3 ||
+		rise.Look.Hearts[0].Style != "round" || rise.Look.Hearts[0].Fill != "#e87ab0" ||
+		rise.Look.Hearts[1].Style != "slim" || rise.Look.Hearts[1].Fill != "#b67ae8" ||
+		rise.Look.Hearts[2].Style != "classic" || rise.Look.Hearts[2].Fill != "#ee6b6b" {
+		t.Fatal("old hearts on read", rise.Look)
 	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
 		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,

@@ -345,6 +345,9 @@ func scanPlaced(sc interface{ Scan(...any) error }) (Slot, error) {
 	if sl.MediaKind == "smoke" {
 		sl.Look = smokeLook(sl.Look)
 	}
+	if sl.MediaKind == "hearts" {
+		sl.Look = heartsLook(sl.Look)
+	}
 	return sl, nil
 }
 

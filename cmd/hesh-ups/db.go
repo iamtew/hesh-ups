@@ -533,6 +533,9 @@ func scanSlot(rows interface {
 	if sl.MediaKind == "smoke" {
 		sl.Look = smokeLook(sl.Look)
 	}
+	if sl.MediaKind == "hearts" {
+		sl.Look = heartsLook(sl.Look)
+	}
 	return sl, nil
 }
 
