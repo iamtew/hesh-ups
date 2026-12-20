@@ -2515,7 +2515,8 @@ func TestHeartsSlot(t *testing.T) {
 	if strings.Contains(strings.ToLower(heartsJS), "pixi") {
 		t.Fatal("hearts loads pixi")
 	}
-	if !strings.Contains(heartsJS, "round-lobe") || !strings.Contains(heartsJS, "arcCubics") {
+	if !strings.Contains(heartsJS, "round-lobe") || !strings.Contains(heartsJS, "arcCubics") ||
+		!strings.Contains(heartsJS, "plump") || !strings.Contains(heartsJS, "long tip") {
 		t.Fatal("heart path")
 	}
 	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "hearts"`) {
