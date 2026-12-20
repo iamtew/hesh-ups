@@ -3201,6 +3201,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "insp-reset") || !strings.Contains(comp, `data-reset`) || !strings.Contains(comp, `icon("refresh")`) {
 		t.Fatal("Look Color Motion summaries have Reset")
 	}
+	if !strings.Contains(comp, "function sliderDefault(") || !strings.Contains(comp, `closest("label.slider")`) || !strings.Contains(comp, `inspector.addEventListener("dblclick"`) {
+		t.Fatal("double-click a slider track Resets that knob")
+	}
 	if !strings.Contains(html, "/shared/vendor/iro/iro.min.js") {
 		t.Fatal("composer must vendor iro.js for Look fill/stroke")
 	}

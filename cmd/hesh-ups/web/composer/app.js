@@ -1606,6 +1606,36 @@
     });
   }
 
+  // Shown default for one inspector slider. Kind picks density, size, and speed.
+  function sliderDefault(id, s) {
+    var kind = s && s.media_kind;
+    if (id === "f-opacity" || id === "f-vol") return 100;
+    if (id === "f-font-size") return 24;
+    if (id === "f-stroke-w") return 3;
+    if (id === "f-motion-ms") return 200;
+    if (id === "f-spread") return 50;
+    if (id === "f-aim") return 270;
+    if (id === "f-width") return 60;
+    if (id === "f-turbulence") return 30;
+    if (id === "f-lifetime") return 4;
+    if (/^f-heart-\d+-sw$/.test(id)) return 0;
+    if (id === "f-density") {
+      if (kind === "smoke") return 24;
+      if (kind === "hearts" || kind === "emote") return 16;
+      return 80;
+    }
+    if (id === "f-speed") {
+      if (kind === "hearts" || kind === "emote") return 480;
+      return 900;
+    }
+    if (id === "f-size") {
+      if (kind === "smoke") return "1.00";
+      if (kind === "hearts" || kind === "emote") return 64;
+      return 10;
+    }
+    return null;
+  }
+
   function persist(old, body) {
     var from = old.id;
     if (body.id !== from) forgetHistory();
@@ -4256,6 +4286,21 @@
     else if (sec === "hearts") resetHearts(s);
     else if (sec === "emote") resetEmote(s);
   }, true);
+  // Double-click the track Resets that knob. The number still selects its digits.
+  inspector.addEventListener("dblclick", function (e) {
+    var row = e.target.closest && e.target.closest("label.slider");
+    if (!row || (e.target.type === "number")) return;
+    var num = row.querySelector('input[type="number"]');
+    var s = slotById(sel);
+    if (!num || !s) return;
+    var def = sliderDefault(num.id, s);
+    if (def == null) return;
+    e.preventDefault();
+    num.value = def;
+    syncSlider(num);
+    applyInspectorPreview();
+    num.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   inspector.addEventListener("toggle", function (e) {
     var el = e.target;
     if (el.classList && el.classList.contains("heart-fold")) {
