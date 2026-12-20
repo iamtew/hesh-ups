@@ -48,7 +48,7 @@
     var pool = [];
     var on = opts.heartOn || [];
     var i, name, h;
-    // Old slots still send heart_on until the next save.
+    // Read migrates heart_on into hearts. Overlay still accepts an old payload.
     for (i = 0; i < on.length; i++) {
       name = on[i];
       if (!BUILTIN[name]) continue;
