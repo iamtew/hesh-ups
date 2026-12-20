@@ -2433,6 +2433,9 @@ func TestHeartsSlot(t *testing.T) {
 	if mot < 0 || play < mot || !strings.Contains(js[mot:play], `kind === "hearts"`) {
 		t.Fatal("hearts motion has Play")
 	}
+	if !strings.Contains(js[mot:play], "when the hearts are gone") {
+		t.Fatal("hearts motion copy")
+	}
 	ov := mustRead(t, "web/overlay/app.js")
 	hm := strings.Index(ov, "function mountHearts(")
 	flat := strings.Index(ov, "function flatMedia(")

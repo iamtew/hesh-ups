@@ -3676,6 +3676,8 @@
         ? dur +
           '<p class="muted">' + (kind === "emote"
             ? "Blank and once ends when the pictures are gone. Linger keeps that shot until Stop. A number keeps spraying that many milliseconds, then clears. Loop stays until Stop."
+            : kind === "hearts"
+            ? "Blank and once is one shot that ends when the hearts are gone. A number keeps rising that many milliseconds. Loop stays until Stop."
             : "Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.") + "</p>"
         : kind === "wash"
         ? dur +
