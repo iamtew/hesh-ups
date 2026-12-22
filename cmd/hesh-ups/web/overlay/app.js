@@ -89,7 +89,6 @@
   }
   var previewOn = false;
   var previewBgReady = false;
-  var previewBgFromConfig = false;
   detectOBS().then(function (r) {
     if (r.uaOBS || r.score >= 5) return;
     previewOn = true;
@@ -108,11 +107,6 @@
     previewBgReady = true;
     paintPreviewIfReady();
   }
-  fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
-    if (!previewBgFromConfig) applyPreviewBg(kv.overlay_preview_bg);
-  }).catch(function () {
-    if (!previewBgReady) applyPreviewBg("studio_navy");
-  });
 
   function unlockAudio() {
     audioUnlocked = true;
@@ -164,7 +158,6 @@
       }
       if (msg.type === "pong") return;
       if (msg.type === "config") {
-        previewBgFromConfig = true;
         applyPreviewBg(msg.overlay_preview_bg);
         slots = {};
         (msg.slots || []).forEach(function (s) {

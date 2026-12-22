@@ -2975,8 +2975,11 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(js, "overlay_preview_bg") || !strings.Contains(js, "data-preview-bg") {
 		t.Fatal("overlay applies overlay_preview_bg on config")
 	}
-	if !strings.Contains(js, "previewBgReady") || !strings.Contains(js, `/api/settings`) {
+	if !strings.Contains(js, "previewBgReady") {
 		t.Fatal("preview waits for the saved fill")
+	}
+	if strings.Contains(js, `/api/settings`) {
+		t.Fatal("overlay must not read /api/settings")
 	}
 	if !strings.Contains(js, "function detectOBS") || !strings.Contains(js, "score >= 5") {
 		t.Fatal("overlay must detect OBS with the eight-signal gate")
