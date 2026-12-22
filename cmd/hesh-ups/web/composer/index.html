@@ -428,6 +428,22 @@
           </div>
         </aside>
       </div>
+      <div id="plot-bar">
+        <span id="plot-size"></span>
+        <span id="plot-ptr"></span>
+        <span class="plot-zoom">
+          <button type="button" id="zoom-out" aria-label="Zoom out">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-minus"></use></svg>
+          </button>
+          <span id="plot-zoom"></span>
+          <button type="button" id="zoom-in" aria-label="Zoom in">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-plus"></use></svg>
+          </button>
+          <button type="button" id="plot-fit" aria-label="Fit">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#tabler-aspect-ratio"></use></svg>
+          </button>
+        </span>
+      </div>
     </div>
     <div id="add-overlay" class="blur-overlay" hidden>
       <div id="add-panel" role="dialog" aria-modal="true" aria-labelledby="add-title">

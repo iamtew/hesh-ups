@@ -3061,8 +3061,29 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	comp := mustRead(t, "web/composer/app.js")
 	html := mustRead(t, "web/composer/index.html")
+	composerCSS := mustRead(t, "web/composer/style.css")
 	if strings.Contains(comp, "stage.style.transform") || strings.Contains(comp, "stage.style.zoom") {
 		t.Fatal("zoom the plot fill, not the stage")
+	}
+	if !strings.Contains(html, `id="plot-bar"`) || !strings.Contains(html, `aria-label="Zoom out"`) || !strings.Contains(html, `aria-label="Zoom in"`) || !strings.Contains(html, `aria-label="Fit"`) || !strings.Contains(html, `id="plot-size"`) || !strings.Contains(html, `id="plot-ptr"`) {
+		t.Fatal("composer bottom bar needs Zoom out, Zoom in, Fit, canvas size, and pointer readout")
+	}
+	barAt := strings.Index(html, `id="plot-bar"`)
+	if barAt < 0 || strings.Contains(html[barAt:], `type="range"`) {
+		t.Fatal("plot zoom has no slider")
+	}
+	if !strings.Contains(html, `icons.svg#tabler-minus`) || !strings.Contains(html, `icons.svg#tabler-aspect-ratio`) {
+		t.Fatal("Zoom out and Fit use Tabler glyphs")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-minus"`) || !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-aspect-ratio"`) {
+		t.Fatal("composer sprite needs minus and Fit")
+	}
+	wrapCSS := composerCSS[strings.Index(composerCSS, "#stage-wrap {"):]
+	if i := strings.Index(wrapCSS, "}"); i >= 0 {
+		wrapCSS = wrapCSS[:i]
+	}
+	if !strings.Contains(wrapCSS, "overflow: hidden") {
+		t.Fatal("stage-wrap clips the plot pane")
 	}
 	if strings.Contains(comp, "fill.style.transform") {
 		t.Fatal("canvas transform scale blanks video")
@@ -3084,7 +3105,6 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, "s.id !== sel") {
 		t.Fatal("plot handles belong to the selection, not an unselected corner")
 	}
-	composerCSS := mustRead(t, "web/composer/style.css")
 	if !strings.Contains(html, `id="hover-ring"`) || !strings.Contains(comp, "function paintHover") || !strings.Contains(comp, `list.addEventListener("pointerover"`) || !strings.Contains(composerCSS, "#hover-ring") {
 		t.Fatal("plot hover marks the still-click slot in accent on top of the stack")
 	}

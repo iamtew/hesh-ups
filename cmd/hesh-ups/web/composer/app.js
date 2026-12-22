@@ -49,7 +49,21 @@
   var layerDragMoved = false;
   var gridReady = false;
   var stage = document.getElementById("stage");
+  var stageWrap = document.getElementById("stage-wrap");
   var boxes = document.getElementById("boxes");
+  var plotFit = true;
+  var plotZoom = 1;
+  var plotLeft = 0;
+  var plotTop = 0;
+  var plotCanvasW = 0;
+  var plotCanvasH = 0;
+  var spaceHeld = false;
+  var plotOver = false;
+  var plotPan = null;
+  var ZOOM_MIN = 0.05;
+  var ZOOM_MAX = 8;
+  var ZOOM_STEP = 1.25;
+  var PAN_KEEP = 48;
   var grid = document.getElementById("grid");
   var list = document.getElementById("layer-list");
   var inspector = document.getElementById("inspector");
@@ -892,6 +906,102 @@
       x: r.width > 0 ? state.canvas.w / r.width : 1,
       y: r.height > 0 ? state.canvas.h / r.height : 1,
     };
+  }
+
+  // Fit is the canvas letterboxed in the pane. 100% is one canvas pixel per CSS pixel.
+  function fitZoom() {
+    var ww = stageWrap.clientWidth;
+    var hh = stageWrap.clientHeight;
+    var cw = state.canvas.w || 1;
+    var ch = state.canvas.h || 1;
+    if (ww <= 0 || hh <= 0) return 1;
+    var z = Math.min(ww / cw, hh / ch) * 0.9;
+    if (!isFinite(z) || z <= 0) z = 1;
+    return z;
+  }
+
+  function clampPan(sw, sh, ww, hh) {
+    plotLeft = Math.min(ww - PAN_KEEP, Math.max(PAN_KEEP - sw, plotLeft));
+    plotTop = Math.min(hh - PAN_KEEP, Math.max(PAN_KEEP - sh, plotTop));
+  }
+
+  function paintPlotBar() {
+    var size = document.getElementById("plot-size");
+    if (size) size.textContent = state.canvas.w + "×" + state.canvas.h;
+    var pct = document.getElementById("plot-zoom");
+    if (pct) pct.textContent = Math.round(plotZoom * 100) + "%";
+    var zout = document.getElementById("zoom-out");
+    var zin = document.getElementById("zoom-in");
+    if (zout) zout.disabled = plotZoom <= ZOOM_MIN + 1e-6;
+    if (zin) zin.disabled = plotZoom >= ZOOM_MAX - 1e-6;
+  }
+
+  function paintPlotCursor() {
+    stageWrap.classList.toggle("space-pan", spaceHeld && plotOver && !plotPan);
+    stageWrap.classList.toggle("panning", !!plotPan);
+  }
+
+  function paintPlotPtr(ev) {
+    var el = document.getElementById("plot-ptr");
+    if (!el) return;
+    if (!ev) {
+      el.textContent = "";
+      return;
+    }
+    var p = pointerToCanvas(ev);
+    el.textContent = Math.round(p.x) + ", " + Math.round(p.y);
+  }
+
+  // Size #stage from the zoom. Pan by offset. No transform or zoom on #stage.
+  function layoutPlot() {
+    if (!stageWrap) return;
+    if (plotFit) plotZoom = fitZoom();
+    else {
+      if (plotZoom < ZOOM_MIN) plotZoom = ZOOM_MIN;
+      if (plotZoom > ZOOM_MAX) plotZoom = ZOOM_MAX;
+    }
+    var sw = Math.max(1, Math.round(state.canvas.w * plotZoom));
+    var sh = Math.max(1, Math.round(state.canvas.h * plotZoom));
+    stage.style.width = sw + "px";
+    stage.style.height = sh + "px";
+    var ww = stageWrap.clientWidth;
+    var hh = stageWrap.clientHeight;
+    if (plotFit) {
+      plotLeft = (ww - sw) / 2;
+      plotTop = (hh - sh) / 2;
+    } else {
+      clampPan(sw, sh, ww, hh);
+    }
+    stage.style.left = Math.round(plotLeft) + "px";
+    stage.style.top = Math.round(plotTop) + "px";
+    stageWrap.classList.toggle("is-fit", plotFit);
+    paintPlotBar();
+    fitFills();
+  }
+
+  function zoomAt(next, clientX, clientY) {
+    if (next < ZOOM_MIN) next = ZOOM_MIN;
+    if (next > ZOOM_MAX) next = ZOOM_MAX;
+    if (!isFinite(next) || next <= 0) return;
+    var wrap = stageWrap.getBoundingClientRect();
+    var r = stage.getBoundingClientRect();
+    var z0 = plotZoom || 1;
+    var cx = (clientX - r.left) / z0;
+    var cy = (clientY - r.top) / z0;
+    plotFit = false;
+    plotZoom = next;
+    plotLeft = clientX - wrap.left - cx * plotZoom;
+    plotTop = clientY - wrap.top - cy * plotZoom;
+    layoutPlot();
+  }
+
+  function stepZoom(dir, clientX, clientY) {
+    zoomAt(plotZoom * (dir > 0 ? ZOOM_STEP : 1 / ZOOM_STEP), clientX, clientY);
+  }
+
+  function plotCenter() {
+    var wrap = stageWrap.getBoundingClientRect();
+    return { x: wrap.left + wrap.width / 2, y: wrap.top + wrap.height / 2 };
   }
 
   function cw(dx, dy, deg) {
@@ -2975,6 +3085,12 @@
     hint.hidden = state.slots.length > 0;
     stage.style.setProperty("--canvas-w", String(state.canvas.w));
     stage.style.setProperty("--canvas-h", String(state.canvas.h));
+    if (state.canvas.w !== plotCanvasW || state.canvas.h !== plotCanvasH) {
+      plotFit = true;
+      plotCanvasW = state.canvas.w;
+      plotCanvasH = state.canvas.h;
+    }
+    layoutPlot();
     paintGrid();
     function layerRow(s) {
       var li = document.createElement("li");
@@ -5065,6 +5181,18 @@
   document.getElementById("btn1080").addEventListener("click", function () {
     fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1920", canvas_h: "1080", overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
   });
+  document.getElementById("zoom-out").addEventListener("click", function () {
+    var c = plotCenter();
+    stepZoom(-1, c.x, c.y);
+  });
+  document.getElementById("zoom-in").addEventListener("click", function () {
+    var c = plotCenter();
+    stepZoom(1, c.x, c.y);
+  });
+  document.getElementById("plot-fit").addEventListener("click", function () {
+    plotFit = true;
+    layoutPlot();
+  });
   ["grid-thirds", "grid-fifths", "grid-center", "grid-safe", "snap"].forEach(function (id) {
     document.getElementById(id).addEventListener("change", function () {
       var g = [];
@@ -5238,6 +5366,9 @@
     "grid-safe": { name: "safe", key: "", text: "Grid lines on the plot only." },
     "snap": { name: "Snap", key: "", text: "Locks edges and centers to the grid and other slots." },
     "hints": { name: "Hints", key: "", text: "Shows names, keys, and what each control does." },
+    "zoom-out": { name: "Zoom out", key: "", text: "Steps the plot out. Space and the wheel do the same." },
+    "zoom-in": { name: "Zoom in", key: "", text: "Steps the plot in. Space and the wheel do the same." },
+    "plot-fit": { name: "Fit", key: "", text: "Fits the canvas in the pane and recenters." },
     "stop-all": { name: "Stop all", key: "", text: "Takes every slot off stream." },
     "obs-pill": { name: "OBS pill", key: "", text: "Opens Settings on OBS." },
     "btn-triggers": { name: "Triggers", key: "", text: "Opens that window." },
@@ -5601,6 +5732,7 @@
   var plotUpAt = 0;
   boxes.addEventListener("pointerdown", function (ev) {
     if (ev.button) return;
+    if (spaceHeld) return;
     if (rename) {
       var p0 = pointerToCanvas(ev);
       var hit = frontSlotAt(p0.x, p0.y);
@@ -5849,8 +5981,81 @@
 
   if (window.ResizeObserver) {
     new ResizeObserver(fitFills).observe(stage);
+    new ResizeObserver(layoutPlot).observe(stageWrap);
   }
-  window.addEventListener("resize", fitFills);
+  window.addEventListener("resize", layoutPlot);
+  layoutPlot();
+
+  function spacePanOk(e) {
+    if (typingTarget(e) || deskDialogOpen() || rename) return false;
+    if (!slotMenu.hidden) return false;
+    return true;
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== " " || e.repeat || !spacePanOk(e)) return;
+    spaceHeld = true;
+    paintPlotCursor();
+    if (plotOver) e.preventDefault();
+  });
+  document.addEventListener("keyup", function (e) {
+    if (e.key !== " ") return;
+    spaceHeld = false;
+    if (plotPan) {
+      plotPan = null;
+      paintPlotCursor();
+    } else {
+      paintPlotCursor();
+    }
+  });
+  window.addEventListener("blur", function () {
+    spaceHeld = false;
+    plotPan = null;
+    paintPlotCursor();
+  });
+  stageWrap.addEventListener("pointerenter", function () {
+    plotOver = true;
+    paintPlotCursor();
+  });
+  stageWrap.addEventListener("pointerleave", function () {
+    plotOver = false;
+    paintPlotPtr(null);
+    paintPlotCursor();
+  });
+  stageWrap.addEventListener("pointermove", function (ev) {
+    paintPlotPtr(ev);
+    if (!plotPan) return;
+    plotLeft = plotPan.left + (ev.clientX - plotPan.x);
+    plotTop = plotPan.top + (ev.clientY - plotPan.y);
+    layoutPlot();
+  });
+  stageWrap.addEventListener("pointerdown", function (ev) {
+    if (!spaceHeld || ev.button) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    plotFit = false;
+    plotPan = { x: ev.clientX, y: ev.clientY, left: plotLeft, top: plotTop };
+    paintPlotCursor();
+    stageWrap.setPointerCapture(ev.pointerId);
+  }, true);
+  stageWrap.addEventListener("pointerup", function () {
+    if (!plotPan) return;
+    plotPan = null;
+    paintPlotCursor();
+  });
+  stageWrap.addEventListener("pointercancel", function () {
+    plotPan = null;
+    paintPlotCursor();
+  });
+  stageWrap.addEventListener("wheel", function (ev) {
+    if (!spaceHeld) return;
+    ev.preventDefault();
+    if (ev.deltaY === 0) return;
+    stepZoom(ev.deltaY < 0 ? 1 : -1, ev.clientX, ev.clientY);
+  }, { passive: false });
+  stageWrap.addEventListener("contextmenu", function (e) {
+    if (stage.contains(e.target) || e.target === stage) return;
+    onPlotMenu(e);
+  });
 
   window.heshStatus = setStatus;
   window.heshApplyGrid = function (flags, snap) {

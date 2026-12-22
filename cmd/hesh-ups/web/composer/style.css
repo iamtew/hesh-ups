@@ -595,20 +595,33 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
 #text-save { color: var(--accent); border-color: var(--accent); }
 #inspector button { display: inline-flex; align-items: center; gap: 6px; margin: 4px 4px 0 0; padding: 6px 10px; }
 .muted { color: var(--muted); }
-#stage-wrap { flex: 1; min-width: 0; background: #1a1a1a; display: flex; align-items: center; justify-content: center; position: relative; }
+#stage-wrap { flex: 1; min-width: 0; background: #1a1a1a; position: relative; overflow: hidden; }
+#stage-wrap.space-pan, #stage-wrap.space-pan * { cursor: grab; }
+#stage-wrap.panning, #stage-wrap.panning * { cursor: grabbing; }
 #stage {
-  position: relative;
+  position: absolute;
   container-type: size;
   --canvas-w: 1920;
   --canvas-h: 1080;
   --plot-name-size: 10px;
-  width: min(100%, calc((100vh - 80px) * var(--canvas-w) / var(--canvas-h)));
   aspect-ratio: var(--canvas-w) / var(--canvas-h);
-  max-height: 90%;
   background: #111;
   border-radius: var(--r);
   box-shadow: 0 0 0 1px var(--line);
 }
+#stage-wrap.is-fit #stage { overflow: hidden; }
+#stage-wrap:not(.is-fit) #stage { overflow: visible; }
+#plot-bar {
+  display: flex; align-items: center; gap: 12px;
+  flex: none; padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px; color: var(--muted);
+}
+#plot-bar .plot-zoom { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+#plot-bar button { width: auto; min-width: 28px; min-height: 28px; padding: 4px; }
+#plot-bar button:disabled { opacity: 0.4; cursor: default; }
+#plot-zoom { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; color: var(--text); }
+#plot-ptr { min-width: 6em; font-variant-numeric: tabular-nums; }
 #stage[data-bg="studio_navy"] {
   background: radial-gradient(ellipse at 50% 42%, #243044 0%, #121820 70%, #0e141c 100%);
 }
@@ -623,6 +636,7 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
   background-size: 16px 16px;
 }
 #grid, #boxes, #fx-layer { position: absolute; inset: 0; }
+#boxes { overflow: visible; }
 #fx-layer { pointer-events: none; overflow: hidden; }
 #fx-layer .emote-piece { position: absolute; pointer-events: none; object-fit: contain; }
 #grid { pointer-events: none; }
