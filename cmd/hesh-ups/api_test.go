@@ -1276,6 +1276,79 @@ func TestPlotNameSize(t *testing.T) {
 	}
 }
 
+func TestCanvasOverlayPreviewBg(t *testing.T) {
+	_, ts := testSrv(t)
+	var kv map[string]string
+	res := getJSON(t, ts, "/api/settings", &kv)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode)
+	}
+	if kv["composer_canvas_bg"] != "black" || kv["overlay_preview_bg"] != "studio_navy" {
+		t.Fatal(kv["composer_canvas_bg"], kv["overlay_preview_bg"])
+	}
+	for _, v := range []string{"black", "studio_navy", "checkerboard_big", "checkerboard_small"} {
+		doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_canvas_bg": v, "overlay_preview_bg": v})
+		getJSON(t, ts, "/api/settings", &kv)
+		if kv["composer_canvas_bg"] != v || kv["overlay_preview_bg"] != v {
+			t.Fatal(v, kv["composer_canvas_bg"], kv["overlay_preview_bg"])
+		}
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "keep", "composer_canvas_bg": "nope", "overlay_preview_bg": "nope"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_canvas_bg"] != "black" || kv["overlay_preview_bg"] != "studio_navy" || kv["token"] != "keep" {
+		t.Fatal(kv["composer_canvas_bg"], kv["overlay_preview_bg"], kv["token"])
+	}
+	html := mustRead(t, "web/composer/index.html")
+	solo := strings.Index(html, "Solo audio")
+	canvas := strings.Index(html, "Canvas background")
+	preview := strings.Index(html, "Overlay preview background")
+	if solo < 0 || canvas < solo || preview < canvas {
+		t.Fatal("Canvas background and Overlay preview background must follow Solo audio")
+	}
+	for _, word := range []string{"Black", "Studio navy", "Checkerboard big", "Checkerboard small"} {
+		if !strings.Contains(html, ">"+word+"<") {
+			t.Fatal(word)
+		}
+	}
+	if !strings.Contains(html, `id="composer-canvas-bg"`) || !strings.Contains(html, `id="overlay-preview-bg"`) {
+		t.Fatal("composer background selects")
+	}
+	trig := mustRead(t, "web/triggers/index.html")
+	if strings.Contains(trig, "Canvas background") || strings.Contains(trig, "Overlay preview background") || strings.Contains(trig, "composer-canvas-bg") || strings.Contains(trig, "overlay-preview-bg") {
+		t.Fatal("triggers settings must not have canvas or Overlay preview background")
+	}
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, `getElementById("composer-canvas-bg")`) || !strings.Contains(menu, "composer_canvas_bg") {
+		t.Fatal("canvas background payload is composer-only")
+	}
+	if !strings.Contains(menu, `getElementById("overlay-preview-bg")`) || !strings.Contains(menu, "overlay_preview_bg") {
+		t.Fatal("overlay preview background payload is composer-only")
+	}
+	css := mustRead(t, "web/composer/style.css")
+	if !strings.Contains(css, `#stage[data-bg="studio_navy"]`) || !strings.Contains(css, `#stage[data-bg="checkerboard_big"]`) || !strings.Contains(css, `#stage[data-bg="checkerboard_small"]`) {
+		t.Fatal("composer stage paints the saved canvas background")
+	}
+	wrap := css[strings.Index(css, "#stage-wrap"):]
+	wrap = wrap[:strings.Index(wrap, "}")]
+	if !strings.Contains(wrap, "background: #1a1a1a") || strings.Contains(wrap, "data-bg") {
+		t.Fatal("stage-wrap stays the letterbox")
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, "heshApplyCanvasBg") || !strings.Contains(js, `setAttribute("data-bg"`) {
+		t.Fatal("composer paints #stage from composer_canvas_bg")
+	}
+	c := wsDial(t, ts)
+	cfg := readType(t, c, "config", 2*time.Second)
+	if cfg["overlay_preview_bg"] != "studio_navy" {
+		t.Fatal(cfg["overlay_preview_bg"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"overlay_preview_bg": "checkerboard_big"})
+	cfg = readType(t, c, "config", 2*time.Second)
+	if cfg["overlay_preview_bg"] != "checkerboard_big" {
+		t.Fatal(cfg["overlay_preview_bg"])
+	}
+}
+
 func TestQuitHook(t *testing.T) {
 	s, ts := testSrv(t)
 	n := 0
@@ -2869,8 +2942,18 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if idxPrev < 0 || !strings.Contains(css[idxPrev:], "radial-gradient") {
 		t.Fatal("studio navy only under html.is-preview body")
 	}
-	if strings.Contains(css[idxPrev:], "!important") {
+	prev := css[idxPrev:]
+	if !strings.Contains(prev, `data-preview-bg="black"`) || !strings.Contains(prev, "background: #111") {
+		t.Fatal("black preview fill under html.is-preview")
+	}
+	if !strings.Contains(prev, `data-preview-bg="checkerboard_big"`) || !strings.Contains(prev, `data-preview-bg="checkerboard_small"`) || !strings.Contains(prev, "repeating-conic-gradient") {
+		t.Fatal("checkerboard preview fills under html.is-preview")
+	}
+	if strings.Contains(prev, "!important") {
 		t.Fatal("preview paint must not beat OBS transparent CSS")
+	}
+	if !strings.Contains(js, "overlay_preview_bg") || !strings.Contains(js, "data-preview-bg") {
+		t.Fatal("overlay applies overlay_preview_bg on config")
 	}
 	if !strings.Contains(js, "function detectOBS") || !strings.Contains(js, "score >= 5") {
 		t.Fatal("overlay must detect OBS with the eight-signal gate")

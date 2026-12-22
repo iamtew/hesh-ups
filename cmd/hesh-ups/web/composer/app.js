@@ -5869,6 +5869,10 @@
     if (n > 24) n = 24;
     stage.style.setProperty("--plot-name-size", n + "px");
   };
+  window.heshApplyCanvasBg = function (v) {
+    if (v !== "studio_navy" && v !== "checkerboard_big" && v !== "checkerboard_small") v = "black";
+    stage.setAttribute("data-bg", v);
+  };
   window.heshReload = function () { return load(); };
   fetch("/api/themes").then(function (r) {
     if (!r.ok) throw new Error("themes");

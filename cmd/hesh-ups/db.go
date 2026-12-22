@@ -31,6 +31,8 @@ var defaultSettings = map[string]string{
 	"composer_snap":      "1",
 	"composer_name_size": "10",
 	"solo_audio":         "0",
+	"composer_canvas_bg": "black",
+	"overlay_preview_bg": "studio_navy",
 	"autostart":          "0",
 	"open_composer":      "1",
 	"open_triggers":      "0",

@@ -609,6 +609,19 @@ label.layer-find { display: flex; flex-direction: column; gap: 2px; margin: 0; p
   border-radius: var(--r);
   box-shadow: 0 0 0 1px var(--line);
 }
+#stage[data-bg="studio_navy"] {
+  background: radial-gradient(ellipse at 50% 42%, #243044 0%, #121820 70%, #0e141c 100%);
+}
+#stage[data-bg="checkerboard_big"] {
+  background-color: #1a1a1a;
+  background-image: repeating-conic-gradient(#2c2c2c 0 25%, #1a1a1a 0 50%);
+  background-size: 32px 32px;
+}
+#stage[data-bg="checkerboard_small"] {
+  background-color: #1a1a1a;
+  background-image: repeating-conic-gradient(#2c2c2c 0 25%, #1a1a1a 0 50%);
+  background-size: 16px 16px;
+}
 #grid, #boxes, #fx-layer { position: absolute; inset: 0; }
 #fx-layer { pointer-events: none; overflow: hidden; }
 #fx-layer .emote-piece { position: absolute; pointer-events: none; object-fit: contain; }

@@ -92,6 +92,12 @@
     document.documentElement.classList.add("is-preview");
   });
 
+  // Preview fill only. CSS keeps it under html.is-preview so OBS stays transparent.
+  function applyPreviewBg(v) {
+    if (v !== "black" && v !== "checkerboard_big" && v !== "checkerboard_small") v = "studio_navy";
+    document.documentElement.setAttribute("data-preview-bg", v);
+  }
+
   function unlockAudio() {
     audioUnlocked = true;
     pendingSound.forEach(function (el) {
@@ -142,6 +148,7 @@
       }
       if (msg.type === "pong") return;
       if (msg.type === "config") {
+        applyPreviewBg(msg.overlay_preview_bg);
         slots = {};
         (msg.slots || []).forEach(function (s) {
           slots[s.id] = s;

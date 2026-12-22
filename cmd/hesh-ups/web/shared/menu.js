@@ -702,7 +702,12 @@
     if (plotName) plotName.value = kv.composer_name_size || "10";
     var solo = document.getElementById("solo-audio");
     if (solo) solo.checked = kv.solo_audio === "1";
+    var canvasBg = document.getElementById("composer-canvas-bg");
+    if (canvasBg) canvasBg.value = kv.composer_canvas_bg || "black";
+    var overlayBg = document.getElementById("overlay-preview-bg");
+    if (overlayBg) overlayBg.value = kv.overlay_preview_bg || "studio_navy";
     if (window.heshApplyNameSize) window.heshApplyNameSize(kv.composer_name_size);
+    if (window.heshApplyCanvasBg) window.heshApplyCanvasBg(kv.composer_canvas_bg);
     var emoteChannel = document.getElementById("emote-channel");
     if (emoteChannel) {
       emoteChannel.value = kv.emote_channel || "";
@@ -756,6 +761,10 @@
     if (plotName) body.composer_name_size = plotName.value;
     var solo = document.getElementById("solo-audio");
     if (solo) body.solo_audio = solo.checked ? "1" : "0";
+    var canvasBg = document.getElementById("composer-canvas-bg");
+    if (canvasBg) body.composer_canvas_bg = canvasBg.value;
+    var overlayBg = document.getElementById("overlay-preview-bg");
+    if (overlayBg) body.overlay_preview_bg = overlayBg.value;
     return body;
   }
 
@@ -821,6 +830,10 @@
       if (window.heshApplyNameSize) {
         var nameSize = document.getElementById("plot-name-size");
         if (nameSize) window.heshApplyNameSize(nameSize.value);
+      }
+      if (window.heshApplyCanvasBg) {
+        var canvasBg = document.getElementById("composer-canvas-bg");
+        if (canvasBg) window.heshApplyCanvasBg(canvasBg.value);
       }
       settingsOverlay.hidden = true;
       if (window.heshReload) window.heshReload();

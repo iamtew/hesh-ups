@@ -1,6 +1,6 @@
 # Overlay
 
-This is the see-through page OBS shows. Tray **Overlay preview** is the same page with a dim studio backdrop so you can see the popup; OBS stays transparent. It stays empty until a slot fires. The Composer canvas is your layout, not this page.
+This is the see-through page OBS shows. Tray **Overlay preview** is the same page with **Overlay preview background** so you can see the popup; OBS stays transparent. The default is a dim studio backdrop (**Studio navy**). Composer **Settings → App** also offers **Black**, **Checkerboard big**, and **Checkerboard small**. A change shows on an already-open Overlay preview without a reload. It stays empty until a slot fires. The Composer canvas is your layout, not this page.
 
 Add **one** Browser Source. Width and height match that overlay’s canvas. A smaller canvas in Composer is the smaller source. Custom FPS 30. Browser Source Hardware Acceleration stays on (OBS Settings → Advanced). Composer can create it, or you can add it by hand. When you move a box and save, the stream updates. You do not reload the source.
 

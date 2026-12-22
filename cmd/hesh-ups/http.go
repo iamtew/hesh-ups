@@ -1213,6 +1213,15 @@ func clampPlotNameSize(v string) string {
 	return strconv.FormatInt(n, 10)
 }
 
+// Unknown canvas / Overlay preview fills write that key's default, same idea as clampPlotNameSize on "nope".
+func clampBg(key, v string) string {
+	switch strings.TrimSpace(v) {
+	case "black", "studio_navy", "checkerboard_big", "checkerboard_small":
+		return strings.TrimSpace(v)
+	}
+	return defaultSettings[key]
+}
+
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	var kv map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&kv); err != nil {
@@ -1249,6 +1258,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if k == "composer_name_size" {
 			v = clampPlotNameSize(v)
+		}
+		if k == "composer_canvas_bg" || k == "overlay_preview_bg" {
+			v = clampBg(k, v)
 		}
 		_ = s.setSetting(k, v)
 		if k == "autostart" {
@@ -1297,7 +1309,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 func (s *Server) configMsg() map[string]any {
 	ov, ok := s.firstOverlay()
 	if !ok {
-		return map[string]any{"type": "config", "canvas": map[string]int{"w": 1920, "h": 1080}, "slots": []any{}}
+		return map[string]any{"type": "config", "canvas": map[string]int{"w": 1920, "h": 1080}, "slots": []any{}, "overlay_preview_bg": s.setting("overlay_preview_bg")}
 	}
 	return s.configMsgFor(ov)
 }
@@ -1335,7 +1347,7 @@ func (s *Server) configMsgFor(ov Overlay) map[string]any {
 			sl.TextTemplate, sl.Playback, sl.DurationMS, sl.Volume, sl.Enabled, sl.ParentID, sl.Theme, sl.Look.norm(), sl.YouTube,
 		})
 	}
-	return map[string]any{"type": "config", "canvas": map[string]int{"w": cw, "h": ch}, "slots": rows}
+	return map[string]any{"type": "config", "canvas": map[string]int{"w": cw, "h": ch}, "slots": rows, "overlay_preview_bg": s.setting("overlay_preview_bg")}
 }
 
 func (s *Server) handleBrowserSource(w http.ResponseWriter, r *http.Request) {
@@ -1416,12 +1428,12 @@ func (s *Server) configFor(pin string) map[string]any {
 			if w <= 0 || h <= 0 {
 				w, h = 1920, 1080
 			}
-			return map[string]any{"type": "config", "canvas": map[string]int{"w": w, "h": h}, "slots": []any{}}
+			return map[string]any{"type": "config", "canvas": map[string]int{"w": w, "h": h}, "slots": []any{}, "overlay_preview_bg": s.setting("overlay_preview_bg")}
 		}
 	}
 	ov, ok := s.overlayForClient(pin)
 	if !ok {
-		return map[string]any{"type": "config", "canvas": map[string]int{"w": 1920, "h": 1080}, "slots": []any{}}
+		return map[string]any{"type": "config", "canvas": map[string]int{"w": 1920, "h": 1080}, "slots": []any{}, "overlay_preview_bg": s.setting("overlay_preview_bg")}
 	}
 	return s.configMsgFor(ov)
 }

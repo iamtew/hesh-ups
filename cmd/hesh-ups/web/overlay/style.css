@@ -10,6 +10,19 @@ html, body {
 html.is-preview body {
   background: radial-gradient(ellipse at 50% 42%, #243044 0%, #121820 70%, #0e141c 100%);
 }
+html.is-preview[data-preview-bg="black"] body {
+  background: #111;
+}
+html.is-preview[data-preview-bg="checkerboard_big"] body {
+  background-color: #1a1a1a;
+  background-image: repeating-conic-gradient(#2c2c2c 0 25%, #1a1a1a 0 50%);
+  background-size: 32px 32px;
+}
+html.is-preview[data-preview-bg="checkerboard_small"] body {
+  background-color: #1a1a1a;
+  background-image: repeating-conic-gradient(#2c2c2c 0 25%, #1a1a1a 0 50%);
+  background-size: 16px 16px;
+}
 
 #canvas {
   position: absolute;
