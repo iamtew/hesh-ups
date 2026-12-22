@@ -255,12 +255,10 @@
     return { x: p.x + s.x, y: p.y + s.y, w: s.w, h: s.h };
   }
 
+  // Min size stays 32×32. Position and size may hang off the canvas.
   function clampCanvas(x, y, w, h) {
-    var limW = state.canvas.w, limH = state.canvas.h;
-    w = Math.max(32, Math.min(w, limW));
-    h = Math.max(32, Math.min(h, limH));
-    x = Math.max(0, Math.min(limW - w, x));
-    y = Math.max(0, Math.min(limH - h, y));
+    w = Math.max(32, w);
+    h = Math.max(32, h);
     return { x: x, y: y, w: w, h: h };
   }
 
@@ -316,10 +314,7 @@
   }
 
   function clampPoint(x, y) {
-    return {
-      x: Math.max(0, Math.min(state.canvas.w, x)),
-      y: Math.max(0, Math.min(state.canvas.h, y)),
-    };
+    return { x: x, y: y };
   }
 
   function wedgePath(spread) {

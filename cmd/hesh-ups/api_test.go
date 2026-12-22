@@ -1526,6 +1526,33 @@ func TestTriggersPage(t *testing.T) {
 	}
 }
 
+func TestSlotOffCanvas(t *testing.T) {
+	_, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/hang", map[string]any{
+		"id": "hang", "label": "Hang", "x": -40, "y": -20, "w": 2400, "h": 1400, "z": 1,
+		"media_kind": "text", "text_template": "Hang", "playback": "once", "volume": 100, "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatalf("put off-canvas %d %s", res.StatusCode, b)
+	}
+	var st map[string]any
+	getJSON(t, ts, "/api/state", &st)
+	found := false
+	for _, raw := range st["slots"].([]any) {
+		m := raw.(map[string]any)
+		if m["id"] != "hang" {
+			continue
+		}
+		found = true
+		if m["x"] != float64(-40) || m["y"] != float64(-20) || m["w"] != float64(2400) || m["h"] != float64(1400) {
+			t.Fatalf("off-canvas box %+v", m)
+		}
+	}
+	if !found {
+		t.Fatal("hang missing")
+	}
+}
+
 func TestExclusiveKinds(t *testing.T) {
 	_, ts := testSrv(t)
 	res, _ := doJSON(t, "PUT", ts+"/api/slots/bad", map[string]any{
@@ -2961,6 +2988,13 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(css, "background: transparent") {
 		t.Fatal("overlay default must stay transparent")
 	}
+	canvasCSS := css[strings.Index(css, "#canvas {"):]
+	if i := strings.Index(canvasCSS, "}"); i >= 0 {
+		canvasCSS = canvasCSS[:i]
+	}
+	if !strings.Contains(canvasCSS, "overflow: hidden") {
+		t.Fatal("overlay #canvas must clip to the canvas rectangle")
+	}
 	idxPrev := strings.Index(css, "html.is-preview body")
 	if idxPrev < 0 || !strings.Contains(css[idxPrev:], "radial-gradient") {
 		t.Fatal("studio navy only under html.is-preview body")
@@ -3035,6 +3069,14 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(comp, "fill.style.zoom") {
 		t.Fatal("composer plot fill must layout in canvas pixels then zoom")
+	}
+	clampFn := comp[strings.Index(comp, "function clampCanvas("):strings.Index(comp, "function normDeg(")]
+	if strings.Contains(clampFn, "state.canvas") {
+		t.Fatal("clampCanvas must not pin a box to 0…canvas")
+	}
+	ptFn := comp[strings.Index(comp, "function clampPoint("):strings.Index(comp, "function wedgePath(")]
+	if strings.Contains(ptFn, "state.canvas") {
+		t.Fatal("clampPoint must not pin a point to 0…canvas")
 	}
 	if !strings.Contains(comp, "pickFront") || !strings.Contains(comp, "drag.armed") || !strings.Contains(comp, "frontSlotAt") || !strings.Contains(comp, "frontId") {
 		t.Fatal("plot drag keeps the selection; a still click selects the front slot")

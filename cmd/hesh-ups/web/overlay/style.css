@@ -28,6 +28,7 @@ html.is-preview[data-preview-bg="checkerboard_small"] body {
   position: absolute;
   left: 0;
   top: 0;
+  overflow: hidden;
 }
 
 .slot {
