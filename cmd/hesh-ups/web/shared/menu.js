@@ -680,6 +680,11 @@
     return JSON.stringify(body);
   }
 
+  function knownBg(v, fallback) {
+    if (v === "black" || v === "studio_navy" || v === "checkerboard_big" || v === "checkerboard_small") return v;
+    return fallback;
+  }
+
   function fillSettings(kv) {
     document.getElementById("obs-host").value = kv.obs_host || "";
     document.getElementById("obs-port").value = kv.obs_port || "";
@@ -703,9 +708,9 @@
     var solo = document.getElementById("solo-audio");
     if (solo) solo.checked = kv.solo_audio === "1";
     var canvasBg = document.getElementById("composer-canvas-bg");
-    if (canvasBg) canvasBg.value = kv.composer_canvas_bg || "black";
+    if (canvasBg) canvasBg.value = knownBg(kv.composer_canvas_bg, "black");
     var overlayBg = document.getElementById("overlay-preview-bg");
-    if (overlayBg) overlayBg.value = kv.overlay_preview_bg || "studio_navy";
+    if (overlayBg) overlayBg.value = knownBg(kv.overlay_preview_bg, "studio_navy");
     if (window.heshApplyNameSize) window.heshApplyNameSize(kv.composer_name_size);
     if (window.heshApplyCanvasBg) window.heshApplyCanvasBg(kv.composer_canvas_bg);
     var emoteChannel = document.getElementById("emote-channel");

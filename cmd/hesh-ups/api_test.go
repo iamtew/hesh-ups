@@ -1277,7 +1277,7 @@ func TestPlotNameSize(t *testing.T) {
 }
 
 func TestCanvasOverlayPreviewBg(t *testing.T) {
-	_, ts := testSrv(t)
+	s, ts := testSrv(t)
 	var kv map[string]string
 	res := getJSON(t, ts, "/api/settings", &kv)
 	if res.StatusCode != 200 {
@@ -1285,6 +1285,23 @@ func TestCanvasOverlayPreviewBg(t *testing.T) {
 	}
 	if kv["composer_canvas_bg"] != "black" || kv["overlay_preview_bg"] != "studio_navy" {
 		t.Fatal(kv["composer_canvas_bg"], kv["overlay_preview_bg"])
+	}
+	if _, err := s.db.Exec(`DELETE FROM settings WHERE key IN ('composer_canvas_bg','overlay_preview_bg')`); err != nil {
+		t.Fatal(err)
+	}
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_canvas_bg"] != "black" || kv["overlay_preview_bg"] != "studio_navy" {
+		t.Fatal("missing rows", kv["composer_canvas_bg"], kv["overlay_preview_bg"])
+	}
+	if err := s.setSetting("composer_canvas_bg", "nope"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.setSetting("overlay_preview_bg", "nope"); err != nil {
+		t.Fatal(err)
+	}
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["composer_canvas_bg"] != "black" || kv["overlay_preview_bg"] != "studio_navy" {
+		t.Fatal("stored junk", kv["composer_canvas_bg"], kv["overlay_preview_bg"])
 	}
 	for _, v := range []string{"black", "studio_navy", "checkerboard_big", "checkerboard_small"} {
 		doJSON(t, "PUT", ts+"/api/settings", map[string]string{"composer_canvas_bg": v, "overlay_preview_bg": v})
@@ -1312,6 +1329,9 @@ func TestCanvasOverlayPreviewBg(t *testing.T) {
 	}
 	if !strings.Contains(html, `id="composer-canvas-bg"`) || !strings.Contains(html, `id="overlay-preview-bg"`) {
 		t.Fatal("composer background selects")
+	}
+	if !strings.Contains(html, `value="studio_navy" selected`) {
+		t.Fatal("Overlay preview background defaults to Studio navy")
 	}
 	trig := mustRead(t, "web/triggers/index.html")
 	if strings.Contains(trig, "Canvas background") || strings.Contains(trig, "Overlay preview background") || strings.Contains(trig, "composer-canvas-bg") || strings.Contains(trig, "overlay-preview-bg") {
@@ -2954,6 +2974,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	}
 	if !strings.Contains(js, "overlay_preview_bg") || !strings.Contains(js, "data-preview-bg") {
 		t.Fatal("overlay applies overlay_preview_bg on config")
+	}
+	if !strings.Contains(js, "previewBgReady") || !strings.Contains(js, `/api/settings`) {
+		t.Fatal("preview waits for the saved fill")
 	}
 	if !strings.Contains(js, "function detectOBS") || !strings.Contains(js, "score >= 5") {
 		t.Fatal("overlay must detect OBS with the eight-signal gate")
