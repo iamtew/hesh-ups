@@ -4,6 +4,85 @@ Session notes for work that is not product yet. Behavior that ships lives in `do
 
 A later Clanker has no chat. Each item names files, tests, and the traps. `go test` is the check. Live tray on `http://127.0.0.1:18745` only if health is already up; do not start a second. Product copy in `docs/SPEC.md` and the matching page under `docs/md/` when it ships. Tests that already grep HTML/JS live in `cmd/hesh-ups/api_test.go` (string contains, not a browser). Same style.
 
+Implement in this order:
+
+1. **Slot stay: popup, banner, Duration** — copy and docs for the stay machine that already runs. Later items edit the same spec and Composer/Overlay pages; they keep this stay language.
+2. **Canvas and Overlay preview backgrounds** — settings and paint. Leaves `#stage-wrap` alone. Updates the Overlay preview fill lock in `TestOverlayPlaybackLocks`.
+3. **Composer plot zoom and off-canvas slots** — plot geometry, clamp, and overlay `#canvas` clip. Moves and clips `#stage-wrap`. Canvas paint comes from the backgrounds item.
+
+## Slot stay: popup, banner, Duration
+
+Decided. Not built.
+
+Runtime already has one stay machine. Operator copy still talks as if blank **Duration** always means a banner. This item writes that machine down once, then makes Composer and the pages say the same thing. Do not change when a slot stops.
+
+A **popup** and a **banner** are the same slot. Same Fire URL `/api/popup/{id}`, same **Stop**, same **Stop all**. How long it stays is **Duration** in **Motion** (`duration_ms`), plus **Playback** (`once` / `loop`) where that kind has it, plus **Linger** on emote. There is no second kind and no banner path. `docs/md/composer.md` **How long it stays** already says that for text, image, gif, video, audio, and groups. Spec **Slot playback and stop** has the real table. `waitEnded` and `sticky := eff == nil && !wait` in `cmd/hesh-ups/slots.go` match that table. Overlay `holdClock` in `cmd/hesh-ups/web/overlay/app.js` matches it too.
+
+Desk words: **popup** for a slot that leaves on its own (clock or natural end). **banner** for a slot that stays until **Stop** or **Stop all**. Spec, Composer Fire status, and the Duration placeholder still say **sticky**. Meat Bag surfaces use **banner**. Internal helpers may keep `sticky`. HTTP stays `/api/popup`. Overlay DOM `slot popup` and `.banner-content` stay.
+
+Three stay modes. Name them in spec. Do not add a fourth.
+
+| Stay | When | Restart |
+| --- | --- | --- |
+| Timed popup | effective `duration_ms` > 0 (saved slot, or Fire query/JSON `duration_ms`) | Dropped. Timed fires never write `visible`. |
+| Until ended | Duration blank or `<= 0`, and `waitEnded` is true | Dropped. Not written to `visible`. |
+| Banner until Stop | Duration blank or `<= 0`, and `waitEnded` is false | Restored from `visible` on process start. Overlay snapshot still restores whatever is live in this process. |
+
+`duration_ms` null and `0` are the same: zero is not a timer (`TestDurationZeroIsSticky`). Fire `duration_ms=0` means no wall-clock this time. **Update** ignores `duration_ms` and does not move the timer. Fire again restarts media, text, `seq`, and the timer. It does not toggle off.
+
+**Playback** changes what happens while the slot is up. On video, audio, confetti, smoke, hearts, and emote it also decides whether a natural end exists when Duration is blank. Image and text: Playback is a no-op for stay. Gif: the file loops itself; stay is Duration only. Wash: always `loop`, no Playback control.
+
+Blank Duration by kind, matching `waitEnded` today:
+
+| Kind | Duration set | Duration blank + `once` | Duration blank + `loop` |
+| --- | --- | --- | --- |
+| text, image | Timed popup | Banner until Stop | Same |
+| gif | Timed. File still loops itself | Banner until Stop | Same as once |
+| video, audio | Timed. Once: cut if the file is longer, hold last frame / silence if it ends first. Loop: repeat until the clock | Until ended when the file ends | Banner until Stop |
+| wash | Timed loop, then clear | Always loop. Banner until Stop | Same |
+| confetti, smoke, hearts | Timed spray for that many ms, then clear. Once vs loop does not matter while the clock is on | Until ended after one shot | Banner spray until Stop |
+| emote, **Linger** off | Timed spray | Until ended when the pictures are gone | Banner spray until Stop |
+| emote, **Linger** on | Timed. Pictures rest, then clear at the clock | Banner. Shot or spray, pictures rest, stays until Stop | Same stay, spray while up |
+| group | Group clock stops the whole group | Until last once video/audio member ends, unless any of those members loops | If any once-media member loops, or there is no once-media: banner until Stop |
+
+Group Duration lives on the group, not the members. A new member is `duration_ms` null. **Group** copies the lead slot’s `duration_ms`. Confetti, smoke, hearts, emote, and wash cannot be grouped.
+
+Defaults stay: new top-level slots `DEFAULT_DURATION_MS` (`5000`) so Fire does not stick; wash `duration_ms` null and `playback` `loop`; assigning video, audio, or gif writes that file’s length into Duration (`assignMedia` / `mediaDurationMs`); **Reset** on **Motion** (`resetMotion`) puts file length or 5000. New confetti, smoke, hearts, and emote therefore start as 5-second sprays, not one-shots. Blank Duration is the one-shot on those kinds.
+
+Copy that currently overclaims “blank Duration = banner”:
+
+- Composer inspector placeholder `blank = sticky` on non-particle kinds, and Motion helper “Blank duration stays on until Stop” for text, image, gif, video, audio, and groups (`cmd/hesh-ups/web/composer/app.js`). Particle helpers already tell the one-shot / spray / loop story. Wash helper already says blank stays until Stop.
+- Composer Fire status `Fired (sticky — Stop to end)`.
+- `docs/md/overview.md` and `docs/md/http.md`: clear Duration and it stays until Stop. True for text. Incomplete for once video, particles, emote, groups.
+- `docs/md/overlay.md` **Motion and how long**: video, audio, picture, text, group. Particles, emote, wash, Linger missing.
+- `docs/md/triggers.md`: “A banner (blank duration in Composer)” without the kind exceptions.
+- Spec Persistence: “sticky slots (no duration)”. Code is no duration **and** not waiting for `ended`.
+- Spec intro stop sentence is shorter than **Slot playback and stop**. Hearts loop row omits the sticky/banner word the confetti and smoke rows already use.
+
+**Stay rule**
+
+- Keep `waitEnded`, fire `eff` / `sticky`, duration timers, `ended` + `seq`, overlay `holdClock` / `sendEnded`, and the `visible` table as they are. This item does not change stop behavior.
+- Write the three modes and the kind matrix in `docs/SPEC.md` **Slot playback and stop**. Persistence says banners (no duration and not waiting for `ended`) survive restart. Intro stop sentence points at that table instead of listing a subset.
+- Composer **Motion** Duration helper follows kind + Playback + Linger: timed, ends with the file or shot, or stays until Stop. Duration stays the number field. Placeholder on banner-capable blank kinds uses **banner**, not sticky. Particle placeholder may keep **one shot**. Fire status uses **banner**.
+- Operator pages tell the same matrix. Home is `docs/md/composer.md` **How long it stays**. Then `docs/md/overlay.md`, `docs/md/overview.md`, `docs/md/http.md`, `docs/md/triggers.md`, `docs/md/washes.md`. Keep **There is no extra banner path** and **There is no separate banner URL**.
+
+**Files:** `docs/SPEC.md` (intro stop, Persistence sticky sentence, **Slot playback and stop** matrix, hearts loop banner word). `docs/md/composer.md` (**How long it stays**). `docs/md/overlay.md`, `docs/md/overview.md`, `docs/md/http.md`, `docs/md/triggers.md`, `docs/md/washes.md` (same stay story). `cmd/hesh-ups/web/composer/app.js` (Duration placeholder, Motion helpers, Fire status). When it ships, those spec and page files are the product copy. Not `cmd/hesh-ups/slots.go` `waitEnded` / fire / `visible`. Not overlay `holdClock` / `sendEnded`. Not `/api/popup` paths. Not a new slot field, settings key, or schema bump. Not Triggers chrome beyond the page sentence. Not wash Playback. Not changing `DEFAULT_DURATION_MS` or wash’s blank default.
+
+**Tests:** `go test ./...`. Keep `TestDurationZeroIsSticky`, `TestDurationHoldsEnded`, `TestR6Duration`, `TestR16LoopDuration`, sticky restore checks, and emote once-without-linger is not sticky. New asserts in `cmd/hesh-ups/api_test.go` in the `TestOverlayPlaybackLocks` string-contains style: Composer JS Duration placeholder and Fire status use **banner** (or **one shot** on particles), not `sticky`; Motion helper for video/audio/group no longer says blank Duration always stays until Stop; `docs/md/composer.md` **How long it stays** names the kind exceptions (once video/audio, once particles, emote Linger, group once-media); `docs/SPEC.md` **Slot playback and stop** names the three stay modes. Do not add a browser test.
+
+Rejected. Do not bring these back:
+
+- A Banner or Popup slot kind
+- A second Fire or Stop URL for banners
+- A Banner checkbox that writes Duration behind the scenes
+- Changing when `ended` fires, or restoring timed popups after restart
+- Making once video with blank Duration stay until Stop
+- Making new particle slots start as one-shots by clearing the 5000 default
+- Giving wash a Playback control
+- Putting Duration on group members
+- Renaming `/api/popup` to a banner path
+- A schema bump for stay mode
+
 ## Canvas and Overlay preview backgrounds
 
 Decided. Not built.
@@ -98,76 +177,3 @@ Rejected. Do not bring these back:
 - OBS Ctrl+F source Fit to screen
 - Triggers getting this bar
 - A schema bump for zoom or for negative `x,y`
-
-## Slot stay: popup, banner, Duration
-
-Decided. Not built.
-
-Runtime already has one stay machine. Operator copy still talks as if blank **Duration** always means a banner. This item writes that machine down once, then makes Composer and the pages say the same thing. Do not change when a slot stops.
-
-A **popup** and a **banner** are the same slot. Same Fire URL `/api/popup/{id}`, same **Stop**, same **Stop all**. How long it stays is **Duration** in **Motion** (`duration_ms`), plus **Playback** (`once` / `loop`) where that kind has it, plus **Linger** on emote. There is no second kind and no banner path. `docs/md/composer.md` **How long it stays** already says that for text, image, gif, video, audio, and groups. Spec **Slot playback and stop** has the real table. `waitEnded` and `sticky := eff == nil && !wait` in `cmd/hesh-ups/slots.go` match that table. Overlay `holdClock` in `cmd/hesh-ups/web/overlay/app.js` matches it too.
-
-Desk words: **popup** for a slot that leaves on its own (clock or natural end). **banner** for a slot that stays until **Stop** or **Stop all**. Spec, Composer Fire status, and the Duration placeholder still say **sticky**. Meat Bag surfaces use **banner**. Internal helpers may keep `sticky`. HTTP stays `/api/popup`. Overlay DOM `slot popup` and `.banner-content` stay.
-
-Three stay modes. Name them in spec. Do not add a fourth.
-
-| Stay | When | Restart |
-| --- | --- | --- |
-| Timed popup | effective `duration_ms` > 0 (saved slot, or Fire query/JSON `duration_ms`) | Dropped. Timed fires never write `visible`. |
-| Until ended | Duration blank or `<= 0`, and `waitEnded` is true | Dropped. Not written to `visible`. |
-| Banner until Stop | Duration blank or `<= 0`, and `waitEnded` is false | Restored from `visible` on process start. Overlay snapshot still restores whatever is live in this process. |
-
-`duration_ms` null and `0` are the same: zero is not a timer (`TestDurationZeroIsSticky`). Fire `duration_ms=0` means no wall-clock this time. **Update** ignores `duration_ms` and does not move the timer. Fire again restarts media, text, `seq`, and the timer. It does not toggle off.
-
-**Playback** changes what happens while the slot is up. On video, audio, confetti, smoke, hearts, and emote it also decides whether a natural end exists when Duration is blank. Image and text: Playback is a no-op for stay. Gif: the file loops itself; stay is Duration only. Wash: always `loop`, no Playback control.
-
-Blank Duration by kind, matching `waitEnded` today:
-
-| Kind | Duration set | Duration blank + `once` | Duration blank + `loop` |
-| --- | --- | --- | --- |
-| text, image | Timed popup | Banner until Stop | Same |
-| gif | Timed. File still loops itself | Banner until Stop | Same as once |
-| video, audio | Timed. Once: cut if the file is longer, hold last frame / silence if it ends first. Loop: repeat until the clock | Until ended when the file ends | Banner until Stop |
-| wash | Timed loop, then clear | Always loop. Banner until Stop | Same |
-| confetti, smoke, hearts | Timed spray for that many ms, then clear. Once vs loop does not matter while the clock is on | Until ended after one shot | Banner spray until Stop |
-| emote, **Linger** off | Timed spray | Until ended when the pictures are gone | Banner spray until Stop |
-| emote, **Linger** on | Timed. Pictures rest, then clear at the clock | Banner. Shot or spray, pictures rest, stays until Stop | Same stay, spray while up |
-| group | Group clock stops the whole group | Until last once video/audio member ends, unless any of those members loops | If any once-media member loops, or there is no once-media: banner until Stop |
-
-Group Duration lives on the group, not the members. A new member is `duration_ms` null. **Group** copies the lead slot’s `duration_ms`. Confetti, smoke, hearts, emote, and wash cannot be grouped.
-
-Defaults stay: new top-level slots `DEFAULT_DURATION_MS` (`5000`) so Fire does not stick; wash `duration_ms` null and `playback` `loop`; assigning video, audio, or gif writes that file’s length into Duration (`assignMedia` / `mediaDurationMs`); **Reset** on **Motion** (`resetMotion`) puts file length or 5000. New confetti, smoke, hearts, and emote therefore start as 5-second sprays, not one-shots. Blank Duration is the one-shot on those kinds.
-
-Copy that currently overclaims “blank Duration = banner”:
-
-- Composer inspector placeholder `blank = sticky` on non-particle kinds, and Motion helper “Blank duration stays on until Stop” for text, image, gif, video, audio, and groups (`cmd/hesh-ups/web/composer/app.js`). Particle helpers already tell the one-shot / spray / loop story. Wash helper already says blank stays until Stop.
-- Composer Fire status `Fired (sticky — Stop to end)`.
-- `docs/md/overview.md` and `docs/md/http.md`: clear Duration and it stays until Stop. True for text. Incomplete for once video, particles, emote, groups.
-- `docs/md/overlay.md` **Motion and how long**: video, audio, picture, text, group. Particles, emote, wash, Linger missing.
-- `docs/md/triggers.md`: “A banner (blank duration in Composer)” without the kind exceptions.
-- Spec Persistence: “sticky slots (no duration)”. Code is no duration **and** not waiting for `ended`.
-- Spec intro stop sentence is shorter than **Slot playback and stop**. Hearts loop row omits the sticky/banner word the confetti and smoke rows already use.
-
-**Stay rule**
-
-- Keep `waitEnded`, fire `eff` / `sticky`, duration timers, `ended` + `seq`, overlay `holdClock` / `sendEnded`, and the `visible` table as they are. This item does not change stop behavior.
-- Write the three modes and the kind matrix in `docs/SPEC.md` **Slot playback and stop**. Persistence says banners (no duration and not waiting for `ended`) survive restart. Intro stop sentence points at that table instead of listing a subset.
-- Composer **Motion** Duration helper follows kind + Playback + Linger: timed, ends with the file or shot, or stays until Stop. Duration stays the number field. Placeholder on banner-capable blank kinds uses **banner**, not sticky. Particle placeholder may keep **one shot**. Fire status uses **banner**.
-- Operator pages tell the same matrix. Home is `docs/md/composer.md` **How long it stays**. Then `docs/md/overlay.md`, `docs/md/overview.md`, `docs/md/http.md`, `docs/md/triggers.md`, `docs/md/washes.md`. Keep **There is no extra banner path** and **There is no separate banner URL**.
-
-**Files:** `docs/SPEC.md` (intro stop, Persistence sticky sentence, **Slot playback and stop** matrix, hearts loop banner word). `docs/md/composer.md` (**How long it stays**). `docs/md/overlay.md`, `docs/md/overview.md`, `docs/md/http.md`, `docs/md/triggers.md`, `docs/md/washes.md` (same stay story). `cmd/hesh-ups/web/composer/app.js` (Duration placeholder, Motion helpers, Fire status). When it ships, those spec and page files are the product copy. Not `cmd/hesh-ups/slots.go` `waitEnded` / fire / `visible`. Not overlay `holdClock` / `sendEnded`. Not `/api/popup` paths. Not a new slot field, settings key, or schema bump. Not Triggers chrome beyond the page sentence. Not wash Playback. Not changing `DEFAULT_DURATION_MS` or wash’s blank default.
-
-**Tests:** `go test ./...`. Keep `TestDurationZeroIsSticky`, `TestDurationHoldsEnded`, `TestR6Duration`, `TestR16LoopDuration`, sticky restore checks, and emote once-without-linger is not sticky. New asserts in `cmd/hesh-ups/api_test.go` in the `TestOverlayPlaybackLocks` string-contains style: Composer JS Duration placeholder and Fire status use **banner** (or **one shot** on particles), not `sticky`; Motion helper for video/audio/group no longer says blank Duration always stays until Stop; `docs/md/composer.md` **How long it stays** names the kind exceptions (once video/audio, once particles, emote Linger, group once-media); `docs/SPEC.md` **Slot playback and stop** names the three stay modes. Do not add a browser test.
-
-Rejected. Do not bring these back:
-
-- A Banner or Popup slot kind
-- A second Fire or Stop URL for banners
-- A Banner checkbox that writes Duration behind the scenes
-- Changing when `ended` fires, or restoring timed popups after restart
-- Making once video with blank Duration stay until Stop
-- Making new particle slots start as one-shots by clearing the 5000 default
-- Giving wash a Playback control
-- Putting Duration on group members
-- Renaming `/api/popup` to a banner path
-- A schema bump for stay mode
