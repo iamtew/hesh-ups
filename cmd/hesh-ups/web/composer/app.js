@@ -996,6 +996,12 @@
     plotLeft = clientX - wrap.left - (cx / cw) * sw;
     plotTop = clientY - wrap.top - (cy / ch) * sh;
     layoutPlot();
+    if (plotPan) {
+      plotPan.x = clientX;
+      plotPan.y = clientY;
+      plotPan.left = plotLeft;
+      plotPan.top = plotTop;
+    }
   }
 
   function stepZoom(dir, clientX, clientY) {
