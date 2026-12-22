@@ -985,13 +985,16 @@
     if (!isFinite(next) || next <= 0) return;
     var wrap = stageWrap.getBoundingClientRect();
     var r = stage.getBoundingClientRect();
-    var z0 = plotZoom || 1;
-    var cx = (clientX - r.left) / z0;
-    var cy = (clientY - r.top) / z0;
+    var cw = state.canvas.w || 1;
+    var ch = state.canvas.h || 1;
+    var cx = r.width > 0 ? ((clientX - r.left) / r.width) * cw : 0;
+    var cy = r.height > 0 ? ((clientY - r.top) / r.height) * ch : 0;
     plotFit = false;
     plotZoom = next;
-    plotLeft = clientX - wrap.left - cx * plotZoom;
-    plotTop = clientY - wrap.top - cy * plotZoom;
+    var sw = Math.max(1, Math.round(cw * plotZoom));
+    var sh = Math.max(1, Math.round(ch * plotZoom));
+    plotLeft = clientX - wrap.left - (cx / cw) * sw;
+    plotTop = clientY - wrap.top - (cy / ch) * sh;
     layoutPlot();
   }
 
@@ -5995,7 +5998,7 @@
     if (e.key !== " " || e.repeat || !spacePanOk(e)) return;
     spaceHeld = true;
     paintPlotCursor();
-    if (plotOver) e.preventDefault();
+    e.preventDefault();
   });
   document.addEventListener("keyup", function (e) {
     if (e.key !== " ") return;
@@ -6024,6 +6027,7 @@
   stageWrap.addEventListener("pointermove", function (ev) {
     paintPlotPtr(ev);
     if (!plotPan) return;
+    if (ev.clientX !== plotPan.x || ev.clientY !== plotPan.y) plotFit = false;
     plotLeft = plotPan.left + (ev.clientX - plotPan.x);
     plotTop = plotPan.top + (ev.clientY - plotPan.y);
     layoutPlot();
@@ -6032,7 +6036,6 @@
     if (!spaceHeld || ev.button) return;
     ev.preventDefault();
     ev.stopPropagation();
-    plotFit = false;
     plotPan = { x: ev.clientX, y: ev.clientY, left: plotLeft, top: plotTop };
     paintPlotCursor();
     stageWrap.setPointerCapture(ev.pointerId);
