@@ -717,21 +717,8 @@ func (s *Server) duplicateSlot(id, overlayID string) (Slot, int, string, string)
 	nid := cp.ID
 	cp.OverlayID = o.ID
 	cp.Locked = false
-	cw, ch := o.CanvasW, o.CanvasH
-	if cw <= 0 {
-		cw = 1920
-	}
-	if ch <= 0 {
-		ch = 1080
-	}
 	cp.X += 24
 	cp.Y += 24
-	if cp.X+cp.W > cw {
-		cp.X = max(0, cw-cp.W)
-	}
-	if cp.Y+cp.H > ch {
-		cp.Y = max(0, ch-cp.H)
-	}
 	if err := s.upsertSlot(cp); err != nil {
 		return Slot{}, 500, "error", err.Error()
 	}

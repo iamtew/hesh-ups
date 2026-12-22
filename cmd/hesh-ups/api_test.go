@@ -1551,6 +1551,14 @@ func TestSlotOffCanvas(t *testing.T) {
 	if !found {
 		t.Fatal("hang missing")
 	}
+	res, b = doJSON(t, "POST", ts+"/api/slots/hang/duplicate", nil)
+	if res.StatusCode != 200 {
+		t.Fatalf("duplicate off-canvas %d %s", res.StatusCode, b)
+	}
+	var cp Slot
+	if json.Unmarshal(b, &cp) != nil || cp.X != -16 || cp.Y != 4 || cp.W != 2400 || cp.H != 1400 {
+		t.Fatalf("duplicate kept canvas clamp %+v", cp)
+	}
 }
 
 func TestExclusiveKinds(t *testing.T) {
