@@ -8,7 +8,7 @@ This is the list of every top-level slot in the collection that is on. A group i
 
 | Control | What it does |
 | --- | --- |
-| **Fire** | Shows that slot, with the sample name Ada (same as Composer **Fire**). Fire it again while it is up and it starts over. It does not toggle off. A banner (blank duration in Composer) uses this same button. |
+| **Fire** | Shows that slot, with the sample name Ada (same as Composer **Fire**). Fire it again while it is up and it starts over. It does not toggle off. A banner uses this same button. Blank duration in Composer is a banner on text, pictures, gifs, wash, loop clips, and loop particles. Once video, audio, particles, and emote without Linger end on their own. See [Composer](composer.md#how-long-it-stays). |
 | **Update** | Changes the words (Ada sample) without taking it off. Does nothing useful if it is not already up (the app says it is not visible). |
 | **Stop** | Takes that slot down, including a banner that would otherwise stay. The buttons stay Fire, Update, and Stop. They do not swap. |
 | **Fire all** | Asks first, then fires every slot that is turned on, with Ada. |

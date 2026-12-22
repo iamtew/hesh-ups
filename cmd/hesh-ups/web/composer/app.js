@@ -1770,6 +1770,26 @@
     return state.slots.filter(function (c) { return c.parent_id === id; }).sort(function (a, b) { return b.z - a.z; });
   }
 
+  // Banner: blank Duration and the slot does not end on its own. Matches waitEnded.
+  function staysUntilStop(s) {
+    if (!s) return false;
+    if (s.duration_ms != null && s.duration_ms > 0) return false;
+    var kind = s.media_kind;
+    var loop = s.playback === "loop";
+    if (kind === "video" || kind === "audio" || kind === "confetti" || kind === "smoke" || kind === "hearts") return loop;
+    if (kind === "emote") return emoteLook(s.look).linger || loop;
+    if (kind === "group") {
+      var hasOnce = false, hasLoop = false;
+      membersOf(s.id).forEach(function (c) {
+        if (c.media_kind !== "video" && c.media_kind !== "audio") return;
+        if (c.playback === "loop") hasLoop = true;
+        else hasOnce = true;
+      });
+      return !(hasOnce && !hasLoop);
+    }
+    return true;
+  }
+
   function layerQuery() {
     var el = document.getElementById("layer-find");
     return el ? el.value.trim().toLowerCase() : "";
@@ -3708,18 +3728,44 @@
       var out = lookNow.motion_out || inn;
       var dur = numRow("f-dur", "Duration", s.duration_ms == null ? "" : s.duration_ms, {
         min: 0,
-        placeholder: (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote") ? "blank = one shot" : "blank = sticky",
+        placeholder: (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote") ? "blank = one shot" : "blank = banner",
       });
+      var loopPlay = (s.playback || "once") === "loop";
+      var timedDur = s.duration_ms != null && s.duration_ms > 0;
+      var stayHelp = "In and Out run for Time. Slide uses From and To. Blank duration is a banner until Stop (milliseconds). Default for new slots is 5000.";
+      if (kind === "video" || kind === "audio") {
+        stayHelp = "In and Out run for Time. Slide uses From and To. Video and audio show at full size with no motion. " +
+          (timedDur
+            ? (loopPlay ? "Loop repeats until that clock." : "Once: cut if the file is longer, hold the last frame if it ends first.")
+            : (loopPlay ? "Blank duration is a banner until Stop. Default for new slots is 5000." : "Blank duration ends when the file ends. Default for new slots is 5000."));
+      } else if (kind === "group") {
+        stayHelp = "In and Out run for Time. Slide uses From and To. A group that contains video or audio shows at full size with no motion. How long it stays is set on the group. " +
+          (timedDur ? "A number stops the whole group." : (staysUntilStop(s) ? "Blank duration is a banner until Stop." : "Blank duration ends when the last once video or audio ends."));
+      }
       var motionInner = (kind === "confetti" || kind === "smoke" || kind === "hearts" || kind === "emote")
         ? dur +
           '<p class="muted">' + (kind === "emote"
-            ? "Blank and once ends when the pictures are gone. Linger keeps that shot until Stop. A number keeps spraying that many milliseconds, then clears. Loop stays until Stop."
+            ? (timedDur
+              ? "A number keeps spraying that many milliseconds, then clears."
+              : emoteLook(s.look).linger
+              ? "Linger keeps that shot until Stop. Loop sprays while it stays up."
+              : loopPlay
+              ? "Loop stays until Stop."
+              : "Blank and once ends when the pictures are gone. Linger keeps that shot until Stop. Loop stays until Stop.")
             : kind === "hearts"
-            ? "Blank and once is one shot that ends when the hearts are gone. A number keeps rising that many milliseconds. Loop stays until Stop."
-            : "Blank and once is one shot that ends when the pieces are gone. A number keeps spraying that many milliseconds. Loop stays until Stop.") + "</p>"
+            ? (timedDur
+              ? "A number keeps rising that many milliseconds, then clears."
+              : loopPlay
+              ? "Loop stays until Stop."
+              : "Blank and once is one shot that ends when the hearts are gone. Loop stays until Stop.")
+            : (timedDur
+              ? "A number keeps spraying that many milliseconds, then clears."
+              : loopPlay
+              ? "Loop stays until Stop."
+              : "Blank and once is one shot that ends when the pieces are gone. Loop stays until Stop.")) + "</p>"
         : kind === "wash"
         ? dur +
-          '<p class="muted">Blank stays on until Stop (milliseconds). A number keeps the wash that long, then clears.</p>'
+          '<p class="muted">' + (timedDur ? "A number keeps the wash that long, then clears." : "Blank stays on until Stop (milliseconds). A number keeps the wash that long, then clears.") + "</p>"
         : choiceRow("f-motion", "In", MOTION_TYPES, inn) +
           (inn === "slide" ? choiceRow("f-motion-from", "From", MOTION_EDGES, lookNow.motion_from || "bottom") : "") +
           choiceRow("f-motion-out", "Out", MOTION_TYPES, out) +
@@ -3727,7 +3773,7 @@
           sliderRow("f-motion-ms", "Time", lookNow.motion_ms != null ? lookNow.motion_ms : 200, 0, 2000, '<span class="unit">ms</span>') +
           '<button type="button" id="motion-play">Play</button>' +
           dur +
-          '<p class="muted">In and Out run for Time. Slide uses From and To. Video, audio, and a group that contains them show at full size with no motion. Blank duration stays on until Stop (milliseconds). Default for new slots is 5000.</p>';
+          '<p class="muted">' + stayHelp + "</p>";
       html += inspSec("motion", "Motion", motionInner, false);
     }
     html += inspSec("transform", "Transform",
@@ -4160,10 +4206,8 @@
           if (fs.media_kind === "hearts") startHeartsPreview(fs);
           if (fs.media_kind === "emote") startEmotePreview(fs);
         }
-        var ends = ((fired.media_kind === "confetti" || fired.media_kind === "smoke" || fired.media_kind === "hearts") && fired.playback !== "loop") ||
-          (fired.media_kind === "emote" && fired.playback !== "loop" && !emoteLook(fired.look).linger);
-        var sticky = (fired.duration_ms == null || fired.duration_ms <= 0) && fired.media_kind !== "video" && fired.media_kind !== "audio" && fired.media_kind !== "group" && !ends;
-        setStatus(sticky ? "Fired (sticky — Stop to end)" : "Fired " + fid);
+        var live = fs || fired;
+        setStatus(staysUntilStop(live) ? "Fired (banner — Stop to end)" : "Fired " + fid);
       }).catch(function (err) {
         if (!err || !err.save) fail("Fire failed");
       });

@@ -4993,3 +4993,47 @@ func TestSBPages(t *testing.T) {
 		t.Fatal("escape closes settings under the event picker")
 	}
 }
+
+func TestSlotStayCopy(t *testing.T) {
+	comp := mustRead(t, "web/composer/app.js")
+	if strings.Contains(comp, "blank = sticky") || strings.Contains(comp, "Fired (sticky") {
+		t.Fatal("composer stay copy must say banner, not sticky")
+	}
+	if !strings.Contains(comp, `blank = banner`) || !strings.Contains(comp, `blank = one shot`) {
+		t.Fatal("Duration placeholder is banner, or one shot on particles")
+	}
+	if !strings.Contains(comp, "Fired (banner — Stop to end)") {
+		t.Fatal("Fire status uses banner")
+	}
+	if strings.Contains(comp, "Video, audio, and a group that contains them show at full size with no motion. Blank duration stays on until Stop") {
+		t.Fatal("video, audio, and group Motion helper must not say blank Duration always stays until Stop")
+	}
+	if !strings.Contains(comp, "Blank duration ends when the file ends") || !strings.Contains(comp, "Blank duration ends when the last once video or audio ends") {
+		t.Fatal("video, audio, and group Motion helper names until-ended")
+	}
+	page := mustRead(t, "../../docs/md/composer.md")
+	stay := page[strings.Index(page, "## How long it stays"):]
+	if i := strings.Index(stay, "\n## "); i > 0 {
+		stay = stay[:i]
+	}
+	for _, word := range []string{
+		"Until ended when the file ends",
+		"Until ended after one shot",
+		"Linger",
+		"Until last once video or audio",
+	} {
+		if !strings.Contains(stay, word) {
+			t.Fatal("How long it stays missing", word)
+		}
+	}
+	spec := mustRead(t, "../../docs/SPEC.md")
+	sec := spec[strings.Index(spec, "### Slot playback and stop"):]
+	if i := strings.Index(sec, "\n### "); i > 0 {
+		sec = sec[:i]
+	}
+	for _, mode := range []string{"Timed popup", "Until ended", "Banner until Stop"} {
+		if !strings.Contains(sec, mode) {
+			t.Fatal("Slot playback and stop missing", mode)
+		}
+	}
+}

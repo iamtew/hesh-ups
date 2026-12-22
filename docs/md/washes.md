@@ -6,7 +6,7 @@ A wash slot picks a **Wash** in Composer. A new wash slot starts on **Drift**. *
 
 **Opacity** is how solid the field is. Full when unset.
 
-The wash loops until **Stop**. Blank **Duration** stays until Stop. A number keeps it that many milliseconds, then clears.
+The wash loops until **Stop**. Blank **Duration** is a banner and stays until Stop. A number keeps it that many milliseconds, then clears. See [Composer](composer.md#how-long-it-stays).
 
 Composer paints the wash when you select the slot. Overlay preview and OBS stay empty until **Fire**.
 

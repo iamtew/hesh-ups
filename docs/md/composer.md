@@ -63,15 +63,30 @@ In Composer, a group box is dashed teal with a GROUP tag. Members are dashed oli
 
 ## How long it stays
 
-A popup and a banner are the same slot. How long it stays is **Duration** in **Motion** (milliseconds; the HTTP field is `duration_ms`), not a second kind or a second URL.
+A popup and a banner are the same slot. How long it stays is **Duration** in **Motion** (milliseconds; the HTTP field is `duration_ms`), plus **Playback** where that kind has it, plus **Linger** on emote. There is no extra banner path and no separate banner URL.
 
-Leave the field **blank**, or **0**, and Save. Then **Fire** shows it until **Stop** or **Stop all**. That is a banner: a BRB, a now-playing line, a logo that should sit there. **Fire** again while it is up restarts it; it does not toggle off. **Update** changes the words without taking it down. Text, image, and gif with a blank duration come back if the app restarts. **Stop all** clears banners too.
+A **popup** leaves on its own: the clock, or the file or shot ending. A **banner** stays until **Stop** or **Stop all**. **Fire** again while it is up restarts it; it does not toggle off. **Update** changes the words without taking it down, and does not move the timer.
 
-New slots start at **5000** (five seconds) so Fire does not stick. Clear the field when you want it to stay. A new wash starts with **Duration** blank and stays until Stop.
+A number in **Duration** is a timed popup. Leave the field **blank**, or **0**, and Save. Zero is not a timer. Then:
+
+| Kind | Duration blank, **once** | Duration blank, **loop** |
+| --- | --- | --- |
+| text, image | Banner until Stop | Same |
+| gif | Banner until Stop. The file still loops itself | Same |
+| video, audio | Until ended when the file ends | Banner until Stop |
+| wash | Always loop. Banner until Stop | Same |
+| confetti, smoke, hearts | Until ended after one shot | Banner spray until Stop |
+| emote, **Linger** off | Until ended when the pictures are gone | Banner spray until Stop |
+| emote, **Linger** on | Banner. Pictures rest, stays until Stop | Same stay, spray while up |
+| group | Until last once video or audio member ends, unless any of those members loops | If any once-media member loops, or there is no once-media: banner until Stop |
+
+A banner is a BRB, a now-playing line, a logo that should sit there. Banners come back if the app restarts. Timed popups and slots that end on their own do not. **Stop all** clears banners too.
+
+New slots start at **5000** (five seconds) so Fire is a timed popup. Clear the field when you want a banner, or when you want once video, audio, particles, or emote to end on their own. A new wash starts with **Duration** blank and stays until Stop. New confetti, smoke, hearts, and emote start as 5-second sprays. Blank **Duration** is the one-shot on those kinds.
 
 A video, audio, or gif file fills **Duration** with the file’s length. **Reset** on **Motion** puts fade and that length back, or 5000 for other kinds.
 
-Video and audio: **once** still ends when the file ends, even if duration is blank. For a looping clip banner, set **loop** and clear duration. How long a group stays is set on the group: blank duration sticks unless the group is only play-once video/audio members.
+Video and audio with a number: **once** cuts if the file is longer, and holds the last frame if it ends first. **Loop** repeats until the clock. How long a group stays is set on the group. A new member has **Duration** blank. **Group** copies the lead slot’s **Duration**.
 
 An olive mark means the slot is on screen.
 

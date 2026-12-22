@@ -17,7 +17,7 @@ A systray Go app that:
 - Pushes show/stop to the overlay over **WebSocket**.
 - Talks to **obs-websocket v5**: connect, status, reconnect, create/update one Browser Source per overlay on chosen scenes, Match OBS canvas. Optional — the Meat Bag can add Browser Sources by hand. A Hesh collection may lock to one OBS scene collection; the helper does not write when OBS is on a different set.
 
-A slot stops on explicit **Stop**, on `duration_ms` (max wall-clock), or — play-once video/audio with no duration — when the file ends. Play-once confetti with no duration stops when the pieces are gone. Play-once smoke with no duration stops when the last puff is gone. Play-once hearts with no duration stops when the last heart is gone. Play-once emote with no duration and **Linger** off stops when the pictures are gone. **Linger** on keeps that shot until Stop.
+A slot stops on explicit **Stop**, on `duration_ms` (max wall-clock), or as **Slot playback and stop** describes.
 
 ## Jobs
 
@@ -146,7 +146,7 @@ Every error JSON is:
 
 One file. Media stays on disk; DB stores paths. Composer save is SQL upserts. Server reads SQLite; there is no “reload JSON”.
 
-Visible slot state is process memory **and** a small `visible` table so **sticky** slots (no duration) survive process restart. Overlay reconnects still get a WebSocket snapshot. Timed popups are not restored (they would already have ended).
+Visible slot state is process memory **and** a small `visible` table so **banners** (no duration and not waiting for `ended`) survive process restart. Overlay reconnects still get a WebSocket snapshot. Timed popups and slots that wait for `ended` are not restored.
 
 ### Schema version
 
@@ -288,31 +288,56 @@ Two knobs, independent:
 | `once` | Video/audio: play from the start, do not loop. Image/text: shown. Animated gif: the file loops on its own; we do not restitch frames. Confetti: one shot of `density` pieces. Smoke: one shot of `density` puffs. Hearts: one shot of `density` hearts. |
 | `loop` | Video/audio: HTML `loop` until the slot stops. Image: no-op. Gif: same as once (file loops). Confetti: `density` pieces per second until stop. Smoke: `density` puffs per second until stop. Hearts: `density` hearts per second until stop. Wash: always loop. |
 
+A **popup** and a **banner** are the same slot. Same Fire URL `/api/popup/{id}`, same **Stop**, same **Stop all**. How long it stays is `duration_ms`, plus `playback` where that kind has it, plus **Linger** on emote. A popup leaves on its own. A banner stays until **Stop** or **Stop all**. `duration_ms` null and `0` are the same: zero is not a timer. Fire `duration_ms=0` means no wall-clock this time. **Update** ignores `duration_ms` and does not move the timer. Fire again restarts media, text, `seq`, and the timer.
+
+Three stay modes:
+
+| Stay | When | Restart |
+| --- | --- | --- |
+| Timed popup | effective `duration_ms` > 0 (saved slot, or Fire query/JSON `duration_ms`) | Dropped. Timed fires never write `visible`. |
+| Until ended | Duration blank or `<= 0`, and `waitEnded` is true | Dropped. Not written to `visible`. |
+| Banner until Stop | Duration blank or `<= 0`, and `waitEnded` is false | Restored from `visible` on process start. Overlay snapshot still restores whatever is live in this process. |
+
+Blank Duration by kind:
+
+| Kind | Duration set | Duration blank + `once` | Duration blank + `loop` |
+| --- | --- | --- | --- |
+| text, image | Timed popup | Banner until Stop | Same |
+| gif | Timed. File still loops itself | Banner until Stop | Same as once |
+| video, audio | Timed. Once: cut if the file is longer, hold last frame / silence if it ends first. Loop: repeat until the clock | Until ended when the file ends | Banner until Stop |
+| wash | Timed loop, then clear | Always loop. Banner until Stop | Same |
+| confetti, smoke, hearts | Timed spray for that many ms, then clear. Once vs loop does not matter while the clock is on | Until ended after one shot | Banner spray until Stop |
+| emote, **Linger** off | Timed spray | Until ended when the pictures are gone | Banner spray until Stop |
+| emote, **Linger** on | Timed. Pictures rest, then clear at the clock | Banner. Shot or spray, pictures rest, stays until Stop | Same stay, spray while up |
+| group | Group clock stops the whole group | Until last once video/audio member ends, unless any of those members loops | If any once-media member loops, or there is no once-media: banner until Stop |
+
+Group Duration lives on the group, not the members. A new member is `duration_ms` null. **Group** copies the lead slot’s `duration_ms`.
+
 | Stop when | |
 | --- | --- |
 | `stop` / `stop_all` | Always. |
-| `duration_ms` set | Wall-clock max from this fire (request may override). Loop-for-8s = `loop` + `duration_ms=8000`. |
-| `playback=once`, video/audio, `duration_ms` null | Overlay sends `ended`; server stops. |
-| `playback=once`, confetti, `duration_ms` null | One shot. Overlay sends `ended` when the last piece dies; server stops. |
+| `duration_ms` set | Wall-clock max from this fire (request may override). Loop-for-8s = `loop` + `duration_ms=8000`. Timed popup. |
+| `playback=once`, video/audio, `duration_ms` null | Overlay sends `ended`; server stops. Until ended. |
+| `playback=once`, confetti, `duration_ms` null | One shot. Overlay sends `ended` when the last piece dies; server stops. Until ended. |
 | confetti, `duration_ms` set | Spray `density` pieces per second until the clock, then stop. Pieces clear with the slot. |
-| confetti, `playback=loop`, `duration_ms` null | Spray until Stop. Sticky, same as other slots with no duration. |
-| `playback=once`, smoke, `duration_ms` null | One shot. Overlay sends `ended` when the last puff is gone; server stops. |
+| confetti, `playback=loop`, `duration_ms` null | Spray until Stop. Banner. |
+| `playback=once`, smoke, `duration_ms` null | One shot. Overlay sends `ended` when the last puff is gone; server stops. Until ended. |
 | smoke, `duration_ms` set | Spawn `density` puffs per second until the clock, then stop. Puffs clear with the slot. |
-| smoke, `playback=loop`, `duration_ms` null | Spawn until Stop. Sticky, same as other slots with no duration. |
-| `playback=once`, hearts, `duration_ms` null | One shot. Overlay sends `ended` when the last heart is gone; server stops. |
+| smoke, `playback=loop`, `duration_ms` null | Spawn until Stop. Banner. |
+| `playback=once`, hearts, `duration_ms` null | One shot. Overlay sends `ended` when the last heart is gone; server stops. Until ended. |
 | hearts, `duration_ms` set | Spawn `density` hearts per second until the clock, then stop. Hearts clear with the slot. |
-| hearts, `playback=loop`, `duration_ms` null | Spawn until Stop. |
-| `playback=once`, emote, **Linger** off, `duration_ms` null | One shot. Overlay sends `ended` when the last picture is gone; server stops. |
-| emote, **Linger** on, `duration_ms` null | One shot if `once`, or spray if `loop`. Pictures bounce inside the world, slow down, and rest on the floor. The slot stays until Stop. Not ended by the sim. |
+| hearts, `playback=loop`, `duration_ms` null | Spawn until Stop. Banner. |
+| `playback=once`, emote, **Linger** off, `duration_ms` null | One shot. Overlay sends `ended` when the last picture is gone; server stops. Until ended. |
+| emote, **Linger** on, `duration_ms` null | One shot if `once`, or spray if `loop`. Pictures bounce inside the world, slow down, and rest on the floor. The slot stays until Stop. Banner. Not ended by the sim. |
 | emote, `duration_ms` set | Spray `density` pictures per second until the clock, then stop. Pictures clear with the slot. A live set holds at 300. |
-| emote, `playback=loop`, `duration_ms` null | Spray until Stop, holding at 300 live pictures. |
+| emote, `playback=loop`, `duration_ms` null | Spray until Stop, holding at 300 live pictures. Banner. |
 | `playback=once`, video/audio, `duration_ms` set | Stop at duration even if the file is longer (cut). If the file ends first, **hold last frame / silence** until duration (do not loop). |
-| Image/gif/text/wash, `duration_ms` null or `<= 0` | Sticky until Stop. Zero is not a timer. |
+| Image/gif/text/wash, `duration_ms` null or `<= 0` | Banner until Stop. Zero is not a timer. |
 | wash, `duration_ms` set | Loop until the clock, then stop. |
 | `solo_audio` on, successful `show` of video, audio, or a group that has one | Stop the other live video, audio, and groups that have them. The one that just fired stays. Text, image, gif, confetti, smoke, hearts, emote, and wash stay. **Update** does not. Off is overlap, including stacked audio. |
 | Group, `duration_ms` set | Stop the whole group at that wall-clock. |
-| Group, `duration_ms` null, only play-once video/audio children (no `loop`) | Overlay sends `ended` on the **group** id when the last once-media ends; server stops. |
-| Group, `duration_ms` null, no once-media or any child `loop` | Sticky until Stop. |
+| Group, `duration_ms` null, only play-once video/audio children (no `loop`) | Overlay sends `ended` on the **group** id when the last once-media ends; server stops. Until ended. |
+| Group, `duration_ms` null, no once-media or any child `loop` | Banner until Stop. |
 
 Retrigger while visible: restart media from the start, re-render text, restart the duration timer. That is Fire. **Update** re-renders text and may swap `media` / `volume` without motion, without a new `seq`, and without touching the timer.
 
@@ -347,7 +372,7 @@ CREATE TABLE visible (
 );
 ```
 
-On **show** of a slot with no effective duration: upsert this row. On stop / stop_all / duration stop / `ended`: delete. On process start: load rows, put them in memory, so the first overlay snapshot restores those stickies. Timed fires never write here.
+On **show** of a banner (no effective duration and not waiting for `ended`): upsert this row. On stop / stop_all / duration stop / `ended`: delete. On process start: load rows, put them in memory, so the first overlay snapshot restores those banners. Timed fires and slots that wait for `ended` never write here.
 
 Media library is the `media/` directory (`GET /api/media` lists it). No extra table.
 
