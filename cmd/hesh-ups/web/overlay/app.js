@@ -446,8 +446,11 @@
       n.style.width = (canvasW || 0) + "px";
       n.style.height = (canvasH || 0) + "px";
       n.style.zIndex = String(meta.z || 0);
+      // Burst pieces spawn at the origin. An off-canvas muzzle must still paint onto the canvas.
+      n.style.overflow = meta.media_kind === "emote" ? "visible" : "";
       return;
     }
+    n.style.overflow = "";
     n.style.left = (meta.x || 0) + "px";
     n.style.top = (meta.y || 0) + "px";
     n.style.width = (meta.w || 100) + "px";

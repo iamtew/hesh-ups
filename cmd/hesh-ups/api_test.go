@@ -2964,6 +2964,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(js, "canvas.style.zoom") {
 		t.Fatal("canvas must scale with zoom")
 	}
+	if !strings.Contains(js, `n.style.overflow = meta.media_kind === "emote" ? "visible"`) {
+		t.Fatal("emote burst must paint pieces from an off-canvas origin")
+	}
 	if strings.Contains(js, "el.volume = 0") || strings.Contains(js, `setAttribute("muted"`) {
 		t.Fatal("playback must not start silent")
 	}

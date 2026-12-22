@@ -653,7 +653,7 @@
       var z = layer.clientWidth / (state.canvas.w || 1);
       var host = document.createElement("div");
       host.style.position = "absolute";
-      host.style.overflow = "hidden";
+      host.style.overflow = burstStyle ? "visible" : "hidden";
       host.style.pointerEvents = "none";
       host.style.zoom = isFinite(z) && z > 0 ? String(z) : "1";
       if (burstStyle) {
