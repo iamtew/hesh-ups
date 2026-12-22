@@ -1344,6 +1344,9 @@ func TestCanvasOverlayPreviewBg(t *testing.T) {
 	if !strings.Contains(menu, `getElementById("overlay-preview-bg")`) || !strings.Contains(menu, "overlay_preview_bg") {
 		t.Fatal("overlay preview background payload is composer-only")
 	}
+	if !strings.Contains(menu, "Could not save settings") {
+		t.Fatal("failed settings save must not paint or close")
+	}
 	css := mustRead(t, "web/composer/style.css")
 	if !strings.Contains(css, `#stage[data-bg="studio_navy"]`) || !strings.Contains(css, `#stage[data-bg="checkerboard_big"]`) || !strings.Contains(css, `#stage[data-bg="checkerboard_small"]`) {
 		t.Fatal("composer stage paints the saved canvas background")

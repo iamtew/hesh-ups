@@ -5873,7 +5873,10 @@
     if (v !== "studio_navy" && v !== "checkerboard_big" && v !== "checkerboard_small") v = "black";
     stage.setAttribute("data-bg", v);
   };
-  fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
+  fetch("/api/settings").then(function (r) {
+    if (!r.ok) throw new Error("settings");
+    return r.json();
+  }).then(function (kv) {
     window.heshApplyCanvasBg(kv.composer_canvas_bg);
   }).catch(function () {});
   window.heshReload = function () { return load(); };

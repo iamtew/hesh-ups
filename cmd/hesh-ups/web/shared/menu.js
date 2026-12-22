@@ -830,7 +830,11 @@
 
   function commitSettings() {
     if (!settingsOverlay || settingsOverlay.hidden) return;
-    saveSettings().then(function () {
+    saveSettings().then(function (r) {
+      if (!r || !r.ok) {
+        window.heshFail("Could not save settings");
+        return;
+      }
       if (window.heshSetToken) window.heshSetToken(document.getElementById("app-token").value);
       if (window.heshApplyNameSize) {
         var nameSize = document.getElementById("plot-name-size");
@@ -842,6 +846,8 @@
       }
       settingsOverlay.hidden = true;
       if (window.heshReload) window.heshReload();
+    }).catch(function () {
+      window.heshFail("Could not save settings");
     });
   }
 
