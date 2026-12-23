@@ -551,7 +551,6 @@
       var tries = 0;
       function start() {
         if (started || tries > 2) return;
-        if (!el.isConnected) return;
         var slot = el.closest(".slot");
         if (slot && !slot.classList.contains("is-on")) return;
         // Overlay preview must know the mute flag, and if mute is on the OBS

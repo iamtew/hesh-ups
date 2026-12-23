@@ -2982,6 +2982,11 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(js, "waitingPlay") || !strings.Contains(js, "obsDetectDone") || !strings.Contains(js, "previewMuteReady") {
 		t.Fatal("mute preview must wait for detectOBS and config before the first play")
 	}
+	startAt := strings.Index(js, "function start()")
+	heshAt := strings.Index(js, "el._heshStart = start")
+	if startAt < 0 || heshAt < startAt || strings.Contains(js[startAt:heshAt], "el.isConnected") {
+		t.Fatal("group member start runs before the child is in the slot")
+	}
 	if !strings.Contains(js, "el.volume = vol") || !strings.Contains(js, `err.name === "NotAllowedError"`) {
 		t.Fatal("play at slot volume, mute only when blocked")
 	}
