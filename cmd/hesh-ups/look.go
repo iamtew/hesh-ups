@@ -82,6 +82,7 @@ type Look struct {
 	Hearts      []Heart  `json:"hearts,omitempty"`   // hearts: 1–6 cards. Not Fill/Stroke/StrokeW
 	Opacity     int      `json:"opacity,omitempty"`  // text, image, gif, video, wash: 0–100; omitted is 100
 	opacitySet  bool
+	MediaFit    string `json:"media_fit,omitempty"` // image, gif, video: contain | cover; omitted is contain
 }
 
 func defaultLook() Look {
@@ -91,7 +92,7 @@ func defaultLook() Look {
 		Align: "center", VAlign: "middle", Fit: "shrink",
 		Motion: "fade", MotionOut: "fade", MotionMS: 200, motionMSSet: true,
 		MotionFrom: "bottom", MotionTo: "bottom",
-		Opacity: 100,
+		Opacity: 100, MediaFit: "contain",
 	}
 }
 
@@ -144,6 +145,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		HeartOn    []string `json:"heart_on"`
 		Hearts     []Heart  `json:"hearts"`
 		Opacity    *int     `json:"opacity"`
+		MediaFit   string   `json:"media_fit"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
@@ -186,6 +188,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Style: r.Style, Linger: r.Linger, Faces: r.Faces, Emotes: r.Emotes,
 		HeartOn: r.HeartOn, Hearts: r.Hearts,
 		Opacity: op, opacitySet: opSet,
+		MediaFit: r.MediaFit,
 	}.norm()
 	return nil
 }
@@ -199,7 +202,7 @@ func (l Look) empty() bool {
 		!l.widthSet && !l.turbSet && l.Lifetime == 0 &&
 		l.Style == "" && !l.Linger && l.Faces == "" && len(l.Emotes) == 0 &&
 		len(l.HeartOn) == 0 && len(l.Hearts) == 0 &&
-		!l.opacitySet
+		!l.opacitySet && l.MediaFit == ""
 }
 
 func (l Look) norm() Look {
@@ -312,6 +315,9 @@ func (l Look) norm() Look {
 		}
 		d.opacitySet = d.Opacity != 100
 	}
+	if l.MediaFit != "" {
+		d.MediaFit = strings.ToLower(strings.TrimSpace(l.MediaFit))
+	}
 	return d
 }
 
@@ -319,6 +325,12 @@ func (l Look) norm() Look {
 func (l Look) stripOpacity() Look {
 	l.Opacity = 100
 	l.opacitySet = false
+	return l
+}
+
+// stripMediaFit drops the knob on kinds that do not use it. Omitted stays contain.
+func (l Look) stripMediaFit() Look {
+	l.MediaFit = ""
 	return l
 }
 
@@ -663,6 +675,7 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		HeartOn    []string `json:"heart_on,omitempty"`
 		Hearts     []Heart  `json:"hearts,omitempty"`
 		Opacity    *int     `json:"opacity,omitempty"`
+		MediaFit   string   `json:"media_fit,omitempty"`
 	}
 	o := lookJSON{
 		Font: l.Font, FontSize: l.FontSize, FontWeight: l.FontWeight,
@@ -690,6 +703,9 @@ func (l Look) MarshalJSON() ([]byte, error) {
 	if l.opacitySet {
 		op := l.Opacity
 		o.Opacity = &op
+	}
+	if l.MediaFit == "cover" {
+		o.MediaFit = "cover"
 	}
 	return json.Marshal(o)
 }
@@ -863,6 +879,11 @@ func validLook(l Look) (errKey, msg string) {
 	case "shrink", "wrap", "ellipsis", "ticker":
 	default:
 		return "invalid_slot", "invalid look fit"
+	}
+	switch l.MediaFit {
+	case "", "contain", "cover":
+	default:
+		return "invalid_slot", "invalid look media_fit"
 	}
 	switch l.Motion {
 	case "fade", "slide", "scale", "pop":

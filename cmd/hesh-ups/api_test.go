@@ -4196,6 +4196,80 @@ func TestOpacity(t *testing.T) {
 	}
 }
 
+func TestMediaFit(t *testing.T) {
+	s, ts := testSrv(t)
+	putLogo(t, s, ts)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/logo", map[string]any{
+		"id": "logo", "label": "Logo", "x": 100, "y": 40, "w": 320, "h": 180, "z": 1,
+		"media_kind": "image", "media_path": "logo.png", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"media_fit": "cover"},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var saved Slot
+	if json.Unmarshal(b, &saved) != nil || saved.Look.MediaFit != "cover" || !strings.Contains(string(b), `"media_fit":"cover"`) {
+		t.Fatal("image cover", string(b))
+	}
+	var st struct {
+		Slots []Slot `json:"slots"`
+	}
+	getJSON(t, ts, "/api/state", &st)
+	found := false
+	for _, sl := range st.Slots {
+		if sl.ID == "logo" {
+			found = true
+			if sl.Look.MediaFit != "cover" {
+				t.Fatal("state cover", sl.Look.MediaFit)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("logo missing")
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	doJSON(t, "POST", ts+"/api/popup/logo", nil)
+	show := readType(t, c, "show", 2*time.Second)
+	lk, _ := show["look"].(map[string]any)
+	if lk["media_fit"] != "cover" {
+		t.Fatal("show cover", show)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/banner", map[string]any{
+		"id": "banner", "label": "Banner", "x": 0, "y": 0, "w": 40, "h": 40, "z": 0,
+		"media_kind": "text", "text_template": "Hi", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"media_fit": "cover"},
+	})
+	if res.StatusCode != 200 || json.Unmarshal(b, &saved) != nil || saved.Look.MediaFit == "cover" || strings.Contains(string(b), `"media_fit"`) {
+		t.Fatal("text drops media_fit", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/pop", map[string]any{
+		"id": "pop", "label": "Pop", "x": 0, "y": 0, "w": 40, "h": 40, "z": 1,
+		"media_kind": "confetti", "playback": "once", "enabled": true,
+		"look": map[string]any{"media_fit": "cover"},
+	})
+	if res.StatusCode != 200 || json.Unmarshal(b, &saved) != nil || saved.Look.MediaFit == "cover" || strings.Contains(string(b), `"media_fit"`) {
+		t.Fatal("confetti drops media_fit", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/logo", map[string]any{
+		"id": "logo", "label": "Logo", "x": 100, "y": 40, "w": 320, "h": 180, "z": 1,
+		"media_kind": "image", "media_path": "logo.png", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"media_fit": "fill"},
+	})
+	if res.StatusCode != 400 {
+		t.Fatal("unknown media_fit", res.StatusCode, string(b))
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, "Contain") || !strings.Contains(js, "Cover") || !strings.Contains(js, `s.look.media_fit === "cover"`) {
+		t.Fatal("composer media fit")
+	}
+	ov := mustRead(t, "web/overlay/app.js")
+	if !strings.Contains(ov, `look.media_fit === "cover"`) || !strings.Contains(ov, "objectFit") {
+		t.Fatal("overlay media fit")
+	}
+}
+
 func TestSoloAudio(t *testing.T) {
 	s, ts := testSrv(t)
 	var kv map[string]string

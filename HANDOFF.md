@@ -55,35 +55,6 @@ Rejected. Do not bring these back:
 - Auto-writing a Windows Firewall rule
 - Mixing Gift bomb, pause/skip/mute, or 7TV into this item
 
-## Image fit
-
-Decided. Not built.
-
-Image, gif, and video fill the slot box with `object-fit: contain`. Overlay: `.slot img, .slot video` in `cmd/hesh-ups/web/overlay/style.css`. Composer plot: `.box-fill img, .box-fill video` in `cmd/hesh-ups/web/composer/style.css`. Overlay `fillKind` creates the `<img>` / `<video>`. Composer `fillBox` does the same. Text **Fit** is `look.fit` (`shrink` / `wrap` / `ellipsis` / `ticker`) on text slots only. There is no image fit knob. Media inspector today is file, Existing, Opacity, and on video Playback and Volume (`inspSec("media")` in `cmd/hesh-ups/web/composer/app.js`). `look.opacity` already lives on image, gif, and video; other kinds drop it in the slot PUT (`stripOpacity` in `cmd/hesh-ups/http.go`).
-
-The product words are **Contain** and **Cover**. Default **Contain**.
-
-**Contain and Cover**
-
-- Image, gif, and video Media inspector gets **Fit** with **Contain** and **Cover**. **Contain** is the default and matches today: the whole picture sits in the box. **Cover** fills the box and crops the overflow.
-- Overlay, Composer plot, snapshot, and `show` apply the saved value. Old slots with no key stay **Contain**.
-- Look key `media_fit`: `contain` (default) or `cover`. Not `look.fit`. Text **Fit** stays shrink / wrap / ellipsis / ticker. `validLook` still owns text `fit`.
-- Save drops `media_fit` on kinds that are not image, gif, or video, same idea as `stripOpacity`. Omitted marshals as contain, same idea as omitted `opacity` 100.
-- Emote pieces stay `object-fit: contain` (`.slot img.emote-piece`). Audio has no picture.
-- No crop rectangle, no drag-to-reframe, no Stretch / Fill.
-
-**Files:** `cmd/hesh-ups/look.go` (`Look`, `UnmarshalJSON`, `MarshalJSON`, `norm`, `empty`, `validLook`, strip on other kinds). `cmd/hesh-ups/http.go` (strip on save next to `stripOpacity`). `cmd/hesh-ups/web/overlay/style.css` and `cmd/hesh-ups/web/overlay/app.js` (apply on slot img/video). `cmd/hesh-ups/web/composer/style.css` and `cmd/hesh-ups/web/composer/app.js` (Media **Fit**, plot fill). When it ships: `docs/SPEC.md` look table; `docs/md/composer.md` image / gif / video rows. Leave text `look.fit` and `look.js` text Fit. Leave emote-piece CSS. Leave wash, confetti, smoke, hearts.
-
-**Tests:** `go test`. PUT image `media_fit` `cover` roundtrips on `/api/state` and overlay `show`. PUT `cover` on a text or confetti slot drops the key. Unknown value is `400`. Composer JS contains **Contain** and **Cover**. Overlay and Composer apply `cover` on slot img/video. Extend `TestLookRoundtrip` or `TestOpacity` in `cmd/hesh-ups/api_test.go`; HTML/JS greps stay string contains.
-
-Rejected. Do not bring these back:
-
-- Reusing text `look.fit` for pictures
-- Stretch, Fill, or a crop rectangle
-- Cover as the default
-- Fit on audio, emote, wash, or confetti
-- Changing emote-piece `object-fit`
-
 ## Text shadow
 
 Decided. Not built.

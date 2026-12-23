@@ -2219,12 +2219,14 @@
       if (s.media_kind === "image" || s.media_kind === "gif") {
         var img = document.createElement("img");
         img.src = "/media/" + s.media_path;
+        img.style.objectFit = (s.look && s.look.media_fit === "cover") ? "cover" : "contain";
         fill.appendChild(img);
       } else if (s.media_kind === "video" && s.media_path) {
         var v = document.createElement("video");
         v.muted = true;
         v.autoplay = true;
         v.src = "/media/" + s.media_path;
+        v.style.objectFit = (s.look && s.look.media_fit === "cover") ? "cover" : "contain";
         if (s.playback === "loop") v.loop = true;
         fill.appendChild(v);
       } else if (s.media_kind === "text") {
@@ -3705,7 +3707,12 @@
         ], s.playback || "once") +
           sliderRow("f-vol", "Volume", s.volume, 0, 100, '<span class="unit">%</span>');
       }
-      if (kind === "image" || kind === "gif" || kind === "video") mediaInner += opacityRow(s);
+      if (kind === "image" || kind === "gif" || kind === "video") {
+        mediaInner += choiceRow("f-media-fit", "Fit", [
+          { value: "contain", label: "Contain" },
+          { value: "cover", label: "Cover" },
+        ], (s.look && s.look.media_fit) || "contain") + opacityRow(s);
+      }
       html += inspSec("media", "Media", mediaInner, true);
     }
     if (kind === "confetti") {
@@ -3991,6 +3998,11 @@
         var opN = Math.round(+opEl.value);
         if (!(opN >= 0)) opN = 100;
         return Math.min(100, opN);
+      })(),
+      media_fit: (function () {
+        var fitEl = document.getElementById("f-media-fit");
+        if (!fitEl) return undefined;
+        return fitEl.value === "cover" ? "cover" : "contain";
       })(),
       mark: (prev.mark && MARKS.indexOf(String(prev.mark).toLowerCase()) >= 0) ? prev.mark : undefined,
       primary: themeColorValue("f-primary", "primary", prev),
@@ -4538,7 +4550,7 @@
       return;
     }
     if (id === "f-label" || id === "f-text" || id === "f-theme" || id === "f-wash" ||
-        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" ||
+        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" || id === "f-media-fit" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
         id === "f-width" || id === "f-turbulence" || id === "f-lifetime" ||
         (id && id.indexOf("f-heart-") === 0)) {
@@ -4570,7 +4582,7 @@
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
       "f-width": 1, "f-turbulence": 1, "f-lifetime": 1,
-      "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1 };
+      "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1, "f-media-fit": 1 };
     if (!persistIds[field] && !(field && field.indexOf("f-heart-") === 0)) return;
     if (colorPopOpen() && field === iroTarget) return;
     if (colorPopOpen()) cancelColorPop();

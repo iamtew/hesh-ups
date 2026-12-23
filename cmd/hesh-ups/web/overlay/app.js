@@ -386,6 +386,10 @@
     return String(n / 100);
   }
 
+  function mediaFit(look) {
+    return look && look.media_fit === "cover" ? "cover" : "contain";
+  }
+
   // A still slot keeps the layer. Flat media blanks if the slot transforms.
   function primeWill(n, id) {
     if (n._willEnd) {
@@ -515,6 +519,7 @@
     if (kind === "image" || kind === "gif") {
       var img = document.createElement("img");
       img.src = (msg.media_url || "") + (msg.seq != null ? "?s=" + msg.seq : "");
+      img.style.objectFit = mediaFit(msg.look);
       host.appendChild(img);
       return;
     }
@@ -530,7 +535,10 @@
       el._heshURL = msg.media_url || "";
       el._heshEnded = ended || null;
       el.volume = vol;
-      if (kind === "video") el.style.opacity = solid(msg.look);
+      if (kind === "video") {
+        el.style.opacity = solid(msg.look);
+        el.style.objectFit = mediaFit(msg.look);
+      }
       if (!pooled) el.src = mediaSrc(msg);
       el.loop = msg.playback === "loop";
       if (!el._heshBound) {
@@ -912,6 +920,7 @@
       var img = host.querySelector("img");
       var next = mediaSrc(msg);
       if (img) {
+        img.style.objectFit = mediaFit(msg.look);
         if (img.getAttribute("src") !== next) img.src = next;
         return;
       }
@@ -931,7 +940,10 @@
         el._heshEnded = ended || null;
         el.loop = msg.playback === "loop";
         el.volume = vol;
-        if (kind === "video") el.style.opacity = solid(msg.look);
+        if (kind === "video") {
+          el.style.opacity = solid(msg.look);
+          el.style.objectFit = mediaFit(msg.look);
+        }
         return;
       }
       releaseMedia(host);

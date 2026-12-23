@@ -41,8 +41,8 @@ Each slot is one kind, chosen when you add it. The panel only shows the controls
 | Kind | What you set |
 | --- | --- |
 | **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Opacity** (how solid, 0–100; full when unset). **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel, HEX, **Save**, and **Cancel**), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls). The color pop stays open until **Save** or **Cancel**. |
-| **image** / **gif** | A file (pick or drop) under **Media**, and **Opacity** |
-| **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media**. Video also has **Opacity** |
+| **image** / **gif** | A file (pick or drop) under **Media**, **Fit** (**Contain** keeps the whole picture in the box; **Cover** fills the box and crops), and **Opacity** |
+| **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media**. Video also has **Fit** (**Contain** / **Cover**) and **Opacity** |
 | **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
 | **smoke** | **Palette**, Density, Size, Width, Turbulence, Lifetime, and Playback. Palette opens the color pop: wheel, HEX, **Save**, and **Cancel**. The half-circle is the origin. Puffs grow from that point and are not clipped to a box. |
 | **hearts** | 1–6 cards. A folded card shows the heart. Open a card for **Fill** (one color, or two or three colors with **Direction** **Up**, **Down**, **Left**, or **Right**), **Stroke**, and **Stroke w**. Fill and Stroke open the color pop: wheel, HEX, **Save**, and **Cancel**. **Add heart** until six. Then Density, Speed, Size, and Playback. The box is where they rise. |
