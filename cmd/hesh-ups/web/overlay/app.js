@@ -145,9 +145,11 @@
 
   function unlockAudio() {
     audioUnlocked = true;
+    // Mute preview keeps the blocked-play queue so a later unmute can still
+    // retry sound on the next click.
+    if (previewMuted()) return;
     pendingSound.forEach(function (el) {
       if (!el.isConnected) return;
-      if (previewMuted()) return;
       el.muted = false;
       el.volume = el._heshVol != null ? el._heshVol : 1;
       var p = el.play();
