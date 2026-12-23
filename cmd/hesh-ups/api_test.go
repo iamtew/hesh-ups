@@ -3218,6 +3218,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, "Match OBS") || !strings.Contains(html, "Front") {
 		t.Fatal("Match OBS and Front/Back")
 	}
+	if !strings.Contains(mustRead(t, "web/shared/menu.js"), "heshPutCanvas") || !strings.Contains(comp, "window.heshPutCanvas = putCanvas") {
+		t.Fatal("Match OBS uses the same canvas write queue as Width and Height")
+	}
 	if !strings.Contains(html, "> Triggers") || !strings.Contains(html, "> Overlay preview") {
 		t.Fatal("composer bar must name Triggers and Overlay preview")
 	}

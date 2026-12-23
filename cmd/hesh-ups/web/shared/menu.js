@@ -896,6 +896,10 @@
   document.getElementById("obs-match").addEventListener("click", function () {
     var btn = document.getElementById("obs-match");
     if (!btn.dataset.w || !btn.dataset.h) return;
+    if (window.heshPutCanvas) {
+      window.heshPutCanvas(btn.dataset.w, btn.dataset.h);
+      return;
+    }
     var canvasBody = { canvas_w: btn.dataset.w, canvas_h: btn.dataset.h };
     if (window.heshOverlayID) canvasBody.overlay_id = window.heshOverlayID();
     fetch("/api/settings", {

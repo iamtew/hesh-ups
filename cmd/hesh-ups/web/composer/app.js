@@ -5198,6 +5198,7 @@
     }).catch(function () { return load(); });
     return canvasPut;
   }
+  window.heshPutCanvas = putCanvas;
   function canvasPx(el) {
     var t = String(el.value || "").trim();
     if (!/^[0-9]+$/.test(t)) return 0;
