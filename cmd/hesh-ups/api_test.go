@@ -4624,6 +4624,20 @@ func TestSBFill(t *testing.T) {
 	if vars["user"] != "Pat" || vars["amount"] != "$1.00" || vars["message"] != "thanks" {
 		t.Fatal(vars)
 	}
+	if json.Unmarshal([]byte(`{"user":{"name":"Bea"},"recipient":{"name":"Ada"},"subTier":"1000"}`), &data) != nil {
+		t.Fatal("json")
+	}
+	vars = sbFill("Twitch", "GiftSub", data)
+	if vars["user"] != "Ada" || vars["gifter"] != "Bea" || vars["amount"] != "1" || vars["tier"] != "1000" {
+		t.Fatal(vars)
+	}
+	if json.Unmarshal([]byte(`{"user":{"name":"Bea"},"total":10,"subTier":"1000"}`), &data) != nil {
+		t.Fatal("json")
+	}
+	vars = sbFill("Twitch", "GiftBomb", data)
+	if vars["user"] != "Bea" || vars["amount"] != "10" || vars["tier"] != "1000" {
+		t.Fatal(vars)
+	}
 }
 
 func TestSBBindings(t *testing.T) {
@@ -5083,6 +5097,69 @@ func TestSBDispatch(t *testing.T) {
 	}
 	if !kept {
 		t.Fatal("binding dropped")
+	}
+	on := `{"twitch":"1","youtube":"1","kick":"1","tips":"0","hardware":"0","other":"0"}`
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_platforms": on})
+	putText(t, ts, "gift", "{user} {amount} {gifter}")
+	bindSB(t, ts, "gift", "Twitch", "GiftSub", "fire", "")
+	push("Twitch", "GiftSub", map[string]any{
+		"fromCommunitySubGift": false, "communitySubGiftCount": 0,
+		"user": map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Ada"},
+	})
+	st = waitShown(t, ts, "gift", true)
+	ev = st["events"].([]any)[0].(map[string]any)
+	detail = map[string]string{}
+	if ev["action"] != "show" || json.Unmarshal([]byte(ev["detail"].(string)), &detail) != nil || detail["user"] != "Ada" || detail["amount"] != "1" || detail["gifter"] != "Bea" {
+		t.Fatal(ev)
+	}
+	doJSON(t, "POST", ts+"/api/popup/gift/stop", nil)
+	waitShown(t, ts, "gift", false)
+	push("Twitch", "GiftSub", map[string]any{
+		"fromCommunitySubGift": true, "communitySubGiftCount": 1,
+		"user": map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Cyd"},
+	})
+	st = waitShown(t, ts, "gift", true)
+	ev = st["events"].([]any)[0].(map[string]any)
+	detail = map[string]string{}
+	if ev["action"] != "show" || json.Unmarshal([]byte(ev["detail"].(string)), &detail) != nil || detail["user"] != "Cyd" || detail["amount"] != "1" {
+		t.Fatal(ev)
+	}
+	doJSON(t, "POST", ts+"/api/popup/gift/stop", nil)
+	waitShown(t, ts, "gift", false)
+	push("Twitch", "GiftSub", map[string]any{
+		"fromCommunitySubGift": true, "communitySubGiftCount": 10,
+		"user": map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Dee"},
+	})
+	time.Sleep(150 * time.Millisecond)
+	st = map[string]any{}
+	getJSON(t, ts, "/api/state", &st)
+	if slotVisible(st, "gift") {
+		t.Fatal("bomb GiftSub showed")
+	}
+	push("Twitch", "GiftSub", map[string]any{
+		"fromCommunitySubGift": true,
+		"user":                 map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Eve"},
+	})
+	waitShown(t, ts, "gift", true)
+	bindSB(t, ts, "gift", "Twitch", "GiftSub", "stop", "")
+	push("Twitch", "GiftSub", map[string]any{
+		"fromCommunitySubGift": true, "communitySubGiftCount": 10,
+		"user": map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Fay"},
+	})
+	time.Sleep(150 * time.Millisecond)
+	if !slotVisible(waitShown(t, ts, "gift", true), "gift") {
+		t.Fatal("bomb GiftSub stopped")
+	}
+	putText(t, ts, "bomb", "{user} {amount}")
+	bindSB(t, ts, "bomb", "Twitch", "GiftBomb", "fire", "")
+	push("Twitch", "GiftBomb", map[string]any{
+		"user": map[string]any{"name": "Bea"}, "total": 10,
+	})
+	st = waitShown(t, ts, "bomb", true)
+	ev = st["events"].([]any)[0].(map[string]any)
+	detail = map[string]string{}
+	if ev["action"] != "show" || json.Unmarshal([]byte(ev["detail"].(string)), &detail) != nil || detail["user"] != "Bea" || detail["amount"] != "10" {
+		t.Fatal(ev)
 	}
 }
 

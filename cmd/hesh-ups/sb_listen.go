@@ -676,6 +676,10 @@ func (c *sbClient) dispatch(source, typ string, data map[string]any) {
 	if plats[sbBucket(source)] != "1" {
 		return
 	}
+	// A bomb of 2+ also emits per-recipient GiftSub. Those must not Fire or Stop.
+	if sbSkipBombGiftSub(source, typ, data) {
+		return
+	}
 	col := c.s.activeCollection()
 	rows, err := c.s.db.Query(`SELECT id, slot_id, action, reward_title FROM sb_bindings
 		WHERE collection_id=? AND lower(source)=lower(?) AND lower(type)=lower(?)

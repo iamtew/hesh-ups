@@ -252,6 +252,23 @@ func sbBool(v any) bool {
 	return ok && b
 }
 
+// sbSkipBombGiftSub is a Twitch GiftSub that Streamer.bot also sent as GiftBomb.
+// A targeted gift and one random gift still dispatch. Missing count does not skip.
+func sbSkipBombGiftSub(source, typ string, data map[string]any) bool {
+	if sbKey(source, typ) != "twitch.giftsub" {
+		return false
+	}
+	if !sbBool(sbAt(data, "fromCommunitySubGift")) {
+		return false
+	}
+	s, ok := sbInt(sbAt(data, "communitySubGiftCount"))
+	if !ok {
+		return false
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	return err == nil && n >= 2
+}
+
 // sbGeneric is More, and any event the shipped catalog does not map.
 // First hit wins. It does not set tier or gifter, and it never reads broadcaster.
 func sbGeneric(data map[string]any) map[string]string {

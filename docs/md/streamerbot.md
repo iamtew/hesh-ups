@@ -41,4 +41,6 @@ No C#, no commands, no auto-run. Fetch URL Variable Name is filled; parse JSON c
 
 On a Triggers row, **Add Streamer.bot event** picks an event. **Fire** shows the slot. **Stop** takes it down. Both stay on the line. A channel reward needs the reward’s name. Chat, whispers, and the rest of **More** fill `{user}`, `{amount}`, and `{message}` from the first field that has them.
 
+**Twitch · GiftSub** is a targeted gift or one random gift. `{user}` is the recipient. A bomb of two or more also sends those GiftSub events; Hesh Ups skips them on the websocket. Bind **Twitch · GiftBomb** for the bomb. `{user}` is the gifter and `{amount}` is the total. A Fetch URL on GiftSub still fires.
+
 The app only listens. It does not send chat, run a Streamer.bot action, or replace the Fetch URL import.

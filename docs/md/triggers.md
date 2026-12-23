@@ -23,6 +23,8 @@ A green mark means that slot is on stream. Slots with the eye off stay on the li
 
 Under **Fire**, **Update**, and **Stop**, each Streamer.bot event on that slot is one line when its switch is on. The line shows the name, **Fire** and **Stop** (both stay; the one in use is marked), the reward title when there is one, and **Trash**. **Fire all**, the row buttons, and **Fire again** do not use these lines. Settings → **Streamer.bot** is the same host, port, password, and six switches as Composer. Unticking a platform hides those lines and stops new ones. The saved lines stay.
 
+**Twitch · GiftSub** fires a targeted gift and one random gift. A bomb of two or more does not fire or stop that line. Bind **Twitch · GiftBomb** if bombs should show. **Copy fire URL** on GiftSub still fires.
+
 Group members are not their own rows. Fire the group.
 
 **Last fire** sits under the list. Each row is a successful Fire or Update: the time, the slot, and the values that came in with it. **Fire again** sends those values back to that slot. It is not the Ada sample on **Fire**. If the slot is gone, the row stays and **Fire again** does not. An empty log stays empty.
