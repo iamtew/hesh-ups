@@ -90,3 +90,128 @@ Rejected. Do not bring these back:
 - Auto-writing a Windows Firewall rule
 - Mixing Gift bomb, pause/skip/mute, or 7TV into this item
 
+## Canvas size
+
+Decided. Not built.
+
+Canvas size is per overlay (`overlays.canvas_w` / `canvas_h`). Composer canvas row (`.bar-canvas` in `cmd/hesh-ups/web/composer/index.html`) has **720p** (`#btn720`) and **1080p** (`#btn1080`). Those PUT `/api/settings` with `canvas_w`, `canvas_h`, and `overlay_id` (`cmd/hesh-ups/web/composer/app.js`). Settings **Match OBS** (`#obs-match` in `cmd/hesh-ups/web/shared/menu.js`) writes the same keys from OBS `baseWidth` / `baseHeight`. Bottom bar `#plot-size` already shows `state.canvas` as `1920×1080`. `handleSettings` (`cmd/hesh-ups/http.go`) parses those keys and calls `setCanvasOverlay` (`cmd/hesh-ups/db.go`). `setCanvasOverlay` turns `w <= 0` into 1920 and `h <= 0` into 1080. There is no typed size on the canvas row. Transform **Width** / **Height** (`f-w` / `f-h`) are the slot box, not the canvas. The API already accepts portrait: `TestCollections` PUTs `1080`×`1920`. A size change already returns the plot to Fit (`plotFit` when `state.canvas` changes). Slot `x,y,w,h` stay put.
+
+The product words on the canvas row are **Width** and **Height**. Keep **720p**, **1080p**, and **Match OBS**.
+
+**Typed canvas Width and Height**
+
+- Canvas row shows **Width** and **Height** for this overlay’s canvas, filled from `state.canvas`. Typing a positive integer pair and committing writes that overlay through the same PUT `/api/settings` path as **720p**, including `overlay_id` from `heshOverlayID`.
+- **720p** still writes `1280`×`720`. **1080p** still writes `1920`×`1080`. **Match OBS** still copies OBS canvas. After any of those, or a typed write, the fields show the new size.
+- Portrait `1080`×`1920` is a typed size. No extra preset button.
+- Empty, not an integer, or `<= 0` does not write. Do not let `setCanvasOverlay` turn a typed `0` into 1920×1080.
+- A size change returns to Fit, same as **720p**. Slot boxes stay where they are. Overlay preview and OBS pick up the new canvas from the next `config` (`broadcastConfig` already runs after settings).
+- **Create / update Browser Source** still uses that overlay’s canvas. The Meat Bag still runs it after a size change if the OBS source should match.
+- **720p** is selected only when the canvas is `1280`×`720`. **1080p** only when `1920`×`1080`. Today the class is width-only (`state.canvas.w === 1280` / `1920`), so a typed `1280`×`1920` would light **720p**. Fix that with this item.
+- Hints on **Width** and **Height**: Sets this overlay's canvas. Same sentence as **720p**.
+- These fields are the canvas. Transform **Width** / **Height** stay the slot box.
+
+**Files:** `cmd/hesh-ups/web/composer/index.html` (Width and Height on `.bar-canvas`). `cmd/hesh-ups/web/composer/app.js` (read, PUT, fill, 720p/1080p selected state, Hints). `cmd/hesh-ups/http.go` / `cmd/hesh-ups/db.go` only if a typed `<= 0` can still reach `setCanvasOverlay`. When it ships: `docs/SPEC.md` canvas row, Canvas size change, Settings canvas keys; `docs/md/composer.md` (canvas row copy and Hints table). Leave Transform `f-w` / `f-h`. Leave Match OBS in `menu.js` except that the new fields must show the size it wrote. Leave overlay pages. Do not add a canvas max. Match OBS already writes whatever OBS reports.
+
+**Tests:** `go test`. Composer HTML contains canvas **Width** and **Height** (`mustRead` of `web/composer/index.html`, same as the other Composer chrome greps in `cmd/hesh-ups/api_test.go`). Keep `TestCollections` PUT `1080`×`1920`. Keep `TestOverlays` PUT with `overlay_id` writing that overlay and leaving the first overlay. Add a PUT of a typed pair that is not 720p or 1080p and assert `/api/state` canvas. PUT `0` or a non-integer does not change the stored size.
+
+Rejected. Do not bring these back:
+
+- A 1080×1920 preset button
+- Dropping **720p**, **1080p**, or **Match OBS**
+- Scaling or moving slots when the canvas changes
+- Reusing Transform **Width** / **Height** as the canvas fields
+- A new settings key besides `canvas_w` / `canvas_h`
+- Canvas size on Triggers
+
+## Mute preview audio
+
+Decided. Not built.
+
+Composer plot video is already silent (`v.muted = true` in `fillBox`, `cmd/hesh-ups/web/composer/app.js`). Overlay Fire starts video and audio unmuted so OBS captures the track (`el.muted = false` then `play()` in `cmd/hesh-ups/web/overlay/app.js`). `TestOverlayPlaybackLocks` in `cmd/hesh-ups/api_test.go` locks that: `el.muted = true` appears once, and only in the `NotAllowedError` fallback. Overlay preview is the same page with `html.is-preview` (`previewOn` after `detectOBS`). Overlay preview therefore plays desk sound today. Spec **Overlay** Sound: Composer preview is silent; Overlay preview may need a click. Settings → **App** on Composer (`#set-app`) already has **Solo audio**, **Canvas background**, and **Overlay preview background**. Those keys are Composer-only. Triggers **App** does not show them. Overlay `config` already carries `overlay_preview_bg`; an already-open Overlay preview applies it without a reload (`applyPreviewBg`).
+
+The product word is **Mute preview audio**. Saved Settings → **App** checkbox. Composer only. Off by default.
+
+**Mute preview audio**
+
+- Settings → **App** on Composer, after **Overlay preview background**. Off by default. **OK** saves it. Triggers **App** does not show it, same as **Solo audio**.
+- While it is on, Overlay preview (`html.is-preview`) plays video and audio muted. OBS Browser Source stays unmuted. First `play()` in OBS still starts unmuted.
+- Composer plot stays muted either way. This switch does not unmute the plot.
+- An already-open Overlay preview picks up a change from the next `config`, same as **Overlay preview background**. No reload.
+- Overlay preview in a normal browser is also `is-preview`. Same mute.
+- Click-to-unlock (`unlockAudio`) must not unmute Overlay preview while this is on.
+- Settings key `overlay_preview_mute` (`1` / `0`, default `0`) sits next to `overlay_preview_bg` in `defaultSettings` (`cmd/hesh-ups/db.go`). `handleSettings` drops keys that are not in `defaultSettings`. `setting()` already falls back when the row is missing. `GET /api/settings` returns every `defaultSettings` key except `schema_version`. Overlay `config` carries `overlay_preview_mute` next to `overlay_preview_bg`. No schema bump.
+- `TestOverlayPlaybackLocks` must keep proving the OBS path starts unmuted. A second `el.muted = true` is allowed only on the preview path.
+
+**Files:** `cmd/hesh-ups/db.go` (`defaultSettings` `overlay_preview_mute`). `cmd/hesh-ups/http.go` (`handleSettings` / `handleGetSettings` pick the key up from `defaultSettings`; `config` JSON). `cmd/hesh-ups/web/composer/index.html` (App checkbox). `cmd/hesh-ups/web/shared/menu.js` (`settingsPayload` / load, Composer-only like `overlay_preview_bg`). `cmd/hesh-ups/web/overlay/app.js` (mute only when preview is on and the setting is on). When it ships: `docs/SPEC.md` Settings App, settings table, Overlay Sound; `docs/md/composer.md`, `docs/md/overlay.md`. Leave Triggers `index.html`. Leave Composer plot `v.muted = true`. Leave OBS playback unmuted. Do not start OBS playback muted.
+
+**Tests:** `go test`. New assertions next to `TestSoloAudio` / `TestCanvasOverlayPreviewBg` in `cmd/hesh-ups/api_test.go`: default `overlay_preview_mute` is `0`; PUT `1` saves; Composer HTML contains **Mute preview audio** after **Overlay preview background**; Triggers HTML does not; `menu.js` reads the Composer checkbox. Overlay JS greps: preview path can mute; OBS path still has unmuted first `play()`. Update `TestOverlayPlaybackLocks` so the OBS lock still holds.
+
+Rejected. Do not bring these back:
+
+- Muting the OBS Browser Source
+- Muting Composer plot as this item (already muted)
+- A tray mute, a per-slot mute, or **Solo audio** as the mute
+- Showing the checkbox on Triggers
+- Starting OBS `play()` muted
+- Session-only mute that **OK** does not save
+
+## Image fit
+
+Decided. Not built.
+
+Image, gif, and video fill the slot box with `object-fit: contain`. Overlay: `.slot img, .slot video` in `cmd/hesh-ups/web/overlay/style.css`. Composer plot: `.box-fill img, .box-fill video` in `cmd/hesh-ups/web/composer/style.css`. Overlay `fillKind` creates the `<img>` / `<video>`. Composer `fillBox` does the same. Text **Fit** is `look.fit` (`shrink` / `wrap` / `ellipsis` / `ticker`) on text slots only. There is no image fit knob. Media inspector today is file, Existing, Opacity, and on video Playback and Volume (`inspSec("media")` in `cmd/hesh-ups/web/composer/app.js`). `look.opacity` already lives on image, gif, and video; other kinds drop it in the slot PUT (`stripOpacity` in `cmd/hesh-ups/http.go`).
+
+The product words are **Contain** and **Cover**. Default **Contain**.
+
+**Contain and Cover**
+
+- Image, gif, and video Media inspector gets **Fit** with **Contain** and **Cover**. **Contain** is the default and matches today: the whole picture sits in the box. **Cover** fills the box and crops the overflow.
+- Overlay, Composer plot, snapshot, and `show` apply the saved value. Old slots with no key stay **Contain**.
+- Look key `media_fit`: `contain` (default) or `cover`. Not `look.fit`. Text **Fit** stays shrink / wrap / ellipsis / ticker. `validLook` still owns text `fit`.
+- Save drops `media_fit` on kinds that are not image, gif, or video, same idea as `stripOpacity`. Omitted marshals as contain, same idea as omitted `opacity` 100.
+- Emote pieces stay `object-fit: contain` (`.slot img.emote-piece`). Audio has no picture.
+- No crop rectangle, no drag-to-reframe, no Stretch / Fill.
+
+**Files:** `cmd/hesh-ups/look.go` (`Look`, `UnmarshalJSON`, `MarshalJSON`, `norm`, `empty`, `validLook`, strip on other kinds). `cmd/hesh-ups/http.go` (strip on save next to `stripOpacity`). `cmd/hesh-ups/web/overlay/style.css` and `cmd/hesh-ups/web/overlay/app.js` (apply on slot img/video). `cmd/hesh-ups/web/composer/style.css` and `cmd/hesh-ups/web/composer/app.js` (Media **Fit**, plot fill). When it ships: `docs/SPEC.md` look table; `docs/md/composer.md` image / gif / video rows. Leave text `look.fit` and `look.js` text Fit. Leave emote-piece CSS. Leave wash, confetti, smoke, hearts.
+
+**Tests:** `go test`. PUT image `media_fit` `cover` roundtrips on `/api/state` and overlay `show`. PUT `cover` on a text or confetti slot drops the key. Unknown value is `400`. Composer JS contains **Contain** and **Cover**. Overlay and Composer apply `cover` on slot img/video. Extend `TestLookRoundtrip` or `TestOpacity` in `cmd/hesh-ups/api_test.go`; HTML/JS greps stay string contains.
+
+Rejected. Do not bring these back:
+
+- Reusing text `look.fit` for pictures
+- Stretch, Fill, or a crop rectangle
+- Cover as the default
+- Fit on audio, emote, wash, or confetti
+- Changing emote-piece `object-fit`
+
+## Text shadow
+
+Decided. Not built.
+
+Font inspector is Fill, Stroke, Stroke w (`inspSec("font")` in `cmd/hesh-ups/web/composer/app.js`). `look.stroke_w` `0` means no stroke. `applyLook` in `cmd/hesh-ups/web/shared/look.js` writes fill and `webkitTextStroke` on `.banner-text`. It does not write `text-shadow`. `measureKey` caches shrink/ticker size from font, weight, `stroke_w`, fit, box, and text. `.banner-text` overflow is hidden in `applyLook`. Some themes already set `--theme-text-shadow` on `.banner-text` (`cmd/hesh-ups/web/shared/themes/trace/theme.css` and the same family). Composer **Primary** / **Accent** already work as: omitted uses the theme; a set value wins. Font **Reset** is `resetLookKnobs`.
+
+The product words are **Shadow** (color) and **Shadow w** (blur). **Shadow w** `0` means no slot shadow.
+
+**Shadow and Shadow w**
+
+- Font section, after Stroke w: **Shadow** (same color pop as Fill and Stroke) and **Shadow w** (slider plus number, px). **Shadow w** `0` is no slot shadow.
+- Overlay and Composer `applyLook` write `text-shadow` on `.banner-text` when **Shadow w** is above 0: offset 0, blur = Shadow w, color = Shadow. No X/Y offset knobs.
+- **Shadow w** `0` or omitted leaves theme CSS `text-shadow` alone. **Shadow w** above 0 wins over the theme, same idea as Primary over theme CSS.
+- `measureKey` includes Shadow w so shrink and ticker remeasure when blur changes.
+- Font **Reset** restores Shadow default and Shadow w `0`.
+- Shadow w range follows Stroke w: 0–20. Default Shadow color `#111111`, default Shadow w `0`.
+- `.banner-text` overflow hidden can clip a large blur. Keep the text in the box; do not invent a second overflow mode in this item.
+- Look keys `shadow` (`#rgb` / `#rrggbb`) and `shadow_w` (0–20). Other kinds drop these keys on save. Text only.
+
+**Files:** `cmd/hesh-ups/look.go` (`Look`, marshal/unmarshal, `norm`, `validLook`). `cmd/hesh-ups/web/shared/look.js` (`applyLook`, `measureKey`). `cmd/hesh-ups/web/composer/app.js` (Font rows, `lookFromForm`, `resetLookKnobs`, slider default, persist ids). When it ships: `docs/SPEC.md` look table and Font inspector; `docs/md/composer.md` text Font row; `docs/md/themes.md` if it needs the slot-wins sentence. Leave theme CSS files. Leave Stroke and Stroke w. Leave wash and hearts Stroke.
+
+**Tests:** `go test`. PUT text with `shadow` and `shadow_w` roundtrips; `shadow_w` `0` omits or stores no shadow; bad color is `400`; image slot drops the keys. Composer JS contains **Shadow** and **Shadow w**. `look.js` writes `text-shadow` and `measureKey` includes `shadow_w`. Extend `TestLookRoundtrip` in `cmd/hesh-ups/api_test.go`.
+
+Rejected. Do not bring these back:
+
+- Shadow X / Y offset knobs
+- Replacing theme `--theme-text-shadow` when Shadow w is 0
+- Shadow on image, video, or wash
+- A second outline instead of blur
+- Mixing this into Stroke w
+
