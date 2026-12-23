@@ -2979,6 +2979,9 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(js, "if (previewMuted()) return;") {
 		t.Fatal("click-to-unlock must not unmute Overlay preview while mute is on")
 	}
+	if !strings.Contains(js, "waitingPlay") || !strings.Contains(js, "obsDetectDone") || !strings.Contains(js, "previewMuteReady") {
+		t.Fatal("mute preview must wait for detectOBS and config before the first play")
+	}
 	if !strings.Contains(js, "el.volume = vol") || !strings.Contains(js, `err.name === "NotAllowedError"`) {
 		t.Fatal("play at slot volume, mute only when blocked")
 	}

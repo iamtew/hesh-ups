@@ -90,11 +90,18 @@
   var previewOn = false;
   var previewBgReady = false;
   var previewMute = false;
+  var previewMuteReady = false;
+  var obsDetectDone = false;
+  var waitingPlay = [];
+  var uaOBS = /OBS/i.test(navigator.userAgent);
   detectOBS().then(function (r) {
-    if (r.uaOBS || r.score >= 5) return;
-    previewOn = true;
-    paintPreviewIfReady();
-    applyPreviewMuteLive();
+    obsDetectDone = true;
+    if (!(r.uaOBS || r.score >= 5)) {
+      previewOn = true;
+      paintPreviewIfReady();
+      applyPreviewMuteLive();
+    }
+    flushWaitingPlay();
   });
 
   // Preview fill only. CSS keeps it under html.is-preview so OBS stays transparent.
@@ -114,13 +121,22 @@
   }
   function applyPreviewMute(v) {
     previewMute = v === "1" || v === 1;
+    previewMuteReady = true;
     applyPreviewMuteLive();
+    flushWaitingPlay();
   }
   function applyPreviewMuteLive() {
     if (!previewOn) return;
     var mute = previewMuted();
     var list = canvas.querySelectorAll("video, audio");
     for (var i = 0; i < list.length; i++) list[i].muted = mute;
+  }
+  function flushWaitingPlay() {
+    var q = waitingPlay;
+    waitingPlay = [];
+    q.forEach(function (el) {
+      if (el.isConnected && el._heshStart) el._heshStart();
+    });
   }
 
   function unlockAudio() {
@@ -535,6 +551,16 @@
       var tries = 0;
       function start() {
         if (started || tries > 2) return;
+        if (!el.isConnected) return;
+        var slot = el.closest(".slot");
+        if (slot && !slot.classList.contains("is-on")) return;
+        // Overlay preview must know the mute flag, and if mute is on the OBS
+        // gate, before the first play. OBS with obs in the UA still starts
+        // at once, unmuted.
+        if (!uaOBS && (!previewMuteReady || (!obsDetectDone && previewMute))) {
+          if (waitingPlay.indexOf(el) < 0) waitingPlay.push(el);
+          return;
+        }
         tries++;
         started = true;
         el.muted = previewMuted();
