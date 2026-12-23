@@ -64,6 +64,11 @@ body.admin input[type="checkbox"] { width: auto; }
   align-items: center; justify-content: flex-start;
   border-top: 1px solid var(--line);
 }
+.bar-canvas label {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  font-size: 12px; color: var(--muted);
+}
+.bar-canvas input[type="number"] { width: 4.6em; padding: 4px 6px; }
 .bar-brand { white-space: nowrap; font-weight: 700; }
 .bar-brand .hesh { color: var(--accent); }
 .bar-brand .ups { color: var(--accent2); }

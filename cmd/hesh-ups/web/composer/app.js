@@ -3089,8 +3089,9 @@
       forgetHistory();
     };
     setObsPill(state);
-    document.getElementById("btn720").className = state.canvas.w === 1280 ? "sel" : "";
-    document.getElementById("btn1080").className = state.canvas.w === 1920 ? "sel" : "";
+    document.getElementById("btn720").className = state.canvas.w === 1280 && state.canvas.h === 720 ? "sel" : "";
+    document.getElementById("btn1080").className = state.canvas.w === 1920 && state.canvas.h === 1080 ? "sel" : "";
+    fillCanvasSize();
     hint.hidden = state.slots.length > 0;
     stage.style.setProperty("--canvas-w", String(state.canvas.w));
     stage.style.setProperty("--canvas-h", String(state.canvas.h));
@@ -5184,11 +5185,52 @@
       } else errMsg(r).then(fail);
     }).catch(function () { fail("Stop all failed"); });
   });
+  function putCanvas(w, h) {
+    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: String(w), canvas_h: String(h), overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
+  }
+  function canvasPx(el) {
+    var t = String(el.value || "").trim();
+    if (!/^[0-9]+$/.test(t)) return 0;
+    var n = parseInt(t, 10);
+    return n > 0 ? n : 0;
+  }
+  function fillCanvasSize() {
+    var w = document.getElementById("canvas-w");
+    var h = document.getElementById("canvas-h");
+    if (!state.canvas) return;
+    if (document.activeElement !== w) w.value = String(state.canvas.w);
+    if (document.activeElement !== h) h.value = String(state.canvas.h);
+  }
+  function writeCanvasSize() {
+    var wEl = document.getElementById("canvas-w");
+    var hEl = document.getElementById("canvas-h");
+    var w = canvasPx(wEl);
+    var h = canvasPx(hEl);
+    if (!w || !h) {
+      if (state.canvas) {
+        wEl.value = String(state.canvas.w);
+        hEl.value = String(state.canvas.h);
+      }
+      return;
+    }
+    if (state.canvas && w === state.canvas.w && h === state.canvas.h) return;
+    putCanvas(w, h);
+  }
   document.getElementById("btn720").addEventListener("click", function () {
-    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1280", canvas_h: "720", overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
+    putCanvas(1280, 720);
   });
   document.getElementById("btn1080").addEventListener("click", function () {
-    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: "1920", canvas_h: "1080", overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
+    putCanvas(1920, 1080);
+  });
+  ["canvas-w", "canvas-h"].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener("change", writeCanvasSize);
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        writeCanvasSize();
+      }
+    });
   });
   document.getElementById("zoom-out").addEventListener("click", function () {
     var c = plotCenter();
@@ -5369,6 +5411,8 @@
     "copy-overlay": { name: "Copy overlay URL", key: "", text: "Copies that link." },
     "btn720": { name: "720p", key: "", text: "Sets this overlay's canvas." },
     "btn1080": { name: "1080p", key: "", text: "Sets this overlay's canvas." },
+    "canvas-w": { name: "Width", key: "", text: "Sets this overlay's canvas." },
+    "canvas-h": { name: "Height", key: "", text: "Sets this overlay's canvas." },
     "grid-thirds": { name: "thirds", key: "", text: "Grid lines on the plot only." },
     "grid-fifths": { name: "fifths", key: "", text: "Grid lines on the plot only." },
     "grid-center": { name: "center", key: "", text: "Grid lines on the plot only." },

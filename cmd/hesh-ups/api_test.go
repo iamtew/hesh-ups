@@ -3302,6 +3302,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(html, `class="bar-row bar-canvas"`) || !strings.Contains(comp, "function nudgeSelected") {
 		t.Fatal("canvas tools sit on their own row and arrows nudge")
 	}
+	if !strings.Contains(html, `id="canvas-w"`) || !strings.Contains(html, `id="canvas-h"`) || !strings.Contains(html, ">Width ") || !strings.Contains(html, ">Height ") {
+		t.Fatal("canvas row has Width and Height")
+	}
+	if !strings.Contains(comp, `state.canvas.w === 1280 && state.canvas.h === 720`) || !strings.Contains(comp, `state.canvas.w === 1920 && state.canvas.h === 1080`) {
+		t.Fatal("720p and 1080p select on both canvas dimensions")
+	}
 	if !strings.Contains(html, "> Fire") || strings.Contains(html, "> Test") {
 		t.Fatal("composer on-air button is Fire")
 	}
@@ -3791,6 +3797,20 @@ func TestOverlays(t *testing.T) {
 	getJSON(t, ts, "/api/state", &st)
 	if st["canvas"].(map[string]any)["w"].(float64) != 1920 {
 		t.Fatal("first overlay canvas", st["canvas"])
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/settings", map[string]string{"canvas_w": "1600", "canvas_h": "900", "overlay_id": ov.ID})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state?overlay="+ov.ID, &st)
+	if st["canvas"].(map[string]any)["w"].(float64) != 1600 || st["canvas"].(map[string]any)["h"].(float64) != 900 {
+		t.Fatal(st["canvas"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"canvas_w": "0", "canvas_h": "900", "overlay_id": ov.ID})
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"canvas_w": "nope", "canvas_h": "900", "overlay_id": ov.ID})
+	getJSON(t, ts, "/api/state?overlay="+ov.ID, &st)
+	if st["canvas"].(map[string]any)["w"].(float64) != 1600 || st["canvas"].(map[string]any)["h"].(float64) != 900 {
+		t.Fatal("bad canvas size must not write", st["canvas"])
 	}
 	mainWS := wsDial(t, ts)
 	frameWS := wsDialQuery(t, ts, "/ws?overlay="+ov.ID)

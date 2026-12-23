@@ -1278,17 +1278,27 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if canvas {
 		o, _, _, _, _ := s.overlayForWrite(kv["overlay_id"])
 		w, h := o.CanvasW, o.CanvasH
-		if v, ok := kv["canvas_w"]; ok {
-			if n, err := strconv.Atoi(v); err == nil {
+		ok := true
+		if v, has := kv["canvas_w"]; has {
+			n, err := strconv.Atoi(v)
+			if err != nil || n <= 0 {
+				ok = false
+			} else {
 				w = n
 			}
 		}
-		if v, ok := kv["canvas_h"]; ok {
-			if n, err := strconv.Atoi(v); err == nil {
+		if v, has := kv["canvas_h"]; has {
+			n, err := strconv.Atoi(v)
+			if err != nil || n <= 0 {
+				ok = false
+			} else {
 				h = n
 			}
 		}
-		s.setCanvasOverlay(kv["overlay_id"], w, h)
+		// A typed 0 or a non-integer must not reach setCanvasOverlay, which turns <= 0 into 1920×1080.
+		if ok {
+			s.setCanvasOverlay(kv["overlay_id"], w, h)
+		}
 	}
 	if obsKick {
 		s.obs.kick()

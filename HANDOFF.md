@@ -55,39 +55,6 @@ Rejected. Do not bring these back:
 - Auto-writing a Windows Firewall rule
 - Mixing Gift bomb, pause/skip/mute, or 7TV into this item
 
-## Canvas size
-
-Decided. Not built.
-
-Canvas size is per overlay (`overlays.canvas_w` / `canvas_h`). Composer canvas row (`.bar-canvas` in `cmd/hesh-ups/web/composer/index.html`) has **720p** (`#btn720`) and **1080p** (`#btn1080`). Those PUT `/api/settings` with `canvas_w`, `canvas_h`, and `overlay_id` (`cmd/hesh-ups/web/composer/app.js`). Settings **Match OBS** (`#obs-match` in `cmd/hesh-ups/web/shared/menu.js`) writes the same keys from OBS `baseWidth` / `baseHeight`. Bottom bar `#plot-size` already shows `state.canvas` as `1920×1080`. `handleSettings` (`cmd/hesh-ups/http.go`) parses those keys and calls `setCanvasOverlay` (`cmd/hesh-ups/db.go`). `setCanvasOverlay` turns `w <= 0` into 1920 and `h <= 0` into 1080. There is no typed size on the canvas row. Transform **Width** / **Height** (`f-w` / `f-h`) are the slot box, not the canvas. The API already accepts portrait: `TestCollections` PUTs `1080`×`1920`. A size change already returns the plot to Fit (`plotFit` when `state.canvas` changes). Slot `x,y,w,h` stay put.
-
-The product words on the canvas row are **Width** and **Height**. Keep **720p**, **1080p**, and **Match OBS**.
-
-**Typed canvas Width and Height**
-
-- Canvas row shows **Width** and **Height** for this overlay’s canvas, filled from `state.canvas`. Typing a positive integer pair and committing writes that overlay through the same PUT `/api/settings` path as **720p**, including `overlay_id` from `heshOverlayID`.
-- **720p** still writes `1280`×`720`. **1080p** still writes `1920`×`1080`. **Match OBS** still copies OBS canvas. After any of those, or a typed write, the fields show the new size.
-- Portrait `1080`×`1920` is a typed size. No extra preset button.
-- Empty, not an integer, or `<= 0` does not write. Do not let `setCanvasOverlay` turn a typed `0` into 1920×1080.
-- A size change returns to Fit, same as **720p**. Slot boxes stay where they are. Overlay preview and OBS pick up the new canvas from the next `config` (`broadcastConfig` already runs after settings).
-- **Create / update Browser Source** still uses that overlay’s canvas. The Meat Bag still runs it after a size change if the OBS source should match.
-- **720p** is selected only when the canvas is `1280`×`720`. **1080p** only when `1920`×`1080`. Today the class is width-only (`state.canvas.w === 1280` / `1920`), so a typed `1280`×`1920` would light **720p**. Fix that with this item.
-- Hints on **Width** and **Height**: Sets this overlay's canvas. Same sentence as **720p**.
-- These fields are the canvas. Transform **Width** / **Height** stay the slot box.
-
-**Files:** `cmd/hesh-ups/web/composer/index.html` (Width and Height on `.bar-canvas`). `cmd/hesh-ups/web/composer/app.js` (read, PUT, fill, 720p/1080p selected state, Hints). `cmd/hesh-ups/http.go` / `cmd/hesh-ups/db.go` only if a typed `<= 0` can still reach `setCanvasOverlay`. When it ships: `docs/SPEC.md` canvas row, Canvas size change, Settings canvas keys; `docs/md/composer.md` (canvas row copy and Hints table). Leave Transform `f-w` / `f-h`. Leave Match OBS in `menu.js` except that the new fields must show the size it wrote. Leave overlay pages. Do not add a canvas max. Match OBS already writes whatever OBS reports.
-
-**Tests:** `go test`. Composer HTML contains canvas **Width** and **Height** (`mustRead` of `web/composer/index.html`, same as the other Composer chrome greps in `cmd/hesh-ups/api_test.go`). Keep `TestCollections` PUT `1080`×`1920`. Keep `TestOverlays` PUT with `overlay_id` writing that overlay and leaving the first overlay. Add a PUT of a typed pair that is not 720p or 1080p and assert `/api/state` canvas. PUT `0` or a non-integer does not change the stored size.
-
-Rejected. Do not bring these back:
-
-- A 1080×1920 preset button
-- Dropping **720p**, **1080p**, or **Match OBS**
-- Scaling or moving slots when the canvas changes
-- Reusing Transform **Width** / **Height** as the canvas fields
-- A new settings key besides `canvas_w` / `canvas_h`
-- Canvas size on Triggers
-
 ## Mute preview audio
 
 Decided. Not built.
