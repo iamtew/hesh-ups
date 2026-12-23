@@ -1,6 +1,6 @@
 # Triggers
 
-Open it from the tray while you are live: click **Triggers**. The brand menu is the same as Composer: the name opens that window, and the icons are **Open in browser** and copy URL. **Settings** is in that menu. Paste **Copy triggers URL** into OBS **Docks → Custom Browser Docks** if you want the list as a dock.
+Open it from the tray while you are live: click **Triggers**. The brand menu is the same as Composer: the name opens that window, and the icons are **Open in browser** and copy URL. **Settings** is in that menu. Paste **Copy triggers URL** into OBS **Docks → Custom Browser Docks** if you want the list as a dock. If OBS is on another PC, use the LAN Triggers dock URL from Settings → **App** after **Allow other PCs on this network**. That dock can Fire. Settings, Import, and opening Composer stay on this PC.
 
 This is the list of every top-level slot in the collection that is on. A group is one row. It is not the Composer canvas. Place the boxes in [Composer](composer.md). Fire them here. When the list is empty, **Composer** opens that window. Open **Streamer.bot import** on this bar so Streamer.bot can Fire and Stop. See [Streamer.bot](streamerbot.md). **Copy fire URL** is the fallback.
 

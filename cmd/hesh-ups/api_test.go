@@ -1117,9 +1117,21 @@ func TestR24Update(t *testing.T) {
 
 func TestGetSettings(t *testing.T) {
 	_, ts := testSrv(t)
-	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "secret"})
 	var kv map[string]string
 	res := getJSON(t, ts, "/api/settings", &kv)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode)
+	}
+	if kv["bind"] != "127.0.0.1" {
+		t.Fatal(kv["bind"])
+	}
+	res, _ = doJSON(t, "PUT", ts+"/api/settings", map[string]string{"bind": "0.0.0.0"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["bind"] != "127.0.0.1" {
+		t.Fatal("empty token must not save LAN bind", kv["bind"], res.StatusCode)
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "secret"})
+	res = getJSON(t, ts, "/api/settings", &kv)
 	if res.StatusCode != 200 {
 		t.Fatal(res.StatusCode)
 	}
@@ -1140,6 +1152,137 @@ func TestGetSettings(t *testing.T) {
 	}
 	if _, ok := kv["last_scene"]; ok {
 		t.Fatal("last_scene dropped")
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"token": "secret", "bind": "0.0.0.0"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["bind"] != "0.0.0.0" {
+		t.Fatal(kv["bind"])
+	}
+	res, body := doJSON(t, "PUT", ts+"/api/settings", map[string]string{"bind": "0.0.0.0"})
+	if res.StatusCode != 200 || !strings.Contains(string(body), "bind/port apply on next process start") {
+		t.Fatal(res.StatusCode, string(body))
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"bind": "127.0.0.1", "token": ""})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["bind"] != "127.0.0.1" {
+		t.Fatal(kv["bind"])
+	}
+	comp := mustRead(t, "web/composer/index.html")
+	trig := mustRead(t, "web/triggers/index.html")
+	if !strings.Contains(comp, "Allow other PCs on this network") || !strings.Contains(trig, "Allow other PCs on this network") {
+		t.Fatal("App switch")
+	}
+	if strings.Contains(comp, "0.0.0.0") || strings.Contains(trig, "0.0.0.0") || strings.Contains(comp, ">Bind") || strings.Contains(trig, ">Bind") {
+		t.Fatal("settings surface must not say Bind or 0.0.0.0")
+	}
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, `getElementById("allow-lan")`) || !strings.Contains(menu, `bind:`) {
+		t.Fatal("settings payload bind")
+	}
+	tray := mustRead(t, "tray.go")
+	if !strings.Contains(tray, `http://127.0.0.1:`) {
+		t.Fatal("tray windows stay on 127.0.0.1")
+	}
+	js := mustRead(t, "web/triggers/app.js")
+	if !strings.Contains(js, `scope=fireable`) || !strings.Contains(js, "pageToken") {
+		t.Fatal("LAN dock must boot with the page token")
+	}
+}
+
+func TestLANGate(t *testing.T) {
+	ip := lanIPv4()
+	if ip == "" {
+		t.Skip("no LAN IPv4")
+	}
+	dir := t.TempDir()
+	s, err := NewServer(filepath.Join(dir, "t.sqlite"), "0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.sb != nil {
+		s.sb.stubLive()
+	}
+	t.Cleanup(s.Close)
+	if err := s.setSetting("token", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := s.Serve("0.0.0.0:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	_, port, err := net.SplitHostPort(ln.Addr().String())
+	if err != nil || port == "18745" {
+		t.Fatalf("listen %s", ln.Addr())
+	}
+	c, err := net.DialTimeout("tcp", net.JoinHostPort(ip, port), time.Second)
+	if err != nil {
+		t.Skip("LAN IPv4 not reachable")
+	}
+	c.Close()
+	lan := "http://" + net.JoinHostPort(ip, port)
+	loop := "http://127.0.0.1:" + port
+	res, err := http.Get(loop + "/composer/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatal("loopback composer", res.StatusCode)
+	}
+	res, err = http.Get(lan + "/composer/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 401 {
+		t.Fatal("LAN composer", res.StatusCode)
+	}
+	res, err = http.Get(lan + "/overlay/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatal("LAN overlay", res.StatusCode)
+	}
+	res, err = http.Get(lan + "/api/settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 401 {
+		t.Fatal("LAN settings", res.StatusCode)
+	}
+	res, err = http.Get(lan + "/triggers/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 401 {
+		t.Fatal("LAN triggers without token", res.StatusCode)
+	}
+	res, err = http.Get(lan + "/triggers/?token=secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatal("LAN triggers", res.StatusCode)
+	}
+	res, err = http.Get(lan + "/api/state?scope=fireable&token=secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatal("LAN fireable state", res.StatusCode)
+	}
+	if s.linkOrigin() != loop {
+		t.Fatal(s.linkOrigin(), loop)
+	}
+	if s.overlayURL() != loop+"/overlay/" {
+		t.Fatal(s.overlayURL())
 	}
 }
 

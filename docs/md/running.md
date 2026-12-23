@@ -32,4 +32,4 @@ If it does:
 - Open data folder
 - Exit
 
-Each overlay is one Browser Source, named `Hesh Ups · {overlay}` (for example **Hesh Ups · Main**). Composer can create them, or you can add them by hand. The first overlay is `http://127.0.0.1:18745/overlay/`; others are `http://127.0.0.1:18745/overlay/{id}/`. Size matches that overlay’s canvas. Turn on **Control audio via OBS**. Those addresses only work on this PC. See [OBS](obs.md).
+Each overlay is one Browser Source, named `Hesh Ups · {overlay}` (for example **Hesh Ups · Main**). Composer can create them, or you can add them by hand. The first overlay is `http://127.0.0.1:18745/overlay/`; others are `http://127.0.0.1:18745/overlay/{id}/`. Size matches that overlay’s canvas. Turn on **Control audio via OBS**. Those addresses work on this PC. For OBS on another PC, Settings → **App** → **Allow other PCs on this network**, set a token, restart Hesh Ups, allow this port on a Private network, and do not forward it on the router. See [OBS](obs.md).

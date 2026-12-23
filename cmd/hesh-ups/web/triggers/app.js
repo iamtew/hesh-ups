@@ -250,9 +250,19 @@
 
   var loadGen = 0;
 
+  function pageToken() {
+    return new URLSearchParams(location.search).get("token") || "";
+  }
+
+  function withToken(path) {
+    var t = pageToken();
+    if (!t) return path;
+    return path + (path.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(t);
+  }
+
   function load() {
     var gen = ++loadGen;
-    return fetch("/api/state?scope=fireable").then(function (r) {
+    return fetch(withToken("/api/state?scope=fireable")).then(function (r) {
       if (!r.ok) throw new Error("down");
       return r.json();
     }).then(function (s) {
@@ -656,8 +666,14 @@
   sbEventOverlay.addEventListener("click", function (e) { if (e.target === sbEventOverlay) closeSBEvent(); });
   document.getElementById("sb-find").addEventListener("input", paintSBEvents);
 
-  fetch("/api/settings").then(function (r) { return r.json(); }).then(function (kv) {
-    if (window.heshFillSettings) window.heshFillSettings(kv);
+  fetch("/api/settings").then(function (r) {
+    if (!r.ok) return;
+    return r.json().then(function (kv) {
+      if (window.heshFillSettings) window.heshFillSettings(kv);
+    });
+  }).catch(function () {
+    // LAN dock cannot read settings. Fire still works with the page token.
+  }).then(function () {
     return load();
   }).then(function () {
     setInterval(load, 2000);

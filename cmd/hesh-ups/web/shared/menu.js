@@ -703,6 +703,9 @@
     document.getElementById("open-triggers").checked = kv.open_triggers === "1";
     document.getElementById("open-overlay").checked = kv.open_overlay === "1";
     document.getElementById("app-token").value = kv.token || "";
+    var allowLan = document.getElementById("allow-lan");
+    if (allowLan) allowLan.checked = kv.bind === "0.0.0.0";
+    paintLanURLs(kv.lan_ipv4 || "");
     var plotName = document.getElementById("plot-name-size");
     if (plotName) plotName.value = kv.composer_name_size || "10";
     var solo = document.getElementById("solo-audio");
@@ -739,6 +742,26 @@
     return JSON.stringify(names);
   }
 
+  var lanIPv4 = "";
+
+  function paintLanURLs(ip) {
+    if (ip) lanIPv4 = ip;
+    var box = document.getElementById("lan-urls");
+    var on = document.getElementById("allow-lan");
+    if (!box || !on) return;
+    if (!on.checked || !lanIPv4) {
+      box.hidden = true;
+      box.textContent = "";
+      return;
+    }
+    var port = location.port || "80";
+    var path = window.heshOverlayPath ? window.heshOverlayPath() : "/overlay/";
+    var token = document.getElementById("app-token").value;
+    box.hidden = false;
+    box.textContent = "Overlay " + "http://" + lanIPv4 + ":" + port + path +
+      " Triggers http://" + lanIPv4 + ":" + port + "/triggers/?token=" + encodeURIComponent(token);
+  }
+
   function settingsPayloadBase() {
     return {
       obs_host: document.getElementById("obs-host").value,
@@ -755,6 +778,7 @@
       open_triggers: document.getElementById("open-triggers").checked ? "1" : "0",
       open_overlay: document.getElementById("open-overlay").checked ? "1" : "0",
       token: document.getElementById("app-token").value,
+      bind: document.getElementById("allow-lan") && document.getElementById("allow-lan").checked ? "0.0.0.0" : "127.0.0.1",
     };
   }
 
@@ -864,6 +888,10 @@
   document.getElementById("settings-close").addEventListener("click", discardSettings);
   document.getElementById("settings-cancel").addEventListener("click", discardSettings);
   document.getElementById("settings-ok").addEventListener("click", commitSettings);
+  var allowLan = document.getElementById("allow-lan");
+  if (allowLan) allowLan.addEventListener("change", function () { paintLanURLs(""); });
+  var appToken = document.getElementById("app-token");
+  if (appToken) appToken.addEventListener("input", function () { paintLanURLs(""); });
   var plotNameSize = document.getElementById("plot-name-size");
   if (plotNameSize) plotNameSize.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
   var emoteFind = document.getElementById("emote-find");

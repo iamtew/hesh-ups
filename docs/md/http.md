@@ -10,7 +10,7 @@ Stop that slot: the same link with `/stop` on the end. Change the words while it
 
 A group link fires the whole group. Links for slots inside a group do not work on their own.
 
-These addresses only work on the PC running Hesh Ups.
+These addresses only work on the PC running Hesh Ups. Streamer.bot on this PC keeps using `127.0.0.1`.
 
 ## Extras on the link
 
@@ -29,7 +29,7 @@ Anything after `?` can fill `{curly braces}` in the text. `{user}`, `{amount}`, 
 
 `{ticker}` is each `title by channel`, separated with a bullet. Composer **YouTube URL or ID** is the same thing when the link has no `playlist` or `yt`. Triggers copies that onto the fire URL. The playlist has to be public; there is no API key. If the fetch fails, the popup still shows and those words become `Could not load playlist. Is it public?` or `Could not load video`.
 
-If you set a token in Composer **Settings**, the link Triggers copies already includes it. Leave the token empty unless you want that.
+If you set a token in Composer **Settings**, the link Triggers copies already includes it. Leave the token empty unless you want that. **Allow other PCs on this network** needs a token.
 
 A leftover Streamer.bot `%name%` on the query is omitted. The overlay does not paint `%user%`.
 

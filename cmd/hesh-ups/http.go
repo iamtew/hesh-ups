@@ -119,15 +119,14 @@ func (s *Server) Serve(addr string) (net.Listener, error) {
 	return ln, nil
 }
 
-// linkOrigin is the listen address. Copied URLs must not follow a request Host.
+// linkOrigin is this PC. Copied fire URLs and Streamer.bot Import stay on
+// 127.0.0.1 even when the listener is 0.0.0.0. They must not follow a request Host.
 func (s *Server) linkOrigin() string {
-	s.mu.Lock()
-	addr := s.httpAddr
-	s.mu.Unlock()
-	if addr == "" || strings.ContainsAny(addr, "/\\ \t\r\n") {
+	port := s.listenPort()
+	if port == "" {
 		return ""
 	}
-	return "http://" + addr
+	return "http://127.0.0.1:" + port
 }
 
 func (s *Server) listenPort() string {
@@ -155,6 +154,130 @@ func (s *Server) overlayListenURL(path string) string {
 		path = "/overlay/"
 	}
 	return "http://127.0.0.1:" + s.listenPort() + path
+}
+
+// lanIPv4 is this PC's LAN address for the other PC's overlay and Triggers dock.
+// Empty when the box has no usable IPv4. Never 0.0.0.0.
+func lanIPv4() string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	fallback := ""
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			var ip net.IP
+			switch v := a.(type) {
+			case *net.IPNet:
+				ip = v.IP
+			case *net.IPAddr:
+				ip = v.IP
+			}
+			ip4 := ip.To4()
+			if ip4 == nil || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() {
+				continue
+			}
+			if ip4[0] == 10 || (ip4[0] == 172 && ip4[1] >= 16 && ip4[1] <= 31) || (ip4[0] == 192 && ip4[1] == 168) {
+				return ip4.String()
+			}
+			if fallback == "" {
+				fallback = ip4.String()
+			}
+		}
+	}
+	return fallback
+}
+
+func loopbackHost(host string) bool {
+	host = strings.TrimSpace(strings.ToLower(host))
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func loopbackRequest(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func lanPublicPath(p string) bool {
+	if p == "/overlay" || strings.HasPrefix(p, "/overlay/") {
+		return true
+	}
+	if strings.HasPrefix(p, "/shared/") || strings.HasPrefix(p, "/media/") || strings.HasPrefix(p, "/emotes/") {
+		return true
+	}
+	if p == "/ws" || p == "/composer/icons.svg" {
+		return true
+	}
+	// Dock HTML needs the token. CSS and JS load without the query string.
+	if strings.HasPrefix(p, "/triggers/") && p != "/triggers/" && p != "/triggers/index.html" {
+		return true
+	}
+	return false
+}
+
+func lanTokenPath(r *http.Request) bool {
+	p := r.URL.Path
+	if p == "/triggers" || p == "/triggers/" || p == "/triggers/index.html" {
+		return true
+	}
+	if strings.HasPrefix(p, "/api/popup/") || p == "/api/popup/stop_all" {
+		return true
+	}
+	if p == "/api/state" && r.URL.Query().Get("scope") == "fireable" {
+		return true
+	}
+	return false
+}
+
+// lanGate keeps the desk on loopback. A LAN client may load the overlay and,
+// with the fire token, the Triggers dock.
+func (s *Server) lanGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if loopbackRequest(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if lanPublicPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if lanTokenPath(r) && strings.TrimSpace(s.setting("token")) != "" && s.tokenOK(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		writeErr(w, 401, "unauthorized", "unauthorized")
+	})
+}
+
+// overlaySourceURL is the Browser Source address. Local OBS stays on
+// 127.0.0.1. OBS on another machine gets this PC's LAN IPv4.
+func (s *Server) overlaySourceURL(path string) string {
+	if loopbackHost(s.setting("obs_host")) {
+		return s.overlayListenURL(path)
+	}
+	ip := lanIPv4()
+	if ip == "" {
+		return s.overlayListenURL(path)
+	}
+	if path == "" {
+		path = "/overlay/"
+	}
+	return "http://" + ip + ":" + s.listenPort() + path
 }
 
 func (s *Server) Handler() http.Handler {
@@ -223,7 +346,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/emotes", s.handlePutEmotes)
 	mux.HandleFunc("POST /api/emotes/sync", s.handleSyncEmotes)
 	mux.HandleFunc("GET /emotes/", s.handleEmoteFile)
-	return mux
+	return s.lanGate(mux)
 }
 
 func (s *Server) pageHandler(fsys fs.FS) http.Handler {
@@ -327,7 +450,11 @@ func serveOverlayFile(w http.ResponseWriter, r *http.Request, fsys fs.FS, name s
 }
 
 func redirectSlash(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, r.URL.Path+"/", http.StatusMovedPermanently)
+	u := r.URL.Path + "/"
+	if r.URL.RawQuery != "" {
+		u += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, u, http.StatusMovedPermanently)
 }
 
 func redirectTriggers(w http.ResponseWriter, r *http.Request) {
@@ -1093,6 +1220,7 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		out[k] = v
 	}
+	out["lan_ipv4"] = lanIPv4()
 	writeJSON(w, 200, out)
 }
 
@@ -1178,7 +1306,7 @@ func (s *Server) handleViewBrowser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.openBrowser != nil {
-		s.openBrowser("http://" + s.setting("bind") + ":" + s.setting("port") + p)
+		s.openBrowser("http://127.0.0.1:" + s.listenPort() + p)
 	}
 	w.WriteHeader(204)
 }
@@ -1254,6 +1382,18 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	sbKick := false
 	sbSub := false
 	canvas := false
+	nextToken := strings.TrimSpace(s.setting("token"))
+	if v, ok := kv["token"]; ok {
+		nextToken = strings.TrimSpace(v)
+	}
+	nextBind := s.setting("bind")
+	if v, ok := kv["bind"]; ok {
+		nextBind = v
+	}
+	if nextBind == "0.0.0.0" && nextToken == "" {
+		writeErr(w, 400, "invalid_slot", "token required")
+		return
+	}
 	for k, v := range kv {
 		if _, ok := defaultSettings[k]; !ok {
 			continue
@@ -1261,7 +1401,13 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		if k == "schema_version" || k == "active_collection" {
 			continue
 		}
-		if k == "bind" || k == "port" {
+		if k == "bind" {
+			if v != "127.0.0.1" && v != "0.0.0.0" {
+				continue
+			}
+			restart = true
+		}
+		if k == "port" {
 			restart = true
 		}
 		if k == "canvas_w" || k == "canvas_h" {

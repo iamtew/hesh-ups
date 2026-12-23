@@ -472,7 +472,7 @@ func (o *obsClient) ensureBrowserSource() error {
 		if ch <= 0 {
 			ch = 1080
 		}
-		if err := o.ensureNamedBrowserSource(name, o.s.overlayListenURL(path), cw, ch, il.Inputs, want[0]); err != nil {
+		if err := o.ensureNamedBrowserSource(name, o.s.overlaySourceURL(path), cw, ch, il.Inputs, want[0]); err != nil {
 			return err
 		}
 		if err := o.syncSourceOnScenes(name, all, want); err != nil {

@@ -145,7 +145,7 @@ func onReady(s *Server) {
 }
 
 func httpBase(s *Server) string {
-	return "http://" + s.setting("bind") + ":" + s.setting("port")
+	return "http://127.0.0.1:" + s.listenPort()
 }
 
 func openSurface(s *Server, surface, path string) {
