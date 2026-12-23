@@ -2086,7 +2086,9 @@ func TestLookRoundtrip(t *testing.T) {
 		t.Fatal("composer Shadow")
 	}
 	lookJS := mustRead(t, "web/shared/look.js")
-	if !strings.Contains(lookJS, "text-shadow") || !strings.Contains(lookJS, "shadow_w") || !strings.Contains(lookJS, `querySelectorAll(".ticker-copy")`) {
+	wrapAt := strings.Index(lookJS, "      wrapTicker(t);")
+	painted := wrapAt >= 0 && strings.HasPrefix(strings.TrimLeft(lookJS[wrapAt+len("      wrapTicker(t);"):], " \t\r\n"), "paintTextShadow(t, look)")
+	if !strings.Contains(lookJS, "text-shadow") || !strings.Contains(lookJS, "shadow_w") || !strings.Contains(lookJS, `querySelectorAll(".ticker-copy")`) || !painted {
 		t.Fatal("look.js shadow")
 	}
 }
