@@ -5190,8 +5190,10 @@
   function putCanvas(w, h) {
     // Blur of Width/Height queues a typed write, then 720p/1080p queues the preset.
     // Serialize so the later click is the size that stays.
+    // Pin overlay_id now: a later overlay switch must not land this size on the next canvas.
+    var oid = window.heshOverlayID ? window.heshOverlayID() : "";
     canvasPut = canvasPut.catch(function () {}).then(function () {
-      return fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: String(w), canvas_h: String(h), overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(function (r) {
+      return fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: String(w), canvas_h: String(h), overlay_id: oid }) }).then(function (r) {
         if (!r.ok) throw new Error("canvas");
         return load();
       });

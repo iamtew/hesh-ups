@@ -3311,7 +3311,7 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if !strings.Contains(comp, `state.canvas.w === 1280 && state.canvas.h === 720`) || !strings.Contains(comp, `state.canvas.w === 1920 && state.canvas.h === 1080`) {
 		t.Fatal("720p and 1080p select on both canvas dimensions")
 	}
-	if !strings.Contains(comp, "canvasPut = canvasPut.catch") || !strings.Contains(comp, "oid !== canvasFillOverlay") {
+	if !strings.Contains(comp, "canvasPut = canvasPut.catch") || !strings.Contains(comp, "oid !== canvasFillOverlay") || !strings.Contains(comp, "overlay_id: oid") {
 		t.Fatal("canvas writes stay in order and overlay switch refills Width and Height")
 	}
 	if !strings.Contains(html, "> Fire") || strings.Contains(html, "> Test") {
