@@ -94,14 +94,18 @@
   var obsDetectDone = false;
   var waitingPlay = [];
   var uaOBS = /OBS/i.test(navigator.userAgent);
-  detectOBS().then(function (r) {
+  function onOBSDetect(r) {
     obsDetectDone = true;
-    if (!(r.uaOBS || r.score >= 5)) {
+    if (!(r && (r.uaOBS || r.score >= 5))) {
       previewOn = true;
       paintPreviewIfReady();
       applyPreviewMuteLive();
     }
     flushWaitingPlay();
+  }
+  detectOBS().then(onOBSDetect).catch(function () {
+    // A failed detect must not leave mute-on preview waiting forever.
+    onOBSDetect({ uaOBS: uaOBS, score: 0 });
   });
 
   // Preview fill only. CSS keeps it under html.is-preview so OBS stays transparent.
@@ -549,10 +553,15 @@
       // is the other path that mutes, so the picture still runs.
       var started = false;
       var tries = 0;
+      var filled = false;
       function start() {
         if (started || tries > 2) return;
+        // Group fillKind starts before the child is in the slot. After that,
+        // canplay, flush, and play retry must not run a hidden or parked clip.
+        if (filled && !el.isConnected) return;
         var slot = el.closest(".slot");
         if (slot && !slot.classList.contains("is-on")) return;
+        if (filled && !slot) return;
         // Overlay preview must know the mute flag, and if mute is on the OBS
         // gate, before the first play. OBS with obs in the UA still starts
         // at once, unmuted.
@@ -583,6 +592,7 @@
       if (kind === "video") el.preload = "auto";
       host.appendChild(el);
       start();
+      filled = true;
       return;
     }
     if (kind === "text") {
