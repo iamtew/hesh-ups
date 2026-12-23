@@ -4264,11 +4264,18 @@ func TestSoloAudio(t *testing.T) {
 }
 
 func TestMutePreviewAudio(t *testing.T) {
-	_, ts := testSrv(t)
+	s, ts := testSrv(t)
 	var kv map[string]string
 	getJSON(t, ts, "/api/settings", &kv)
 	if kv["overlay_preview_mute"] != "0" {
 		t.Fatal(kv["overlay_preview_mute"])
+	}
+	if _, err := s.db.Exec(`DELETE FROM settings WHERE key='overlay_preview_mute'`); err != nil {
+		t.Fatal(err)
+	}
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["overlay_preview_mute"] != "0" {
+		t.Fatal("missing row", kv["overlay_preview_mute"])
 	}
 	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"overlay_preview_mute": "1"})
 	getJSON(t, ts, "/api/settings", &kv)
@@ -4302,9 +4309,17 @@ func TestMutePreviewAudio(t *testing.T) {
 	if cfg["overlay_preview_mute"] != "0" {
 		t.Fatal(cfg["overlay_preview_mute"])
 	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"overlay_preview_mute": "nope"})
+	cfg = readType(t, c, "config", 2*time.Second)
+	if cfg["overlay_preview_mute"] != "0" {
+		t.Fatal("junk mute must stay off on overlay config", cfg["overlay_preview_mute"])
+	}
 	js := mustRead(t, "web/overlay/app.js")
 	if !strings.Contains(js, "overlay_preview_mute") || !strings.Contains(js, "previewMuted()") {
 		t.Fatal("overlay applies overlay_preview_mute on config")
+	}
+	if !strings.Contains(js, "if (previewMuted()) return;") {
+		t.Fatal("click-to-unlock must not unmute Overlay preview while mute is on")
 	}
 }
 
