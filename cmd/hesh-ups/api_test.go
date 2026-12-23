@@ -2973,6 +2973,12 @@ func TestOverlayPlaybackLocks(t *testing.T) {
 	if strings.Count(js, "el.muted = true") != 1 {
 		t.Fatal("mute only in the NotAllowedError fallback")
 	}
+	if !strings.Contains(js, "el.muted = previewMuted()") || !strings.Contains(js, "overlay_preview_mute") {
+		t.Fatal("preview path can mute; OBS first play stays previewMuted false")
+	}
+	if !strings.Contains(js, "if (previewMuted()) return;") {
+		t.Fatal("click-to-unlock must not unmute Overlay preview while mute is on")
+	}
 	if !strings.Contains(js, "el.volume = vol") || !strings.Contains(js, `err.name === "NotAllowedError"`) {
 		t.Fatal("play at slot volume, mute only when blocked")
 	}
@@ -4242,6 +4248,51 @@ func TestSoloAudio(t *testing.T) {
 	}
 	if !strings.Contains(mustRead(t, "web/composer/index.html"), "Solo audio") {
 		t.Fatal("composer settings")
+	}
+}
+
+func TestMutePreviewAudio(t *testing.T) {
+	_, ts := testSrv(t)
+	var kv map[string]string
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["overlay_preview_mute"] != "0" {
+		t.Fatal(kv["overlay_preview_mute"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"overlay_preview_mute": "1"})
+	getJSON(t, ts, "/api/settings", &kv)
+	if kv["overlay_preview_mute"] != "1" {
+		t.Fatal(kv["overlay_preview_mute"])
+	}
+	html := mustRead(t, "web/composer/index.html")
+	preview := strings.Index(html, "Overlay preview background")
+	mute := strings.Index(html, "Mute preview audio")
+	if preview < 0 || mute < preview {
+		t.Fatal("Mute preview audio must follow Overlay preview background")
+	}
+	if !strings.Contains(html, `id="overlay-preview-mute"`) {
+		t.Fatal("composer mute checkbox")
+	}
+	trig := mustRead(t, "web/triggers/index.html")
+	if strings.Contains(trig, "Mute preview audio") || strings.Contains(trig, "overlay-preview-mute") {
+		t.Fatal("triggers settings must not have Mute preview audio")
+	}
+	menu := mustRead(t, "web/shared/menu.js")
+	if !strings.Contains(menu, `getElementById("overlay-preview-mute")`) || !strings.Contains(menu, "overlay_preview_mute") {
+		t.Fatal("mute preview payload is composer-only")
+	}
+	c := wsDial(t, ts)
+	cfg := readType(t, c, "config", 2*time.Second)
+	if cfg["overlay_preview_mute"] != "1" {
+		t.Fatal(cfg["overlay_preview_mute"])
+	}
+	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"overlay_preview_mute": "0"})
+	cfg = readType(t, c, "config", 2*time.Second)
+	if cfg["overlay_preview_mute"] != "0" {
+		t.Fatal(cfg["overlay_preview_mute"])
+	}
+	js := mustRead(t, "web/overlay/app.js")
+	if !strings.Contains(js, "overlay_preview_mute") || !strings.Contains(js, "previewMuted()") {
+		t.Fatal("overlay applies overlay_preview_mute on config")
 	}
 }
 

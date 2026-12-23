@@ -6,7 +6,7 @@ Add **one** Browser Source. Width and height match that overlay’s canvas. A sm
 
 ## Sound
 
-Video and audio play at the slot’s volume, so OBS hears them. Turn on **Control audio via OBS** on the source. Preview inside Composer is silent on purpose. In a normal browser, click Overlay preview once if you hear nothing.
+Video and audio play at the slot’s volume, so OBS hears them. Turn on **Control audio via OBS** on the source. Preview inside Composer is silent on purpose. **Mute preview audio** under Composer **Settings → App** keeps Overlay preview silent too. OBS stays unmuted. In a normal browser, click Overlay preview once if you hear nothing.
 
 ## Motion and how long
 

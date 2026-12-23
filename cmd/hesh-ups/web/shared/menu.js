@@ -711,6 +711,8 @@
     if (canvasBg) canvasBg.value = knownBg(kv.composer_canvas_bg, "black");
     var overlayBg = document.getElementById("overlay-preview-bg");
     if (overlayBg) overlayBg.value = knownBg(kv.overlay_preview_bg, "studio_navy");
+    var overlayMute = document.getElementById("overlay-preview-mute");
+    if (overlayMute) overlayMute.checked = kv.overlay_preview_mute === "1";
     if (window.heshApplyNameSize) window.heshApplyNameSize(kv.composer_name_size);
     if (window.heshApplyCanvasBg) window.heshApplyCanvasBg(kv.composer_canvas_bg);
     var emoteChannel = document.getElementById("emote-channel");
@@ -770,6 +772,8 @@
     if (canvasBg) body.composer_canvas_bg = canvasBg.value;
     var overlayBg = document.getElementById("overlay-preview-bg");
     if (overlayBg) body.overlay_preview_bg = overlayBg.value;
+    var overlayMute = document.getElementById("overlay-preview-mute");
+    if (overlayMute) body.overlay_preview_mute = overlayMute.checked ? "1" : "0";
     return body;
   }
 

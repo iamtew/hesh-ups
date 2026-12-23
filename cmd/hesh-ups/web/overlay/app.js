@@ -89,10 +89,12 @@
   }
   var previewOn = false;
   var previewBgReady = false;
+  var previewMute = false;
   detectOBS().then(function (r) {
     if (r.uaOBS || r.score >= 5) return;
     previewOn = true;
     paintPreviewIfReady();
+    applyPreviewMuteLive();
   });
 
   // Preview fill only. CSS keeps it under html.is-preview so OBS stays transparent.
@@ -107,11 +109,25 @@
     previewBgReady = true;
     paintPreviewIfReady();
   }
+  function previewMuted() {
+    return previewOn && previewMute;
+  }
+  function applyPreviewMute(v) {
+    previewMute = v === "1" || v === 1;
+    applyPreviewMuteLive();
+  }
+  function applyPreviewMuteLive() {
+    if (!previewOn) return;
+    var mute = previewMuted();
+    var list = canvas.querySelectorAll("video, audio");
+    for (var i = 0; i < list.length; i++) list[i].muted = mute;
+  }
 
   function unlockAudio() {
     audioUnlocked = true;
     pendingSound.forEach(function (el) {
       if (!el.isConnected) return;
+      if (previewMuted()) return;
       el.muted = false;
       el.volume = el._heshVol != null ? el._heshVol : 1;
       var p = el.play();
@@ -159,6 +175,7 @@
       if (msg.type === "pong") return;
       if (msg.type === "config") {
         applyPreviewBg(msg.overlay_preview_bg);
+        applyPreviewMute(msg.overlay_preview_mute);
         slots = {};
         (msg.slots || []).forEach(function (s) {
           slots[s.id] = s;
@@ -486,7 +503,7 @@
       el.playsInline = true;
       el.setAttribute("playsinline", "");
       el.setAttribute("webkit-playsinline", "");
-      el.muted = false;
+      el.muted = previewMuted();
       el._heshVol = vol;
       el._heshURL = msg.media_url || "";
       el._heshEnded = ended || null;
@@ -509,17 +526,18 @@
       function queue() {
         if (pendingSound.indexOf(el) < 0) pendingSound.push(el);
       }
-      // First play() stays unmuted at the slot volume. OBS drops a track that
-      // starts muted, and a later unmute does not put it back. canplay must
+      // First play() stays unmuted at the slot volume in OBS. OBS drops a track
+      // that starts muted, and a later unmute does not put it back. Overlay
+      // preview may start muted when Mute preview audio is on. canplay must
       // not start a second play that mutes. NotAllowedError (a normal browser)
-      // is the only path that mutes, so the picture still runs.
+      // is the other path that mutes, so the picture still runs.
       var started = false;
       var tries = 0;
       function start() {
         if (started || tries > 2) return;
         tries++;
         started = true;
-        el.muted = false;
+        el.muted = previewMuted();
         el.volume = vol;
         var p = el.play();
         if (!p || !p.then) return;

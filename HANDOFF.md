@@ -12,7 +12,7 @@ Decided. Not built.
 
 Default listen stays `127.0.0.1`. That was a conscious choice. Dual PC is the other desk: Hesh Ups on the game PC, OBS on the stream PC. The stream PC cannot load `http://127.0.0.1:{port}/overlay/`. Mix It Up documents the same split: replace localhost with the host PC LAN IP, allow the overlay port on the private network, do not port-forward to the internet.
 
-Today `run` listens on `setting("bind")+":"+setting("port")` (`cmd/hesh-ups/main.go`). `Serve` stores `ln.Addr().String()` in `httpAddr` (`cmd/hesh-ups/http.go`). `defaultSettings` bind is `127.0.0.1` (`cmd/hesh-ups/db.go`). `PUT /api/settings` already accepts `bind` and answers `bind/port apply on next process start` (`handleSettings`). Composer and Triggers Settings → **App** never show bind (`#set-app` in `cmd/hesh-ups/web/composer/index.html` and `cmd/hesh-ups/web/triggers/index.html`). Token is `#app-token`. Empty token means localhost is open. Spec **Settings** **App** today: Run at login; Open at start; fire token; Plot name size; Solo audio; Canvas background; Overlay preview background.
+Today `run` listens on `setting("bind")+":"+setting("port")` (`cmd/hesh-ups/main.go`). `Serve` stores `ln.Addr().String()` in `httpAddr` (`cmd/hesh-ups/http.go`). `defaultSettings` bind is `127.0.0.1` (`cmd/hesh-ups/db.go`). `PUT /api/settings` already accepts `bind` and answers `bind/port apply on next process start` (`handleSettings`). Composer and Triggers Settings → **App** never show bind (`#set-app` in `cmd/hesh-ups/web/composer/index.html` and `cmd/hesh-ups/web/triggers/index.html`). Token is `#app-token`. Empty token means localhost is open. Spec **Settings** **App** today: Run at login; Open at start; fire token; Plot name size; Solo audio; Canvas background; Overlay preview background; Mute preview audio.
 
 Auth today: `authed` / `tokenOK` wrap only `/api/popup/...` fire, update, stop, and stop_all. Spec **HTTP API**: health, state, slot CRUD, collection CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not check the token because bind is localhost. `GET /api/settings` (`handleGetSettings`) returns every `defaultSettings` key except `schema_version`, including `obs_password` and `token`.
 
@@ -54,38 +54,6 @@ Rejected. Do not bring these back:
 - Router port-forward, UPnP, or internet exposure
 - Auto-writing a Windows Firewall rule
 - Mixing Gift bomb, pause/skip/mute, or 7TV into this item
-
-## Mute preview audio
-
-Decided. Not built.
-
-Composer plot video is already silent (`v.muted = true` in `fillBox`, `cmd/hesh-ups/web/composer/app.js`). Overlay Fire starts video and audio unmuted so OBS captures the track (`el.muted = false` then `play()` in `cmd/hesh-ups/web/overlay/app.js`). `TestOverlayPlaybackLocks` in `cmd/hesh-ups/api_test.go` locks that: `el.muted = true` appears once, and only in the `NotAllowedError` fallback. Overlay preview is the same page with `html.is-preview` (`previewOn` after `detectOBS`). Overlay preview therefore plays desk sound today. Spec **Overlay** Sound: Composer preview is silent; Overlay preview may need a click. Settings → **App** on Composer (`#set-app`) already has **Solo audio**, **Canvas background**, and **Overlay preview background**. Those keys are Composer-only. Triggers **App** does not show them. Overlay `config` already carries `overlay_preview_bg`; an already-open Overlay preview applies it without a reload (`applyPreviewBg`).
-
-The product word is **Mute preview audio**. Saved Settings → **App** checkbox. Composer only. Off by default.
-
-**Mute preview audio**
-
-- Settings → **App** on Composer, after **Overlay preview background**. Off by default. **OK** saves it. Triggers **App** does not show it, same as **Solo audio**.
-- While it is on, Overlay preview (`html.is-preview`) plays video and audio muted. OBS Browser Source stays unmuted. First `play()` in OBS still starts unmuted.
-- Composer plot stays muted either way. This switch does not unmute the plot.
-- An already-open Overlay preview picks up a change from the next `config`, same as **Overlay preview background**. No reload.
-- Overlay preview in a normal browser is also `is-preview`. Same mute.
-- Click-to-unlock (`unlockAudio`) must not unmute Overlay preview while this is on.
-- Settings key `overlay_preview_mute` (`1` / `0`, default `0`) sits next to `overlay_preview_bg` in `defaultSettings` (`cmd/hesh-ups/db.go`). `handleSettings` drops keys that are not in `defaultSettings`. `setting()` already falls back when the row is missing. `GET /api/settings` returns every `defaultSettings` key except `schema_version`. Overlay `config` carries `overlay_preview_mute` next to `overlay_preview_bg`. No schema bump.
-- `TestOverlayPlaybackLocks` must keep proving the OBS path starts unmuted. A second `el.muted = true` is allowed only on the preview path.
-
-**Files:** `cmd/hesh-ups/db.go` (`defaultSettings` `overlay_preview_mute`). `cmd/hesh-ups/http.go` (`handleSettings` / `handleGetSettings` pick the key up from `defaultSettings`; `config` JSON). `cmd/hesh-ups/web/composer/index.html` (App checkbox). `cmd/hesh-ups/web/shared/menu.js` (`settingsPayload` / load, Composer-only like `overlay_preview_bg`). `cmd/hesh-ups/web/overlay/app.js` (mute only when preview is on and the setting is on). When it ships: `docs/SPEC.md` Settings App, settings table, Overlay Sound; `docs/md/composer.md`, `docs/md/overlay.md`. Leave Triggers `index.html`. Leave Composer plot `v.muted = true`. Leave OBS playback unmuted. Do not start OBS playback muted.
-
-**Tests:** `go test`. New assertions next to `TestSoloAudio` / `TestCanvasOverlayPreviewBg` in `cmd/hesh-ups/api_test.go`: default `overlay_preview_mute` is `0`; PUT `1` saves; Composer HTML contains **Mute preview audio** after **Overlay preview background**; Triggers HTML does not; `menu.js` reads the Composer checkbox. Overlay JS greps: preview path can mute; OBS path still has unmuted first `play()`. Update `TestOverlayPlaybackLocks` so the OBS lock still holds.
-
-Rejected. Do not bring these back:
-
-- Muting the OBS Browser Source
-- Muting Composer plot as this item (already muted)
-- A tray mute, a per-slot mute, or **Solo audio** as the mute
-- Showing the checkbox on Triggers
-- Starting OBS `play()` muted
-- Session-only mute that **OK** does not save
 
 ## Image fit
 
