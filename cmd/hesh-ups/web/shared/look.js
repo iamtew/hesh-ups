@@ -77,6 +77,18 @@
     paintThemeColor(popup, "--accent", look.accent);
   }
 
+  // Theme CSS sets text-shadow on .ticker-copy. Slot Shadow w above 0 must win there too.
+  function paintTextShadow(t, look) {
+    var shw = look.shadow_w != null ? look.shadow_w : 0;
+    var nodes = [t];
+    var copies = t.querySelectorAll(".ticker-copy");
+    for (var i = 0; i < copies.length; i++) nodes.push(copies[i]);
+    for (var j = 0; j < nodes.length; j++) {
+      if (shw > 0) nodes[j].style.setProperty("text-shadow", "0 0 " + shw + "px " + (look.shadow || "#111111"));
+      else nodes[j].style.removeProperty("text-shadow");
+    }
+  }
+
   function applyLook(host, look) {
     look = look || {};
     paintThemeColors(host, look);
@@ -99,9 +111,7 @@
     t.style.webkitTextStroke = sw ? sw + "px " + stroke : "0";
     t.style.paintOrder = "stroke fill";
     // Shadow w 0 leaves theme CSS text-shadow. Above 0 wins, offset 0, blur = Shadow w.
-    var shw = look.shadow_w != null ? look.shadow_w : 0;
-    if (shw > 0) t.style.setProperty("text-shadow", "0 0 " + shw + "px " + (look.shadow || "#111111"));
-    else t.style.removeProperty("text-shadow");
+    paintTextShadow(t, look);
     t.style.textAlign = align;
     t.style.overflow = "hidden";
     t.style.width = "100%";
@@ -125,6 +135,7 @@
     if (fit === "ticker") {
       t.style.whiteSpace = "nowrap";
       wrapTicker(t);
+      paintTextShadow(t, look);
       var tfs = cachedFs(t, look, size, boxEl);
       if (!tfs) {
         tfs = fillHeight(t, boxEl, size, sw);
