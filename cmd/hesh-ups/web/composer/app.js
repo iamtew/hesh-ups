@@ -5185,8 +5185,18 @@
       } else errMsg(r).then(fail);
     }).catch(function () { fail("Stop all failed"); });
   });
+  var canvasPut = Promise.resolve();
+  var canvasFillOverlay = "";
   function putCanvas(w, h) {
-    fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: String(w), canvas_h: String(h), overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(load);
+    // Blur of Width/Height queues a typed write, then 720p/1080p queues the preset.
+    // Serialize so the later click is the size that stays.
+    canvasPut = canvasPut.then(function () {
+      return fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canvas_w: String(w), canvas_h: String(h), overlay_id: window.heshOverlayID ? window.heshOverlayID() : "" }) }).then(function (r) {
+        if (!r.ok) throw new Error("canvas");
+        return load();
+      });
+    }).catch(function () { return load(); });
+    return canvasPut;
   }
   function canvasPx(el) {
     var t = String(el.value || "").trim();
@@ -5198,8 +5208,11 @@
     var w = document.getElementById("canvas-w");
     var h = document.getElementById("canvas-h");
     if (!state.canvas) return;
-    if (document.activeElement !== w) w.value = String(state.canvas.w);
-    if (document.activeElement !== h) h.value = String(state.canvas.h);
+    var oid = (state.overlay && state.overlay.id) || "";
+    var force = oid !== canvasFillOverlay;
+    canvasFillOverlay = oid;
+    if (force || document.activeElement !== w) w.value = String(state.canvas.w);
+    if (force || document.activeElement !== h) h.value = String(state.canvas.h);
   }
   function writeCanvasSize() {
     var wEl = document.getElementById("canvas-w");
