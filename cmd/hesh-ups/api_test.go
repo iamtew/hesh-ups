@@ -4640,6 +4640,37 @@ func TestSBFill(t *testing.T) {
 	}
 }
 
+func TestSBSkipBombGiftSub(t *testing.T) {
+	bomb := map[string]any{"fromCommunitySubGift": true, "communitySubGiftCount": 10.0}
+	if !sbSkipBombGiftSub("Twitch", "GiftSub", bomb) {
+		t.Fatal("bomb")
+	}
+	if !sbSkipBombGiftSub("twitch", "giftsub", map[string]any{"fromCommunitySubGift": true, "communitySubGiftCount": 2.0}) {
+		t.Fatal("count 2")
+	}
+	if sbSkipBombGiftSub("Twitch", "GiftSub", map[string]any{"fromCommunitySubGift": true, "communitySubGiftCount": 1.0}) {
+		t.Fatal("one random")
+	}
+	if sbSkipBombGiftSub("Twitch", "GiftSub", map[string]any{"fromCommunitySubGift": false, "communitySubGiftCount": 10.0}) {
+		t.Fatal("targeted")
+	}
+	if sbSkipBombGiftSub("Twitch", "GiftSub", map[string]any{"fromCommunitySubGift": true}) {
+		t.Fatal("missing count")
+	}
+	if sbSkipBombGiftSub("Twitch", "GiftSub", nil) {
+		t.Fatal("nil")
+	}
+	if sbSkipBombGiftSub("Twitch", "GiftBomb", bomb) {
+		t.Fatal("GiftBomb")
+	}
+	if sbSkipBombGiftSub("Kick", "GiftSubscription", bomb) {
+		t.Fatal("Kick")
+	}
+	if sbSkipBombGiftSub("YouTube", "MembershipGift", bomb) {
+		t.Fatal("YouTube")
+	}
+}
+
 func TestSBBindings(t *testing.T) {
 	s, ts := testSrv(t)
 	put := func(id, kind, parent string) {
@@ -5101,7 +5132,7 @@ func TestSBDispatch(t *testing.T) {
 	on := `{"twitch":"1","youtube":"1","kick":"1","tips":"0","hardware":"0","other":"0"}`
 	doJSON(t, "PUT", ts+"/api/settings", map[string]string{"sb_platforms": on})
 	putText(t, ts, "gift", "{user} {amount} {gifter}")
-	bindSB(t, ts, "gift", "Twitch", "GiftSub", "fire", "")
+	giftFire := bindSB(t, ts, "gift", "Twitch", "GiftSub", "fire", "")
 	push("Twitch", "GiftSub", map[string]any{
 		"fromCommunitySubGift": false, "communitySubGiftCount": 0,
 		"user": map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Ada"},
@@ -5136,19 +5167,36 @@ func TestSBDispatch(t *testing.T) {
 	if slotVisible(st, "gift") {
 		t.Fatal("bomb GiftSub showed")
 	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/gift?user=Url&amount=1", nil)
+	if res.StatusCode != 200 {
+		t.Fatal("fetch", res.StatusCode, string(b))
+	}
+	waitShown(t, ts, "gift", true)
+	doJSON(t, "POST", ts+"/api/popup/gift/stop", nil)
+	waitShown(t, ts, "gift", false)
 	push("Twitch", "GiftSub", map[string]any{
 		"fromCommunitySubGift": true,
 		"user":                 map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Eve"},
 	})
 	waitShown(t, ts, "gift", true)
+	res, b = doJSON(t, "DELETE", ts+"/api/slots/gift/sb/"+strconv.FormatInt(giftFire, 10), nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
 	bindSB(t, ts, "gift", "Twitch", "GiftSub", "stop", "")
 	push("Twitch", "GiftSub", map[string]any{
 		"fromCommunitySubGift": true, "communitySubGiftCount": 10,
 		"user": map[string]any{"name": "Bea"}, "recipient": map[string]any{"name": "Fay"},
 	})
 	time.Sleep(150 * time.Millisecond)
-	if !slotVisible(waitShown(t, ts, "gift", true), "gift") {
+	st = map[string]any{}
+	getJSON(t, ts, "/api/state", &st)
+	if !slotVisible(st, "gift") {
 		t.Fatal("bomb GiftSub stopped")
+	}
+	ev = st["events"].([]any)[0].(map[string]any)
+	if ev["action"] == "stop" && ev["slot_id"] == "gift" {
+		t.Fatal(ev)
 	}
 	putText(t, ts, "bomb", "{user} {amount}")
 	bindSB(t, ts, "bomb", "Twitch", "GiftBomb", "fire", "")
