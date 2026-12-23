@@ -50,6 +50,8 @@ type Look struct {
 	Fill        string   `json:"fill"`
 	Stroke      string   `json:"stroke"`
 	StrokeW     int      `json:"stroke_w"`
+	Shadow      string   `json:"shadow,omitempty"`   // text: #rgb / #rrggbb; omitted when shadow_w is 0
+	ShadowW     int      `json:"shadow_w,omitempty"` // text: 0–20; 0 = no slot shadow
 	Align       string   `json:"align"`
 	VAlign      string   `json:"v_align"`
 	Fit         string   `json:"fit"`
@@ -89,6 +91,7 @@ func defaultLook() Look {
 	return Look{
 		Font: "inter", FontSize: 24, FontWeight: 600,
 		Fill: "#ffffff", Stroke: "#111111", StrokeW: 3,
+		Shadow: "#111111", ShadowW: 0,
 		Align: "center", VAlign: "middle", Fit: "shrink",
 		Motion: "fade", MotionOut: "fade", MotionMS: 200, motionMSSet: true,
 		MotionFrom: "bottom", MotionTo: "bottom",
@@ -118,6 +121,8 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Fill       string   `json:"fill"`
 		Stroke     string   `json:"stroke"`
 		StrokeW    *int     `json:"stroke_w"`
+		Shadow     string   `json:"shadow"`
+		ShadowW    int      `json:"shadow_w"`
 		Align      string   `json:"align"`
 		VAlign     string   `json:"v_align"`
 		Fit        string   `json:"fit"`
@@ -179,6 +184,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 	*l = Look{
 		Font: r.Font, FontSize: r.FontSize, FontWeight: r.FontWeight,
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
+		Shadow: r.Shadow, ShadowW: r.ShadowW,
 		Align: r.Align, VAlign: r.VAlign, Fit: r.Fit, Motion: r.Motion, Mark: r.Mark,
 		MotionOut: r.MotionOut, MotionMS: ms, motionMSSet: r.MotionMS != nil,
 		MotionFrom: r.MotionFrom, MotionTo: r.MotionTo,
@@ -195,7 +201,7 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 
 func (l Look) empty() bool {
 	return l.Font == "" && l.FontSize == 0 && l.FontWeight == 0 && l.Fill == "" && l.Stroke == "" &&
-		l.StrokeW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == "" &&
+		l.StrokeW == 0 && l.Shadow == "" && l.ShadowW == 0 && l.Align == "" && l.VAlign == "" && l.Fit == "" && l.Motion == "" && l.Mark == "" &&
 		l.MotionOut == "" && !l.motionMSSet && l.MotionFrom == "" && l.MotionTo == "" &&
 		l.Primary == "" && l.Accent == "" &&
 		l.Aim == 0 && l.Spread == 0 && l.Density == 0 && l.Speed == 0 && l.Size == 0 && len(l.Colors) == 0 &&
@@ -235,6 +241,16 @@ func (l Look) norm() Look {
 	}
 	if d.StrokeW > 20 {
 		d.StrokeW = 20
+	}
+	if l.Shadow != "" {
+		d.Shadow = strings.ToLower(l.Shadow)
+	}
+	d.ShadowW = l.ShadowW
+	if d.ShadowW < 0 {
+		d.ShadowW = 0
+	}
+	if d.ShadowW > 20 {
+		d.ShadowW = 20
 	}
 	if l.Align != "" {
 		d.Align = l.Align
@@ -331,6 +347,13 @@ func (l Look) stripOpacity() Look {
 // stripMediaFit drops the knob on kinds that do not use it. Omitted stays contain.
 func (l Look) stripMediaFit() Look {
 	l.MediaFit = ""
+	return l
+}
+
+// stripShadow drops the knob on kinds that are not text. Shadow w 0 is no slot shadow.
+func (l Look) stripShadow() Look {
+	l.Shadow = ""
+	l.ShadowW = 0
 	return l
 }
 
@@ -648,6 +671,8 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Fill       string   `json:"fill"`
 		Stroke     string   `json:"stroke"`
 		StrokeW    int      `json:"stroke_w"`
+		Shadow     string   `json:"shadow,omitempty"`
+		ShadowW    int      `json:"shadow_w,omitempty"`
 		Align      string   `json:"align"`
 		VAlign     string   `json:"v_align"`
 		Fit        string   `json:"fit"`
@@ -706,6 +731,10 @@ func (l Look) MarshalJSON() ([]byte, error) {
 	}
 	if l.MediaFit == "cover" {
 		o.MediaFit = "cover"
+	}
+	if l.ShadowW > 0 {
+		o.Shadow = l.Shadow
+		o.ShadowW = l.ShadowW
 	}
 	return json.Marshal(o)
 }
@@ -848,6 +877,7 @@ func validHearts(l Look) (errKey, msg string) {
 func validLook(l Look) (errKey, msg string) {
 	l = l.norm()
 	if !hexColorRe.MatchString(l.Fill) || !hexColorRe.MatchString(l.Stroke) ||
+		(l.Shadow != "" && !hexColorRe.MatchString(l.Shadow)) ||
 		(l.Primary != "" && !hexColorRe.MatchString(l.Primary)) ||
 		(l.Accent != "" && !hexColorRe.MatchString(l.Accent)) {
 		return "invalid_slot", "invalid look color"

@@ -40,7 +40,7 @@ Each slot is one kind, chosen when you add it. The panel only shows the controls
 
 | Kind | What you set |
 | --- | --- |
-| **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Opacity** (how solid, 0–100; full when unset). **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill and Stroke (color wheel, HEX, **Save**, and **Cancel**), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls). The color pop stays open until **Save** or **Cancel**. |
+| **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Opacity** (how solid, 0–100; full when unset). **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill, Stroke, and Shadow (color wheel, HEX, **Save**, and **Cancel**), Stroke w, Shadow w (`0` is no slot shadow), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls). The color pop stays open until **Save** or **Cancel**. |
 | **image** / **gif** | A file (pick or drop) under **Media**, **Fit** (**Contain** keeps the whole picture in the box; **Cover** fills the box and crops), and **Opacity** |
 | **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media**. Video also has **Fit** (**Contain** / **Cover**) and **Opacity** |
 | **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
@@ -49,7 +49,7 @@ Each slot is one kind, chosen when you add it. The panel only shows the controls
 | **emote** | **Style** Rain or Burst, **Emotes** One / These / All on, **Linger**, Density, Speed, Size. Burst also has Aim and Spread. Pictures come from Settings → **Emotes**. The fire link only fires this slot. |
 | **wash** | **Wash** (see [Washes](washes.md)), **Opacity**, **Primary**, and **Accent**. Primary and Accent open the same color pop. The box is the field. A new wash starts on **Drift**, loops, and stays until Stop. |
 
-A color swatch opens the color pop: wheel, HEX, **Save**, and **Cancel**. It stays open until **Save** or **Cancel**. **Cancel** or Escape puts the old color back. That is Fill, Stroke, Primary, Accent, confetti and smoke **Palette**, and hearts Fill and Stroke.
+A color swatch opens the color pop: wheel, HEX, **Save**, and **Cancel**. It stays open until **Save** or **Cancel**. **Cancel** or Escape puts the old color back. That is Fill, Stroke, Shadow, Primary, Accent, confetti and smoke **Palette**, and hearts Fill and Stroke.
 
 Slots you can fire also pick **Motion**: **In** and **Out** (fade, slide, scale, or pop), **Time** (how long those run, milliseconds), **Play**, and **Duration** (how long it stays). Slide also picks **From** and **To** (top, bottom, left, or right). **Play** runs In, then Out, on the plot. A group plays the group box. Confetti, smoke, hearts, emote, and wash have no **Play**. Wash also has no **In**, **Out**, or **Playback**. OBS does not see it, and it does not fire.
 

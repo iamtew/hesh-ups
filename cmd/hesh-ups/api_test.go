@@ -2045,6 +2045,50 @@ func TestLookRoundtrip(t *testing.T) {
 	if res.StatusCode != 400 {
 		t.Fatal("grid teal is not a plot mark", res.StatusCode, string(b))
 	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"shadow": "#abc", "shadow_w": 8},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	getJSON(t, ts, "/api/state", &st)
+	if st.Slots[0].Look.Shadow != "#abc" || st.Slots[0].Look.ShadowW != 8 || !strings.Contains(string(b), `"shadow":"#abc"`) || !strings.Contains(string(b), `"shadow_w":8`) {
+		t.Fatal("shadow roundtrip", string(b), st.Slots[0].Look)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"shadow": "#abc", "shadow_w": 0},
+	})
+	if res.StatusCode != 200 || strings.Contains(string(b), `"shadow"`) || strings.Contains(string(b), `"shadow_w"`) {
+		t.Fatal("shadow_w 0 stores no shadow", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/follow", map[string]any{
+		"id": "follow", "label": "Follow", "x": 10, "y": 10, "w": 400, "h": 80, "z": 1,
+		"media_kind": "text", "text_template": "x", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"shadow": "red", "shadow_w": 4},
+	})
+	if res.StatusCode != 400 {
+		t.Fatal("bad shadow color", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/logo", map[string]any{
+		"id": "logo", "label": "Logo", "x": 100, "y": 40, "w": 320, "h": 180, "z": 1,
+		"media_kind": "image", "playback": "once", "volume": 100, "enabled": true,
+		"look": map[string]any{"shadow": "#abc", "shadow_w": 8},
+	})
+	if res.StatusCode != 200 || strings.Contains(string(b), `"shadow"`) || strings.Contains(string(b), `"shadow_w"`) {
+		t.Fatal("image drops shadow", res.StatusCode, string(b))
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, `"Shadow"`) || !strings.Contains(js, `"Shadow w"`) {
+		t.Fatal("composer Shadow")
+	}
+	lookJS := mustRead(t, "web/shared/look.js")
+	if !strings.Contains(lookJS, "text-shadow") || !strings.Contains(lookJS, "shadow_w") {
+		t.Fatal("look.js shadow")
+	}
 }
 
 func TestConfettiSlot(t *testing.T) {

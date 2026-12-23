@@ -24,6 +24,7 @@
       look.font || "",
       look.font_weight || "",
       look.stroke_w != null ? look.stroke_w : "",
+      look.shadow_w != null ? look.shadow_w : "",
       look.fit || "",
       boxEl.clientWidth,
       boxEl.clientHeight,
@@ -97,6 +98,10 @@
     t.style.color = fill;
     t.style.webkitTextStroke = sw ? sw + "px " + stroke : "0";
     t.style.paintOrder = "stroke fill";
+    // Shadow w 0 leaves theme CSS text-shadow. Above 0 wins, offset 0, blur = Shadow w.
+    var shw = look.shadow_w != null ? look.shadow_w : 0;
+    if (shw > 0) t.style.setProperty("text-shadow", "0 0 " + shw + "px " + (look.shadow || "#111111"));
+    else t.style.removeProperty("text-shadow");
     t.style.textAlign = align;
     t.style.overflow = "hidden";
     t.style.width = "100%";

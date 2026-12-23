@@ -1603,6 +1603,8 @@
     look.fill = "#ffffff";
     look.stroke = "#111111";
     look.stroke_w = 3;
+    look.shadow = "#111111";
+    look.shadow_w = 0;
     look.align = "center";
     look.v_align = "middle";
     look.fit = "shrink";
@@ -1707,6 +1709,7 @@
     if (id === "f-opacity" || id === "f-vol") return 100;
     if (id === "f-font-size") return 24;
     if (id === "f-stroke-w") return 3;
+    if (id === "f-shadow-w") return 0;
     if (id === "f-motion-ms") return 200;
     if (id === "f-spread") return 50;
     if (id === "f-aim") return 270;
@@ -3684,6 +3687,8 @@
         colorRow("f-fill", "Fill", lk.fill || "#ffffff") +
         colorRow("f-stroke", "Stroke", lk.stroke || "#111111") +
         sliderRow("f-stroke-w", "Stroke w", lk.stroke_w != null ? lk.stroke_w : 3, 0, 20, '<span class="unit">px</span>') +
+        colorRow("f-shadow", "Shadow", lk.shadow || "#111111") +
+        sliderRow("f-shadow-w", "Shadow w", lk.shadow_w != null ? lk.shadow_w : 0, 0, 20, '<span class="unit">px</span>') +
         choiceRow("f-align", "Align", [
           { value: "left", label: "left" },
           { value: "center", label: "center" },
@@ -3983,6 +3988,16 @@
       fill: lookHexOK(val("f-fill", "")) ? val("f-fill") : (prev.fill || "#ffffff"),
       stroke: lookHexOK(val("f-stroke", "")) ? val("f-stroke") : (prev.stroke || "#111111"),
       stroke_w: +val("f-stroke-w", prev.stroke_w != null ? prev.stroke_w : 3),
+      shadow: (function () {
+        var el = document.getElementById("f-shadow");
+        if (!el) return undefined;
+        return lookHexOK(el.value) ? el.value : (prev.shadow || "#111111");
+      })(),
+      shadow_w: (function () {
+        var el = document.getElementById("f-shadow-w");
+        if (!el) return undefined;
+        return Math.min(20, Math.max(0, Math.round(+el.value) || 0));
+      })(),
       align: val("f-align", prev.align || "center"),
       v_align: val("f-v-align", prev.v_align || "middle"),
       fit: val("f-fit", prev.fit || "shrink"),
@@ -4534,7 +4549,7 @@
   });
   inspector.addEventListener("input", function (e) {
     var id = syncSlider(e.target);
-    if (id === "f-fill" || id === "f-stroke" || id === "f-primary" || id === "f-accent") {
+    if (id === "f-fill" || id === "f-stroke" || id === "f-shadow" || id === "f-primary" || id === "f-accent") {
       if (!lookHexOK(e.target.value)) return;
       setLookColor(id, e.target.value, false);
       applyInspectorPreview();
@@ -4550,7 +4565,7 @@
       return;
     }
     if (id === "f-label" || id === "f-text" || id === "f-theme" || id === "f-wash" ||
-        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" || id === "f-media-fit" ||
+        id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-shadow-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" || id === "f-media-fit" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
         id === "f-width" || id === "f-turbulence" || id === "f-lifetime" ||
         (id && id.indexOf("f-heart-") === 0)) {
@@ -4575,10 +4590,10 @@
       return;
     }
     if (e.target.id === "f-id") return;
-    if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
+    if ((e.target.id === "f-fill" || e.target.id === "f-stroke" || e.target.id === "f-shadow" || e.target.id === "f-primary" || e.target.id === "f-accent") && !lookHexOK(e.target.value)) return;
     var field = syncSlider(e.target);
     var persistIds = { "f-x": 1, "f-y": 1, "f-w": 1, "f-h": 1, "f-label": 1, "f-text": 1, "f-youtube": 1, "f-play": 1, "f-dur": 1, "f-vol": 1, "f-theme": 1, "f-wash": 1,
-      "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
+      "f-font": 1, "f-font-size": 1, "f-font-weight": 1, "f-fill": 1, "f-stroke": 1, "f-stroke-w": 1, "f-shadow": 1, "f-shadow-w": 1, "f-align": 1, "f-v-align": 1, "f-fit": 1, "f-motion": 1,
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
       "f-width": 1, "f-turbulence": 1, "f-lifetime": 1,
