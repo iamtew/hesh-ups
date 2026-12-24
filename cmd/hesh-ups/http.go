@@ -159,6 +159,10 @@ func (s *Server) overlayListenURL(path string) string {
 // lanIPv4 is this PC's LAN address for the other PC's overlay and Triggers dock.
 // Empty when the box has no usable IPv4. Never 0.0.0.0.
 func lanIPv4() string {
+	// Default-route NIC first. Interface order can put Hyper-V/WSL 172.x ahead of Ethernet.
+	if ip := lanIPv4ViaRoute(); ip != "" && privateIPv4(ip) {
+		return ip
+	}
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return ""
@@ -184,7 +188,7 @@ func lanIPv4() string {
 			if ip4 == nil || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() {
 				continue
 			}
-			if ip4[0] == 10 || (ip4[0] == 172 && ip4[1] >= 16 && ip4[1] <= 31) || (ip4[0] == 192 && ip4[1] == 168) {
+			if privateIPv4(ip4.String()) {
 				return ip4.String()
 			}
 			if fallback == "" {
@@ -193,6 +197,32 @@ func lanIPv4() string {
 		}
 	}
 	return fallback
+}
+
+func privateIPv4(s string) bool {
+	ip4 := net.ParseIP(s).To4()
+	if ip4 == nil {
+		return false
+	}
+	return ip4[0] == 10 || (ip4[0] == 172 && ip4[1] >= 16 && ip4[1] <= 31) || (ip4[0] == 192 && ip4[1] == 168)
+}
+
+// lanIPv4ViaRoute is the local IPv4 the OS would use to leave this PC. UDP dial does not send.
+func lanIPv4ViaRoute() string {
+	c, err := net.DialTimeout("udp4", "1.1.1.1:53", 200*time.Millisecond)
+	if err != nil {
+		return ""
+	}
+	defer c.Close()
+	host, _, err := net.SplitHostPort(c.LocalAddr().String())
+	if err != nil {
+		return ""
+	}
+	ip4 := net.ParseIP(host).To4()
+	if ip4 == nil || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() || ip4.IsUnspecified() {
+		return ""
+	}
+	return ip4.String()
 }
 
 func loopbackHost(host string) bool {
