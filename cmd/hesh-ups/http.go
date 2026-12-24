@@ -200,7 +200,11 @@ func lanIPv4() string {
 }
 
 func privateIPv4(s string) bool {
-	ip4 := net.ParseIP(s).To4()
+	ip := net.ParseIP(s)
+	if ip == nil {
+		return false
+	}
+	ip4 := ip.To4()
 	if ip4 == nil {
 		return false
 	}
@@ -218,7 +222,11 @@ func lanIPv4ViaRoute() string {
 	if err != nil {
 		return ""
 	}
-	ip4 := net.ParseIP(host).To4()
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return ""
+	}
+	ip4 := ip.To4()
 	if ip4 == nil || ip4.IsLoopback() || ip4.IsLinkLocalUnicast() || ip4.IsUnspecified() {
 		return ""
 	}
