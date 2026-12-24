@@ -222,6 +222,11 @@
     if (surface && act === "copy") {
       var url = location.origin + "/" + surface + "/";
       if (surface === "overlay" && window.heshOverlayPath) url = location.origin + window.heshOverlayPath();
+      // LAN dock opened with ?token=. Copy triggers URL has to keep it or the paste 401s.
+      if (surface === "triggers") {
+        var tok = new URLSearchParams(location.search).get("token");
+        if (tok) url += "?token=" + encodeURIComponent(tok);
+      }
       copyText(url).then(function () {
         note(copied[surface] || "Copied");
       }).catch(function () { window.heshFail("Copy failed"); });
