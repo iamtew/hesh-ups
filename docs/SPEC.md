@@ -401,7 +401,7 @@ Assets: files under `media/`, served at `GET /media/...`.
 
 All JSON responses are objects. Unknown slot → `404` `{"error":"unknown_slot","message":"unknown slot"}`.
 
-If `token` is non-empty, fire/update/stop/stop_all require `Authorization: Bearer <token>` **or** query `?token=`. That is the URL you paste into other software. On loopback, health, state, slot CRUD, collection CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not (WebView is not an auth client). Empty token = all open on localhost. **Allow other PCs on this network** needs a token. A non-loopback request may reach `/overlay/`, `/shared/`, `/media/`, `/emotes/`, `/ws`, `/composer/icons.svg`, and `/composer/favicon.png` with no token. Non-loopback `/triggers/`, `/board/`, `GET /api/state?scope=fireable`, and `/api/popup/...` need the same token. Composer, settings, CRUD, upload, quit, health, and view open/close/browser stay loopback-only. `GET /api/settings` stays loopback-only.
+If `token` is non-empty, fire/update/stop/stop_all require `Authorization: Bearer <token>` **or** query `?token=`. That is the URL you paste into other software. On loopback, health, state, slot CRUD, collection CRUD, settings, overlay, `/ws`, `/media/`, `/composer`, `/triggers` do not (WebView is not an auth client). Empty token = all open on localhost. **Allow other PCs on this network** needs a token. A non-loopback request may reach `/overlay/`, `/shared/`, `/media/`, `/emotes/`, `/ws`, `/composer/icons.svg`, and `/composer/favicon.png` with no token. Non-loopback `/triggers/`, `/board/`, `GET /api/state?scope=fireable`, and `/api/popup/...` need the same token. Dock CSS and JS under `/triggers/` load without the query string. Composer, settings, CRUD, upload, quit, health, and view open/close/browser stay loopback-only. `GET /api/settings` stays loopback-only.
 
 GET and POST are both accepted on fire/update/stop/stop_all so Streamer.bot **Fetch URL** (GET) works. Do not tell operators to use Open URL (that opens a browser).
 
@@ -625,7 +625,7 @@ OBS is optional. The overlay URL works if the Meat Bag adds a Browser Source by 
 
 ## Overlay WebSocket
 
-URL: `ws://127.0.0.1:{port}/ws`
+URL: `ws://127.0.0.1:{port}/ws` on this PC. The overlay opens `/ws` on the same host that served the page, so a LAN overlay uses this PC’s LAN IPv4.
 
 Overlay → server:
 
