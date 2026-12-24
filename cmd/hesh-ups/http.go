@@ -220,7 +220,7 @@ func lanPublicPath(p string) bool {
 	if strings.HasPrefix(p, "/shared/") || strings.HasPrefix(p, "/media/") || strings.HasPrefix(p, "/emotes/") {
 		return true
 	}
-	if p == "/ws" || p == "/composer/icons.svg" {
+	if p == "/ws" || p == "/composer/icons.svg" || p == "/composer/favicon.png" {
 		return true
 	}
 	// Dock HTML needs the token. CSS and JS load without the query string.
@@ -233,6 +233,10 @@ func lanPublicPath(p string) bool {
 func lanTokenPath(r *http.Request) bool {
 	p := r.URL.Path
 	if p == "/triggers" || p == "/triggers/" || p == "/triggers/index.html" {
+		return true
+	}
+	// /board/ 301s to /triggers/. The token has to survive that hop.
+	if p == "/board" || p == "/board/" {
 		return true
 	}
 	if strings.HasPrefix(p, "/api/popup/") || p == "/api/popup/stop_all" {
@@ -458,7 +462,11 @@ func redirectSlash(w http.ResponseWriter, r *http.Request) {
 }
 
 func redirectTriggers(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/triggers/", http.StatusMovedPermanently)
+	u := "/triggers/"
+	if r.URL.RawQuery != "" {
+		u += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, u, http.StatusMovedPermanently)
 }
 
 func writeErr(w http.ResponseWriter, code int, key, msg string) {

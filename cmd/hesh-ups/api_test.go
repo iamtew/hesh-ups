@@ -1270,6 +1270,22 @@ func TestLANGate(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatal("LAN triggers", res.StatusCode)
 	}
+	res, err = http.Get(lan + "/composer/favicon.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatal("LAN triggers brand", res.StatusCode)
+	}
+	res, err = http.Get(lan + "/board/?token=secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatal("LAN board redirect", res.StatusCode)
+	}
 	res, err = http.Get(lan + "/api/state?scope=fireable&token=secret")
 	if err != nil {
 		t.Fatal(err)
