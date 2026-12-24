@@ -863,6 +863,12 @@
 
   function commitSettings() {
     if (!settingsOverlay || settingsOverlay.hidden) return;
+    var allowLanOn = document.getElementById("allow-lan");
+    var tokenField = document.getElementById("app-token");
+    if (allowLanOn && allowLanOn.checked && !(tokenField && tokenField.value.trim())) {
+      window.heshFail("Allow other PCs on this network needs a token");
+      return;
+    }
     saveSettings().then(function (r) {
       if (!r || !r.ok) {
         window.heshFail("Could not save settings");

@@ -1182,6 +1182,9 @@ func TestGetSettings(t *testing.T) {
 	if !strings.Contains(menu, `surface === "triggers"`) || !strings.Contains(menu, `"?token="`) {
 		t.Fatal("Copy triggers URL must keep the LAN dock token")
 	}
+	if !strings.Contains(menu, "Allow other PCs on this network needs a token") {
+		t.Fatal("LAN switch without a token must say so")
+	}
 	tray := mustRead(t, "tray.go")
 	if !strings.Contains(tray, `http://127.0.0.1:`) {
 		t.Fatal("tray windows stay on 127.0.0.1")
