@@ -2721,6 +2721,9 @@ func TestSpinSlot(t *testing.T) {
 	if !strings.Contains(js, `inspSec("spin", "Spin"`) || !strings.Contains(js, `sliderRow("f-thickness", "Thickness"`) {
 		t.Fatal("Spin section")
 	}
+	if !strings.Contains(js, `A new spin starts with Duration blank.`) {
+		t.Fatal("spin duration help")
+	}
 	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "spin"`) || !strings.Contains(mustRead(t, "web/triggers/app.js"), `return "rotate-3d"`) {
 		t.Fatal("triggers spin icon")
 	}

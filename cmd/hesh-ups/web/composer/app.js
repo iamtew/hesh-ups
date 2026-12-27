@@ -3944,7 +3944,9 @@
       var loopPlay = (s.playback || "once") === "loop";
       var timedDur = s.duration_ms != null && s.duration_ms > 0;
       var stayHelp = "In and Out run for Time. Slide uses From and To. Blank duration is a banner until Stop (milliseconds). Default for new slots is 5000.";
-      if (kind === "video" || kind === "audio") {
+      if (kind === "spin") {
+        stayHelp = "In and Out run for Time. Slide uses From and To. Blank duration is a banner until Stop (milliseconds). A new spin starts with Duration blank.";
+      } else if (kind === "video" || kind === "audio") {
         stayHelp = "In and Out run for Time. Slide uses From and To. Video and audio show at full size with no motion. " +
           (timedDur
             ? (loopPlay ? "Loop repeats until that clock." : "Once: cut if the file is longer, hold the last frame if it ends first.")
