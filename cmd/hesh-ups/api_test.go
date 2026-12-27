@@ -2751,10 +2751,18 @@ func TestSpinSlot(t *testing.T) {
 	if err != nil || gr.StatusCode != 200 {
 		t.Fatal("three module", gr)
 	}
+	if ct := gr.Header.Get("Content-Type"); !strings.Contains(ct, "javascript") {
+		gr.Body.Close()
+		t.Fatal("three module type", ct)
+	}
 	gr.Body.Close()
 	gr, err = http.Get(ts + "/shared/vendor/three/three.core.js")
 	if err != nil || gr.StatusCode != 200 {
 		t.Fatal("three core", gr)
+	}
+	if ct := gr.Header.Get("Content-Type"); !strings.Contains(ct, "javascript") {
+		gr.Body.Close()
+		t.Fatal("three core type", ct)
 	}
 	gr.Body.Close()
 	gr, err = http.Get(ts + "/shared/spin.js")
