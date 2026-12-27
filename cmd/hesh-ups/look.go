@@ -44,47 +44,51 @@ func builtinHeart(name string) Heart {
 }
 
 type Look struct {
-	Font        string   `json:"font"`
-	FontSize    int      `json:"font_size"`
-	FontWeight  int      `json:"font_weight"`
-	Fill        string   `json:"fill"`
-	Stroke      string   `json:"stroke"`
-	StrokeW     int      `json:"stroke_w"`
-	Shadow      string   `json:"shadow,omitempty"`   // text: #rgb / #rrggbb; omitted when shadow_w is 0
-	ShadowW     int      `json:"shadow_w,omitempty"` // text: 0–20; 0 = no slot shadow
-	Align       string   `json:"align"`
-	VAlign      string   `json:"v_align"`
-	Fit         string   `json:"fit"`
-	Motion      string   `json:"motion"`     // In
-	MotionOut   string   `json:"motion_out"` // Out; empty matches In
-	MotionMS    int      `json:"motion_ms"`  // Time; omitted is 200, 0 is a cut
-	motionMSSet bool     // motion_ms was in the JSON
-	MotionFrom  string   `json:"motion_from"` // slide In edge; empty is bottom
-	MotionTo    string   `json:"motion_to"`   // slide Out edge; empty is bottom
-	Mark        string   `json:"mark,omitempty"`
-	Primary     string   `json:"primary,omitempty"` // theme plate; empty = theme CSS
-	Accent      string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
-	Aim         int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is right
-	aimSet      bool     // aim was in the JSON; omitted means 12 o'clock
-	Spread      int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
-	Density     int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
-	Speed       int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
-	Size        int      `json:"size,omitempty"`    // confetti: piece length px; emote: edge px; smoke: hundredths of 1×; 0 = unset
-	Colors      []string `json:"colors,omitempty"`  // confetti and smoke palette
-	Width       int      `json:"width,omitempty"`   // smoke: horizontal spawn spread px; 0 is none
-	widthSet    bool     // width was in the JSON; omitted means 60
-	Turbulence  int      `json:"turbulence,omitempty"` // smoke: sway and drift, 0–100; 0 is still
-	turbSet     bool     // turbulence was in the JSON; omitted means 30
-	Lifetime    int      `json:"lifetime,omitempty"` // smoke: puff life in seconds; 0 = unset
-	Style       string   `json:"style,omitempty"`    // emote: rain | burst
-	Linger      bool     `json:"linger,omitempty"`   // emote: stay and settle; default off
-	Faces       string   `json:"faces,omitempty"`    // emote: one | these | all
-	Emotes      []string `json:"emotes,omitempty"`   // emote: set/code, set is channel or global
-	HeartOn     []string `json:"heart_on,omitempty"` // hearts: old built-in names; read migrates into Hearts
-	Hearts      []Heart  `json:"hearts,omitempty"`   // hearts: 1–6 cards. Not Fill/Stroke/StrokeW
-	Opacity     int      `json:"opacity,omitempty"`  // text, image, gif, video, wash: 0–100; omitted is 100
-	opacitySet  bool
-	MediaFit    string `json:"media_fit,omitempty"` // image, gif, video: contain | cover; omitted is contain
+	Font         string   `json:"font"`
+	FontSize     int      `json:"font_size"`
+	FontWeight   int      `json:"font_weight"`
+	Fill         string   `json:"fill"`
+	Stroke       string   `json:"stroke"`
+	StrokeW      int      `json:"stroke_w"`
+	Shadow       string   `json:"shadow,omitempty"`   // text: #rgb / #rrggbb; omitted when shadow_w is 0
+	ShadowW      int      `json:"shadow_w,omitempty"` // text: 0–20; 0 = no slot shadow
+	Align        string   `json:"align"`
+	VAlign       string   `json:"v_align"`
+	Fit          string   `json:"fit"`
+	Motion       string   `json:"motion"`     // In
+	MotionOut    string   `json:"motion_out"` // Out; empty matches In
+	MotionMS     int      `json:"motion_ms"`  // Time; omitted is 200, 0 is a cut
+	motionMSSet  bool     // motion_ms was in the JSON
+	MotionFrom   string   `json:"motion_from"` // slide In edge; empty is bottom
+	MotionTo     string   `json:"motion_to"`   // slide Out edge; empty is bottom
+	Mark         string   `json:"mark,omitempty"`
+	Primary      string   `json:"primary,omitempty"` // theme plate; empty = theme CSS
+	Accent       string   `json:"accent,omitempty"`  // theme highlight; empty = theme CSS
+	Aim          int      `json:"aim,omitempty"`     // confetti: degrees clockwise from the right; 0 is right
+	aimSet       bool     // aim was in the JSON; omitted means 12 o'clock
+	Spread       int      `json:"spread,omitempty"`  // confetti: full cone, 1–180; 0 = unset
+	Density      int      `json:"density,omitempty"` // confetti: pieces, or pieces per second; 0 = unset
+	Speed        int      `json:"speed,omitempty"`   // confetti: px/s; 0 = unset
+	Size         int      `json:"size,omitempty"`    // confetti: piece length px; emote: edge px; smoke: hundredths of 1×; 0 = unset
+	Colors       []string `json:"colors,omitempty"`  // confetti and smoke palette
+	Width        int      `json:"width,omitempty"`   // smoke: horizontal spawn spread px; 0 is none
+	widthSet     bool     // width was in the JSON; omitted means 60
+	Turbulence   int      `json:"turbulence,omitempty"` // smoke: sway and drift, 0–100; 0 is still
+	turbSet      bool     // turbulence was in the JSON; omitted means 30
+	Lifetime     int      `json:"lifetime,omitempty"` // smoke: puff life in seconds; 0 = unset
+	Style        string   `json:"style,omitempty"`    // emote: rain | burst
+	Linger       bool     `json:"linger,omitempty"`   // emote: stay and settle; default off
+	Faces        string   `json:"faces,omitempty"`    // emote: one | these | all
+	Emotes       []string `json:"emotes,omitempty"`   // emote: set/code, set is channel or global
+	HeartOn      []string `json:"heart_on,omitempty"` // hearts: old built-in names; read migrates into Hearts
+	Hearts       []Heart  `json:"hearts,omitempty"`   // hearts: 1–6 cards. Not Fill/Stroke/StrokeW
+	Opacity      int      `json:"opacity,omitempty"`  // text, image, gif, video, wash: 0–100; omitted is 100
+	opacitySet   bool
+	MediaFit     string `json:"media_fit,omitempty"`  // image, gif, video: contain | cover; omitted is contain
+	Thickness    int    `json:"thickness,omitempty"`  // spin: hundredths; 0 = unset
+	Spin         string `json:"spin,omitempty"`       // spin: y | x | tumble | still
+	SpinSpeed    int    `json:"spin_speed,omitempty"` // spin: hundredths, bipolar; 0 is still
+	spinSpeedSet bool
 }
 
 func defaultLook() Look {
@@ -151,6 +155,9 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Hearts     []Heart  `json:"hearts"`
 		Opacity    *int     `json:"opacity"`
 		MediaFit   string   `json:"media_fit"`
+		Thickness  int      `json:"thickness"`
+		Spin       string   `json:"spin"`
+		SpinSpeed  *int     `json:"spin_speed"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return err
@@ -181,6 +188,12 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		op = *r.Opacity
 		opSet = true
 	}
+	spinSpeed := 0
+	spinSpeedSet := false
+	if r.SpinSpeed != nil {
+		spinSpeed = *r.SpinSpeed
+		spinSpeedSet = true
+	}
 	*l = Look{
 		Font: r.Font, FontSize: r.FontSize, FontWeight: r.FontWeight,
 		Fill: r.Fill, Stroke: r.Stroke, StrokeW: sw,
@@ -194,7 +207,8 @@ func (l *Look) UnmarshalJSON(b []byte) error {
 		Style: r.Style, Linger: r.Linger, Faces: r.Faces, Emotes: r.Emotes,
 		HeartOn: r.HeartOn, Hearts: r.Hearts,
 		Opacity: op, opacitySet: opSet,
-		MediaFit: r.MediaFit,
+		MediaFit:  r.MediaFit,
+		Thickness: r.Thickness, Spin: r.Spin, SpinSpeed: spinSpeed, spinSpeedSet: spinSpeedSet,
 	}.norm()
 	return nil
 }
@@ -208,7 +222,8 @@ func (l Look) empty() bool {
 		!l.widthSet && !l.turbSet && l.Lifetime == 0 &&
 		l.Style == "" && !l.Linger && l.Faces == "" && len(l.Emotes) == 0 &&
 		len(l.HeartOn) == 0 && len(l.Hearts) == 0 &&
-		!l.opacitySet && l.MediaFit == ""
+		!l.opacitySet && l.MediaFit == "" &&
+		l.Thickness == 0 && l.Spin == "" && !l.spinSpeedSet
 }
 
 func (l Look) norm() Look {
@@ -334,6 +349,10 @@ func (l Look) norm() Look {
 	if l.MediaFit != "" {
 		d.MediaFit = strings.ToLower(strings.TrimSpace(l.MediaFit))
 	}
+	d.Thickness = l.Thickness
+	d.Spin = strings.ToLower(strings.TrimSpace(l.Spin))
+	d.SpinSpeed = l.SpinSpeed
+	d.spinSpeedSet = l.spinSpeedSet
 	return d
 }
 
@@ -474,6 +493,48 @@ func (l Look) stripHearts() Look {
 	l.HeartOn = nil
 	l.Hearts = nil
 	return l
+}
+
+func (l Look) stripSpin() Look {
+	l.Thickness = 0
+	l.Spin = ""
+	l.SpinSpeed = 0
+	l.spinSpeedSet = false
+	return l
+}
+
+// spinLook fills block defaults. Other kinds drop these keys on save.
+// spin_speed 0 is still and stays when the key was sent.
+func spinLook(l Look) Look {
+	l = l.norm()
+	l = l.stripConfetti().stripEmote().stripHearts()
+	l = l.stripSmoke()
+	if l.Thickness == 0 {
+		l.Thickness = 18
+	}
+	if l.Spin == "" {
+		l.Spin = "y"
+	}
+	if !l.spinSpeedSet {
+		l.SpinSpeed = 70
+		l.spinSpeedSet = true
+	}
+	return l
+}
+
+func validSpin(l Look) (errKey, msg string) {
+	if l.Thickness < 4 || l.Thickness > 55 {
+		return "invalid_slot", "invalid look thickness"
+	}
+	switch l.Spin {
+	case "y", "x", "tumble", "still":
+	default:
+		return "invalid_slot", "invalid look spin"
+	}
+	if l.SpinSpeed < -240 || l.SpinSpeed > 240 {
+		return "invalid_slot", "invalid look spin_speed"
+	}
+	return "", ""
 }
 
 // heartsLook keeps the heart list and the emote-rain density, speed, and size.
@@ -701,6 +762,9 @@ func (l Look) MarshalJSON() ([]byte, error) {
 		Hearts     []Heart  `json:"hearts,omitempty"`
 		Opacity    *int     `json:"opacity,omitempty"`
 		MediaFit   string   `json:"media_fit,omitempty"`
+		Thickness  int      `json:"thickness,omitempty"`
+		Spin       string   `json:"spin,omitempty"`
+		SpinSpeed  *int     `json:"spin_speed,omitempty"`
 	}
 	o := lookJSON{
 		Font: l.Font, FontSize: l.FontSize, FontWeight: l.FontWeight,
@@ -735,6 +799,12 @@ func (l Look) MarshalJSON() ([]byte, error) {
 	if l.ShadowW > 0 {
 		o.Shadow = l.Shadow
 		o.ShadowW = l.ShadowW
+	}
+	o.Thickness = l.Thickness
+	o.Spin = l.Spin
+	if l.spinSpeedSet {
+		sp := l.SpinSpeed
+		o.SpinSpeed = &sp
 	}
 	return json.Marshal(o)
 }

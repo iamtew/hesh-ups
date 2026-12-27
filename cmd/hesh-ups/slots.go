@@ -134,12 +134,16 @@ func (s *Server) fireMedia(sl Slot, opt fireOpts, cur string) (string, int, stri
 		return path, 200, "", ""
 	}
 	switch sl.MediaKind {
-	case "image", "gif", "video", "audio":
+	case "image", "gif", "video", "audio", "spin":
 		if !safeName.MatchString(opt.Media) || strings.Contains(opt.Media, "..") {
 			return "", 400, "bad_media", "bad media"
 		}
 		kind, ok := mediaKindFromExt(opt.Media)
-		if !ok || kind != sl.MediaKind {
+		want := sl.MediaKind
+		if sl.MediaKind == "spin" {
+			want = "image"
+		}
+		if !ok || kind != want {
 			return "", 400, "bad_media", "bad media"
 		}
 		if _, err := os.Stat(filepath.Join(s.mediaDir, opt.Media)); err != nil {
@@ -152,7 +156,7 @@ func (s *Server) fireMedia(sl Slot, opt fireOpts, cur string) (string, int, stri
 
 func fileKind(kind string) bool {
 	switch kind {
-	case "image", "gif", "video", "audio":
+	case "image", "gif", "video", "audio", "spin":
 		return true
 	}
 	return false
@@ -617,7 +621,7 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 		return "reserved_id", "reserved id"
 	}
 	switch sl.MediaKind {
-	case "text", "image", "gif", "video", "audio", "group", "confetti", "smoke", "hearts", "emote", "wash":
+	case "text", "image", "gif", "video", "audio", "group", "confetti", "smoke", "hearts", "emote", "wash", "spin":
 	default:
 		return "invalid_slot", "invalid media_kind"
 	}
@@ -670,6 +674,12 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 	}
 	if sl.MediaKind == "emote" {
 		if key, msg := validEmote(sl.Look); key != "" {
+			return key, msg
+		}
+	}
+	if sl.MediaKind == "spin" {
+		sl.Look = spinLook(sl.Look)
+		if key, msg := validSpin(sl.Look); key != "" {
 			return key, msg
 		}
 	}

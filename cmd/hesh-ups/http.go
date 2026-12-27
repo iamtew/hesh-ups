@@ -884,8 +884,10 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 		sl.Look.Colors = nil
 	case "hearts":
 		sl.Look = heartsLook(sl.Look)
+	case "spin":
+		sl.Look = spinLook(sl.Look)
 	default:
-		sl.Look = sl.Look.stripConfetti().stripEmote().stripHearts()
+		sl.Look = sl.Look.stripConfetti().stripEmote().stripHearts().stripSpin()
 	}
 	if sl.MediaKind != "text" && sl.MediaKind != "image" && sl.MediaKind != "gif" && sl.MediaKind != "video" && sl.MediaKind != "wash" {
 		sl.Look = sl.Look.stripOpacity()
@@ -895,6 +897,9 @@ func (s *Server) handlePutSlot(w http.ResponseWriter, r *http.Request) {
 	}
 	if sl.MediaKind != "text" {
 		sl.Look = sl.Look.stripShadow()
+	}
+	if sl.MediaKind != "spin" {
+		sl.Look = sl.Look.stripSpin()
 	}
 	if key, msg := s.validSlot(sl); key != "" {
 		writeErr(w, 400, key, msg)
