@@ -2744,6 +2744,9 @@ func TestSpinSlot(t *testing.T) {
 	if !strings.Contains(ovHTML, `/shared/spin.js`) || strings.Contains(ovHTML, "three.module.js") {
 		t.Fatal("overlay loads spin.js, not Three up front")
 	}
+	if !strings.Contains(spinJS, "m.dispose") {
+		t.Fatal("spin dispose materials")
+	}
 	gr, err := http.Get(ts + "/shared/vendor/three/three.module.js")
 	if err != nil || gr.StatusCode != 200 {
 		t.Fatal("three module", gr)

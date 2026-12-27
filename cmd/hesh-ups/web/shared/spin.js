@@ -395,6 +395,12 @@
       if (!block || !scene) return;
       scene.remove(block);
       if (block.geometry) block.geometry.dispose();
+      var mats = block.material;
+      if (mats) {
+        (Array.isArray(mats) ? mats : [mats]).forEach(function (m) {
+          if (m && m.dispose) m.dispose();
+        });
+      }
       block = null;
     }
 
