@@ -14,6 +14,10 @@ Outline subset only (not the full set). Sprite: [vendor/tabler/icons.svg](../ven
 
 [PixiJS](https://pixijs.com/) v8.8.1, MIT. Copyright (c) 2013-2023 Mathew Groves, Chad Engler. Vendored at `cmd/hesh-ups/web/shared/vendor/pixi/` (`pixi.min.js`, `LICENSE`) for overlay/composer text-banner effects. No CDN.
 
+## Three.js
+
+[Three.js](https://threejs.org/) r188, MIT. Copyright © 2010-2026 three.js authors. Vendored at `cmd/hesh-ups/web/shared/vendor/three/` (`three.module.js`, `three.core.js`, `LICENSE`) for the spin slot. Overlay and composer load it with `import()` when a spin is painted. No CDN.
+
 ## iro.js
 
 [iro.js](https://iro.js.org/) v5.5.2, MPL-2.0. Copyright (c) 2016-2021 James Daniel. Vendored at `cmd/hesh-ups/web/shared/vendor/iro/` (`iro.min.js`, `LICENSE`) for composer Look fill/stroke. No CDN. Overlay does not load it.

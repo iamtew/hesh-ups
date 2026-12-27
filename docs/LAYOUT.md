@@ -215,9 +215,11 @@ cmd/hesh-ups/
       look.js               # text fit / type knobs on overlay + composer
       confetti.js           # confetti pieces on overlay + composer Fire preview
       emotes.js             # emote pictures on overlay + composer Fire preview
+      spin.js               # spinning silhouette block on overlay + composer plot
       themes/<id>/theme.css + theme.js + theme.json + example.html
       washes/<id>/wash.css + wash.js + wash.json + example.html
       vendor/pixi/          # PixiJS MIT pin + LICENSE
+      vendor/three/         # Three.js MIT pin + LICENSE (spin; import() on first paint)
       vendor/iro/           # iro.js MPL-2.0 pin + LICENSE (composer Look fill/stroke)
 ```
 
@@ -246,7 +248,7 @@ This is the **only** overlay/composer/triggers source. Compiled into the exe. No
 | `cmd/hesh-ups/web/overlay/` | `/overlay/` (`index.html`, `style.css`, `app.js`) |
 | `cmd/hesh-ups/web/triggers/` | `/triggers/` (fire/stop/copy-URL list; `/board/` 301s here) |
 | `cmd/hesh-ups/web/composer/` | `/composer/` (designer chrome: bar, layers, canvas, inspector, settings modal, text editor modal, `favicon.png`) |
-| `cmd/hesh-ups/web/shared/` | `/shared/` (banner.css, fonts, themes, vendored Pixi). Overlay and composer both load these. |
+| `cmd/hesh-ups/web/shared/` | `/shared/` (banner.css, fonts, themes, vendored Pixi, spin.js, vendored Three). Overlay and composer both load these. Three loads with `import()` when a spin is painted. |
 
 `package main` MUST `//go:embed all:web` and serve that `embed.FS`. `just run` / `just test` / dist / MSI all use the same embed. HTTP 301 `/overlay` → `/overlay/`, `/composer` → `/composer/`, and `/triggers` → `/triggers/` so relative assets resolve. `/board` and `/board/` 301 to `/triggers/`. Composer, overlay, and triggers are **vanilla** HTML/CSS/JS (hesh-ups.md); no npm in this tree.
 

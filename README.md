@@ -10,7 +10,7 @@ Windows tray app. One operator, one box. Streamer.bot is the brain.
 
 ## Jobs
 
-- **Place** boxes in Composer. Text, image, gif, video, audio, or a group.
+- **Place** boxes in Composer. Text, image, spin, gif, video, audio, or a group.
 - **Fire** and **Stop** from Streamer.bot. **Streamer.bot import** on Triggers. **Copy fire URL** is the fallback.
 - **One** see-through Browser Source per overlay in OBS, named `Hesh Ups · {overlay}`. Sound is included.
 

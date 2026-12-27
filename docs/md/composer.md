@@ -24,7 +24,7 @@ Tray **Overlay preview** and the OBS source stay empty until you Fire or the lin
 
 ## Add a slot
 
-**+** opens **Add slot**. **New** is text (words and `{placeholders}`), image (a still), gif (an animation), video (a clip), audio (sound only), confetti (a burst), smoke (a cloud), hearts (they rise), emote (rain or burst), and wash (a moving field). **Add existing** lists slots already made in this collection that are not on this overlay, with the other overlay names. Click one to place it here. A group brings its members and keeps their offsets. One slot sits once on an overlay. The same types sit as icon buttons under the layer list, above Save / Fire. They wrap onto a second row so every type stays in the pane. Pick **text**, **image**, **gif**, **video**, **audio**, **confetti**, **smoke**, **hearts**, **emote**, or **wash**. The row gets a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). If a group or a member is selected, the new slot goes inside that group and the link stays the group's. **confetti**, **smoke**, **hearts**, **emote**, and **wash** stay top-level: those add buttons grey out inside a group. Image, gif, video, and audio can exist with no file yet: the row dims, Media says **Pick a file**, and Fire / Update stay grey until you pick or drop a file. Rename the **Label** in **Slot** and a top-level link changes; the old one stops working. The **Id** is not typed. **Color** is in **Slot**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Theme** / **Media** / **Wash** for the kind, then **Font** (text), **Motion**, and **Transform** (Left, Top, Width, Height). **Text** and **Theme** start open. **Font**, **Motion**, and **Transform** start closed. The layer list is the stack: the top row draws in front. **Find** above that list hides a row whose label and id do not contain the text. A group stays when a member matches. Clear the field and the list is back. A row does not drag while Find has text. The plot stays. A hidden row can stay selected, and Fire, Update, and Stop stay on it. This window only. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, fifths, center, safe area) are only in Composer.
+**+** opens **Add slot**. **New** is text (words and `{placeholders}`), image (a still), spin (a spinning block), gif (an animation), video (a clip), audio (sound only), confetti (a burst), smoke (a cloud), hearts (they rise), emote (rain or burst), and wash (a moving field). **Add existing** lists slots already made in this collection that are not on this overlay, with the other overlay names. Click one to place it here. A group brings its members and keeps their offsets. One slot sits once on an overlay. The same types sit as icon buttons under the layer list, above Save / Fire. They wrap onto a second row so every type stays in the pane. Pick **text**, **image**, **spin**, **gif**, **video**, **audio**, **confetti**, **smoke**, **hearts**, **emote**, or **wash**. The row gets a unique silly label. The fire link is that label in lowercase with dashes (`soggy-pigeon`). If a group or a member is selected, the new slot goes inside that group and the link stays the group's. **confetti**, **smoke**, **hearts**, **emote**, and **wash** stay top-level: those add buttons grey out inside a group. Image, spin, gif, video, and audio can exist with no file yet: the row dims, Media says **Pick a file**, and Fire / Update stay grey until you pick or drop a file. Rename the **Label** in **Slot** and a top-level link changes; the old one stops working. The **Id** is not typed. **Color** is in **Slot**. **Color** is eight swatches for the box outline, handles, and name — not the type fill, and not what OBS draws. Properties is collapsible sections: **Slot**, then **Text** / **Theme** / **Media** / **Spin** / **Wash** for the kind, then **Font** (text), **Motion**, and **Transform** (Left, Top, Width, Height). **Text** and **Theme** start open. **Font**, **Motion**, and **Transform** start closed. The layer list is the stack: the top row draws in front. **Find** above that list hides a row whose label and id do not contain the text. A group stays when a member matches. Clear the field and the list is back. A row does not drag while Find has text. The plot stays. A hidden row can stay selected, and Fire, Update, and Stop stay on it. This window only. Numbers are canvas pixels, or pixels inside the group for a member. Drag the box to move it. Snap locks the moving edges and the slot center, so a side handle can center the box. Snap and the grid (thirds, fifths, center, safe area) are only in Composer.
 
 The eye turns a slot on or off. Off hides it here and it will not show when fired. A group eye hides every member. An off member is skipped when the group fires. The row stays in the list, dimmed.
 
@@ -42,6 +42,7 @@ Each slot is one kind, chosen when you add it. The panel only shows the controls
 | --- | --- |
 | **text** | The words (click **Text** for the big editor) and optional **YouTube URL or ID**. **Opacity** (how solid, 0–100; full when unset). **Theme** (see [Themes](themes.md)): the plate, plus **Primary** and **Accent** when the theme is not Plain (empty uses the theme). **Font**: each name in that face, Size (pt, the max), Weight (Regular / Semibold / Bold), Fill, Stroke, and Shadow (color wheel, HEX, **Save**, and **Cancel**), Stroke w, Shadow w (`0` is no slot shadow), Align, V align, Fit (long names shrink into the box; **ticker** fills the height and scrolls). The color pop stays open until **Save** or **Cancel**. |
 | **image** / **gif** | A file (pick or drop) under **Media**, **Fit** (**Contain** keeps the whole picture in the box; **Cover** fills the box and crops), and **Opacity** |
+| **spin** | A picture under **Media** (png, jpg, jpeg, webp). Then **Spin**: **Thickness**, **Spin** (**Spin Y** / **Spin X** / **Tumble** / **Still**), and **Speed**. A new spin starts with **Duration** blank and stays until Stop. |
 | **video** / **audio** | A file (pick or drop), Playback, and Volume under **Media**. Video also has **Fit** (**Contain** / **Cover**) and **Opacity** |
 | **group** | A box made with **Group** on Layers. Members are the rows you drag into it. |
 | **smoke** | **Palette**, Density, Size, Width, Turbulence, Lifetime, and Playback. Palette opens the color pop: wheel, HEX, **Save**, and **Cancel**. The half-circle is the origin. Puffs grow from that point and are not clipped to a box. |
@@ -73,7 +74,7 @@ A number in **Duration** is a timed popup. Leave the field **blank**, or **0**, 
 
 | Kind | Duration blank, **once** | Duration blank, **loop** |
 | --- | --- | --- |
-| text, image | Banner until Stop | Same |
+| text, image, spin | Banner until Stop | Same |
 | gif | Banner until Stop. The file still loops itself | Same |
 | video, audio | Until ended when the file ends | Banner until Stop |
 | wash | Always loop. Banner until Stop | Same |
@@ -84,7 +85,7 @@ A number in **Duration** is a timed popup. Leave the field **blank**, or **0**, 
 
 A banner is a BRB, a now-playing line, a logo that should sit there. Banners come back if the app restarts. Timed popups and slots that end on their own do not. **Stop all** clears banners too.
 
-New slots start at **5000** (five seconds) so Fire is a timed popup. Clear the field when you want a banner, or when you want once video, audio, particles, or emote to end on their own. A new wash starts with **Duration** blank and stays until Stop. New confetti, smoke, hearts, and emote start as 5-second sprays. Blank **Duration** is the one-shot on those kinds.
+New slots start at **5000** (five seconds) so Fire is a timed popup. Clear the field when you want a banner, or when you want once video, audio, particles, or emote to end on their own. A new wash or spin starts with **Duration** blank and stays until Stop. New confetti, smoke, hearts, and emote start as 5-second sprays. Blank **Duration** is the one-shot on those kinds.
 
 A video, audio, or gif file fills **Duration** with the file’s length. **Reset** on **Motion** puts fade and that length back, or 5000 for other kinds.
 
@@ -108,7 +109,7 @@ File menu **Help** still opens this page. **Hints** at the right of the canvas r
 | --- | --- | --- | --- |
 | Save | Ctrl+S | Layers. In the text editor it saves and stays | Writes the slot. |
 | Duplicate | Ctrl+D | Layers header, when that button is enabled | Copies this slot onto this overlay. |
-| Paste | Ctrl+V | Not in a field | Puts a picture from the clipboard on the selected image or gif, or adds an image slot. |
+| Paste | Ctrl+V | Not in a field | Puts a picture from the clipboard on the selected image, gif, or spin, or adds an image slot. |
 | Undo | Ctrl+Z | Not in a field. One layout step. A reload forgets it | Puts the last layout edit back. |
 | Redo | Ctrl+Y | Not in a field. One layout step | Applies that layout edit again. |
 | Trash | Delete | Layers header. Backspace does the same | Takes this slot off this overlay. |
@@ -122,7 +123,7 @@ File menu **Help** still opens this page. **Hints** at the right of the canvas r
 | Hide / Show | | The eye on the layer row | The eye: hides this slot on this overlay, or shows it. |
 | Lock | | The lock icon on the layer row | Holds this box. Drag, nudge, resize, and Trash skip it. |
 | Expand / Collapse | | The chevron on a group row | Folds or opens the group's members in the list. |
-| text, image, gif, video, audio, confetti, smoke, hearts, emote, wash | | Under the layer list | Adds a slot of that kind. |
+| text, image, spin, gif, video, audio, confetti, smoke, hearts, emote, wash | | Under the layer list | Adds a slot of that kind. |
 | Fire | | Layers footer | Puts this slot on stream. |
 | Update | | Layers footer | Changes the live slot without playing In again. |
 | Stop | | Layers footer | Takes this slot off stream. |
