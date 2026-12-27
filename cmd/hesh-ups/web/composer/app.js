@@ -151,6 +151,7 @@
   function kindIconName(kind) {
     if (kind === "group") return "stack-2";
     if (kind === "image") return "photo";
+    if (kind === "spin") return "rotate-3d";
     if (kind === "gif") return "gif";
     if (kind === "video") return "movie";
     if (kind === "audio") return "volume";
@@ -812,6 +813,46 @@
     });
   }
 
+  function stopSpin(el) {
+    if (!el || !el._spinStop) return;
+    el._spinStop();
+    el._spinStop = null;
+    el._spinURL = "";
+  }
+
+  function resetSpinTree(s) {
+    if (!s) return;
+    function one(slot) {
+      var box = boxes.querySelector('.box[data-id="' + slot.id + '"]');
+      if (box && box._spinStop && box._spinStop.resetPose) box._spinStop.resetPose();
+    }
+    one(s);
+    if (s.media_kind === "group") membersOf(s.id).forEach(one);
+  }
+
+  function startSpin(el, s, reset) {
+    if (!el || !s || !s.media_path || !window.heshSpin) return;
+    var fill = el.querySelector(":scope > .box-fill") || el;
+    var url = "/media/" + s.media_path;
+    if (el._spinStop && el._spinURL === url) {
+      if (reset && el._spinStop.resetPose) el._spinStop.resetPose();
+      if (el._spinStop.setLook) el._spinStop.setLook(s.look);
+      if (el._spinStop.setSize) el._spinStop.setSize(s.w, s.h);
+      return;
+    }
+    stopSpin(el);
+    el._spinURL = url;
+    el._spinStop = window.heshSpin.start({
+      host: fill,
+      url: url,
+      w: s.w,
+      h: s.h,
+      look: s.look,
+      key: s.id,
+      reset: !!reset,
+    });
+  }
+
   function startWash(popup) {
     var id = popup.getAttribute("data-wash");
     var panel = popup.querySelector(".wash-panel");
@@ -1329,7 +1370,7 @@
   }
 
   function fileKind(kind) {
-    return kind === "image" || kind === "gif" || kind === "video" || kind === "audio";
+    return kind === "image" || kind === "gif" || kind === "video" || kind === "audio" || kind === "spin";
   }
 
   function needsFile(s) {
@@ -1424,6 +1465,14 @@
   }
 
   function assignMedia(s, path, kind) {
+    if (s.media_kind === "spin") {
+      if (kind !== "image") {
+        fail("Wrong file");
+        return Promise.resolve();
+      }
+      s.media_path = path;
+      return saveSlot(s);
+    }
     s.media_path = path;
     s.media_kind = kind;
     if (s.parent_id || !fileDurationKind(kind)) return saveSlot(s);
@@ -1434,7 +1483,7 @@
   }
 
   function fileAccept(kind) {
-    if (kind === "image") return ".png,.jpg,.jpeg,.webp";
+    if (kind === "image" || kind === "spin") return ".png,.jpg,.jpeg,.webp";
     if (kind === "gif") return ".gif";
     if (kind === "video") return ".mp4,.webm";
     if (kind === "audio") return ".mp3,.wav,.ogg";
@@ -1557,14 +1606,14 @@
   function pastePicture(file) {
     if (!file) return;
     var s = slotById(sel);
-    var target = selectedIds().length < 2 && s && (s.media_kind === "image" || s.media_kind === "gif") ? s.id : "";
+    var target = selectedIds().length < 2 && s && (s.media_kind === "image" || s.media_kind === "gif" || s.media_kind === "spin") ? s.id : "";
     var nest = target ? null : addParent();
     var run = pasteQueue.then(function () {
       var ready = target ? Promise.resolve(target) : addSlot("image", nest);
       return ready.then(function (id) {
         if (!id) return;
         var cur = slotById(id);
-        if (!cur || !(cur.media_kind === "image" || cur.media_kind === "gif")) {
+        if (!cur || !(cur.media_kind === "image" || cur.media_kind === "gif" || cur.media_kind === "spin")) {
           if (!target) return dropFresh(id);
           return;
         }
@@ -1577,7 +1626,7 @@
           });
           return r.json().then(function (m) {
             var slot = slotById(id);
-            if (!m.path || !slot || !(slot.media_kind === "image" || slot.media_kind === "gif")) {
+            if (!m.path || !slot || !(slot.media_kind === "image" || slot.media_kind === "gif" || slot.media_kind === "spin")) {
               fail("Upload failed");
               if (!target) return dropFresh(id);
               return;
@@ -1731,6 +1780,8 @@
       if (kind === "hearts" || kind === "emote") return 64;
       return 10;
     }
+    if (id === "f-thickness") return 18;
+    if (id === "f-spin-speed") return 70;
     return null;
   }
 
@@ -2192,6 +2243,7 @@
   function fillBox(el, s) {
     stopThemes(el);
     stopWashes(el);
+    var keepSpin = s.media_kind === "spin" && s.media_path && el._spinStop && el._spinURL === "/media/" + s.media_path;
     var parent = s.parent_id ? slotById(s.parent_id) : null;
     var live = slotLive(s);
     var host = !!(sel && slotById(sel) && slotById(sel).parent_id === s.id);
@@ -2208,18 +2260,28 @@
     el.style.setProperty("--mark", markOf(s));
     el.removeAttribute("data-theme");
     el.removeAttribute("data-wash");
-    el.querySelectorAll(":scope > .box-fill, :scope > .chrome-tag, :scope > .chrome-name, :scope > .cannon").forEach(function (n) { n.remove(); });
+    el.querySelectorAll(":scope > .box-fill, :scope > .chrome-tag, :scope > .chrome-name, :scope > .cannon").forEach(function (n) {
+      if (keepSpin && n.classList.contains("box-fill")) return;
+      n.remove();
+    });
+    if (!keepSpin) stopSpin(el);
     var before = el.querySelector(".handle");
     function add(node) {
       if (before) el.insertBefore(node, before);
       else el.appendChild(node);
     }
-    if (filled && (s.media_kind === "image" || s.media_kind === "gif" || (s.media_kind === "video" && s.media_path) || s.media_kind === "text" || s.media_kind === "wash")) {
-      var fill = document.createElement("div");
+    if (filled && (s.media_kind === "image" || s.media_kind === "gif" || (s.media_kind === "video" && s.media_path) || s.media_kind === "text" || s.media_kind === "wash" || (s.media_kind === "spin" && s.media_path))) {
+      var fill = keepSpin ? el.querySelector(":scope > .box-fill") : document.createElement("div");
+      if (!fill) fill = document.createElement("div");
       fill.className = "box-fill";
       fill.style.width = s.w + "px";
       fill.style.height = s.h + "px";
-      if (s.media_kind === "image" || s.media_kind === "gif") {
+      if (s.media_kind === "spin") {
+        if (!keepSpin) add(fill);
+        startSpin(el, s, slotLive(s) && el.getAttribute("data-spin-live") !== "1");
+        if (slotLive(s)) el.setAttribute("data-spin-live", "1");
+        else el.removeAttribute("data-spin-live");
+      } else if (s.media_kind === "image" || s.media_kind === "gif") {
         var img = document.createElement("img");
         img.src = "/media/" + s.media_path;
         img.style.objectFit = (s.look && s.look.media_fit === "cover") ? "cover" : "contain";
@@ -2251,7 +2313,7 @@
         washPanel.className = "wash-panel";
         fill.appendChild(washPanel);
       }
-      add(fill);
+      if (s.media_kind !== "spin") add(fill);
       var op = s.look && s.look.opacity != null ? +s.look.opacity : 100;
       if (!(op >= 0)) op = 100;
       if (op > 100) op = 100;
@@ -3207,6 +3269,7 @@
     boxes.querySelectorAll(".box").forEach(function (el) {
       stopThemes(el);
       stopWashes(el);
+      stopSpin(el);
     });
     boxes.innerHTML = "";
     ordered.forEach(function (s) { addBox(s, boxes); });
@@ -3702,7 +3765,7 @@
         menuRow("f-fit", "Fit", '<option value="shrink">shrink</option><option value="wrap">wrap</option><option value="ellipsis">ellipsis</option><option value="ticker">ticker</option>') +
         '<p class="muted">Size is the max; ticker fills the box height and scrolls long lines</p>', false);
     }
-    if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio") {
+    if (kind === "image" || kind === "gif" || kind === "video" || kind === "audio" || kind === "spin") {
       var mediaInner = fileRow(kind, s.media_path) +
         menuRow("f-media", "Existing", "");
       if (kind === "video" || kind === "audio") {
@@ -3719,6 +3782,21 @@
         ], (s.look && s.look.media_fit) || "contain") + opacityRow(s);
       }
       html += inspSec("media", "Media", mediaInner, true);
+    }
+    if (kind === "spin") {
+      var slk = s.look || {};
+      var spinNow = slk.spin === "x" || slk.spin === "tumble" || slk.spin === "still" ? slk.spin : "y";
+      var thick = slk.thickness >= 4 && slk.thickness <= 55 ? slk.thickness : 18;
+      var spd = slk.spin_speed != null ? slk.spin_speed : 70;
+      html += inspSec("spin", "Spin",
+        sliderRow("f-thickness", "Thickness", thick, 4, 55) +
+        choiceRow("f-spin", "Spin", [
+          { value: "y", label: "Spin Y" },
+          { value: "x", label: "Spin X" },
+          { value: "tumble", label: "Tumble" },
+          { value: "still", label: "Still" },
+        ], spinNow) +
+        sliderRow("f-spin-speed", "Speed", spd, -240, 240), true);
     }
     if (kind === "confetti") {
       var ck = confettiLook(s.look);
@@ -3960,7 +4038,7 @@
         if (!selEl) return;
         selEl.innerHTML = '<option value="">(pick)</option>';
         (m.files || []).forEach(function (f) {
-          if (f.kind && f.kind !== kind) return;
+          if (f.kind && f.kind !== (kind === "spin" ? "image" : kind)) return;
           var o = document.createElement("option");
           o.value = f.path;
           o.dataset.kind = f.kind || "";
@@ -4106,6 +4184,17 @@
         if (lookHexOK(sw.value)) colors.push(sw.value.toLowerCase());
       }
       look.colors = colors.length ? colors : ck.colors;
+    }
+    if (s.media_kind === "spin") {
+      look.thickness = Math.min(55, Math.max(4, Math.round(+val("f-thickness", prev.thickness || 18)) || 18));
+      look.spin = val("f-spin", prev.spin || "y");
+      var spEl = document.getElementById("f-spin-speed");
+      if (spEl && String(spEl.value).trim() !== "") {
+        look.spin_speed = Math.min(240, Math.max(-240, Math.round(+spEl.value)));
+        if (!isFinite(look.spin_speed)) look.spin_speed = prev.spin_speed != null ? prev.spin_speed : 70;
+      } else {
+        look.spin_speed = prev.spin_speed != null ? prev.spin_speed : 70;
+      }
     }
     return look;
   }
@@ -4349,6 +4438,7 @@
         if (fs) {
           fs.visible = true;
           paintSlotTree(fs);
+          resetSpinTree(fs);
           if (fs.media_kind === "confetti") startConfettiPreview(fs);
           if (fs.media_kind === "smoke") startSmokePreview(fs);
           if (fs.media_kind === "hearts") startHeartsPreview(fs);
@@ -4568,6 +4658,7 @@
         id === "f-font" || id === "f-font-size" || id === "f-font-weight" || id === "f-stroke-w" || id === "f-shadow-w" || id === "f-align" || id === "f-v-align" || id === "f-fit" || id === "f-youtube" || id === "f-opacity" || id === "f-media-fit" ||
         id === "f-aim" || id === "f-spread" || id === "f-density" || id === "f-speed" || id === "f-size" ||
         id === "f-width" || id === "f-turbulence" || id === "f-lifetime" ||
+        id === "f-thickness" || id === "f-spin-speed" ||
         (id && id.indexOf("f-heart-") === 0)) {
       if (id && /^f-heart-\d+-(fill-\d+|stroke)$/.test(id)) {
         if (!lookHexOK(e.target.value)) return;
@@ -4597,7 +4688,8 @@
       "f-motion-out": 1, "f-motion-from": 1, "f-motion-to": 1, "f-motion-ms": 1,
       "f-primary": 1, "f-accent": 1, "f-aim": 1, "f-spread": 1, "f-density": 1, "f-speed": 1, "f-size": 1,
       "f-width": 1, "f-turbulence": 1, "f-lifetime": 1,
-      "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1, "f-media-fit": 1 };
+      "f-style": 1, "f-faces": 1, "f-linger": 1, "f-opacity": 1, "f-media-fit": 1,
+      "f-thickness": 1, "f-spin": 1, "f-spin-speed": 1 };
     if (!persistIds[field] && !(field && field.indexOf("f-heart-") === 0)) return;
     if (colorPopOpen() && field === iroTarget) return;
     if (colorPopOpen()) cancelColorPop();
@@ -5081,7 +5173,7 @@
         media_kind: kind, media_path: "",
         text_template: kind === "text" ? "New slot" : "",
         playback: kind === "wash" ? "loop" : "once",
-        duration_ms: kind === "wash" ? null : dur, volume: 100, enabled: true, parent_id: parentId,
+        duration_ms: kind === "wash" || kind === "spin" ? null : dur, volume: 100, enabled: true, parent_id: parentId,
         theme: kind === "text" ? "base" : kind === "wash" ? "drift" : "plain",
         look: { mark: nextMark() },
         collection_id: state.collection && state.collection.id,

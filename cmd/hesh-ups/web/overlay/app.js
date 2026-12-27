@@ -221,6 +221,7 @@
             nodes[id]._heartsStop = null;
           }
           stopWashes(nodes[id]);
+          stopSpin(nodes[id]);
           if (nodes[id].parentNode) nodes[id].parentNode.removeChild(nodes[id]);
           delete nodes[id];
           clearClock(id);
@@ -323,6 +324,43 @@
       Object.keys(fx).forEach(function (id) {
         if (fx[id] && fx[id].stop) fx[id].stop(p);
       });
+    });
+  }
+
+  function stopSpin(root) {
+    if (!root) return;
+    if (root._spinStop) {
+      root._spinStop();
+      root._spinStop = null;
+      root._spinURL = "";
+    }
+    if (!root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.children, function (child) {
+      if (child.classList && child.classList.contains("member")) stopSpin(child);
+    });
+  }
+
+  function startSpin(host, msg, reset) {
+    if (!host || !window.heshSpin) return;
+    var url = msg.media_url || "";
+    if (!url) return;
+    var w = msg.w || host.clientWidth || parseInt(host.style.width, 10) || 1;
+    var h = msg.h || host.clientHeight || parseInt(host.style.height, 10) || 1;
+    if (host._spinStop && host._spinURL === url && !reset) {
+      if (host._spinStop.setLook) host._spinStop.setLook(msg.look);
+      if (host._spinStop.setSize) host._spinStop.setSize(w, h);
+      return;
+    }
+    stopSpin(host);
+    host._spinURL = url;
+    host._spinStop = window.heshSpin.start({
+      host: host,
+      url: url,
+      w: w,
+      h: h,
+      look: msg.look,
+      key: msg.id || msg.slot || "",
+      reset: !!reset,
     });
   }
 
@@ -466,6 +504,10 @@
     if (on) {
       n._look = meta.look || n._look;
       applyMotion(n, n._look, "in");
+      if (meta.media_kind === "spin" && n._spinStop) {
+        if (n._spinStop.setLook) n._spinStop.setLook(n._look);
+        if (n._spinStop.setSize) n._spinStop.setSize(meta.w, meta.h);
+      }
       if (meta.media_kind === "video") {
         var vid = n.querySelector(":scope > video");
         if (vid) vid.style.opacity = solid(n._look);
@@ -476,6 +518,10 @@
           var m = slots[child.getAttribute("data-id")];
           if (!m) return;
           child.style.opacity = m.media_kind === "video" ? "1" : solid(m.look);
+          if (m.media_kind === "spin" && child._spinStop) {
+            if (child._spinStop.setLook) child._spinStop.setLook(m.look);
+            if (child._spinStop.setSize) child._spinStop.setSize(m.w, m.h);
+          }
           if (m.media_kind === "video") {
             var mv = child.querySelector("video");
             if (mv) mv.style.opacity = solid(m.look);
@@ -521,6 +567,10 @@
       img.src = (msg.media_url || "") + (msg.seq != null ? "?s=" + msg.seq : "");
       img.style.objectFit = mediaFit(msg.look);
       host.appendChild(img);
+      return;
+    }
+    if (kind === "spin") {
+      startSpin(host, msg, true);
       return;
     }
     if (kind === "video" || kind === "audio") {
@@ -827,6 +877,7 @@
     }
     stopThemes(n);
     stopWashes(n);
+    stopSpin(n);
     releaseMedia(n);
     n.innerHTML = "";
     n.removeAttribute("data-theme");
@@ -929,6 +980,18 @@
       fillKind(host, msg, ended);
       return;
     }
+    if (kind === "spin") {
+      var spinURL = msg.media_url || "";
+      if (host._spinStop && host._spinURL === spinURL) {
+        if (host._spinStop.setLook) host._spinStop.setLook(msg.look);
+        if (host._spinStop.setSize) host._spinStop.setSize(msg.w || host.clientWidth, msg.h || host.clientHeight);
+        return;
+      }
+      stopSpin(host);
+      host.innerHTML = "";
+      startSpin(host, msg, false);
+      return;
+    }
     if (kind === "video" || kind === "audio") {
       var el = host.querySelector(kind);
       var vol = (msg.volume != null ? msg.volume : 100) / 100;
@@ -1024,6 +1087,7 @@
       Array.prototype.slice.call(n.children).forEach(function (child) {
         var cid = child.getAttribute("data-id");
         if (cid && keep[cid]) return;
+        stopSpin(child);
         releaseMedia(child);
         child.remove();
       });
@@ -1080,6 +1144,7 @@
       if (hideGen[id] !== g || n.classList.contains("is-on")) return;
       n.style.willChange = "";
       stopThemes(n);
+      stopSpin(n);
       releaseMedia(n);
       n.innerHTML = "";
     }, wait);

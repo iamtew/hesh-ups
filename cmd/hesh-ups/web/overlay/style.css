@@ -97,6 +97,14 @@ html.is-preview[data-preview-bg="checkerboard_small"] body {
   object-fit: contain;
 }
 
+.slot canvas.spin-fx,
+.box-fill canvas.spin-fx {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
 .slot .member {
   position: absolute;
   overflow: hidden;
