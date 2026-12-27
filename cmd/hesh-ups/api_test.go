@@ -2522,7 +2522,7 @@ func TestWashSlot(t *testing.T) {
 	if !strings.Contains(js, `inspSec("wash", "Wash"`) || !strings.Contains(js, `menuRow("f-wash", "Wash"`) {
 		t.Fatal("Wash section")
 	}
-	if !strings.Contains(js, `kind === "wash" ? "drift"`) || !strings.Contains(js, `duration_ms: kind === "wash" ? null`) {
+	if !strings.Contains(js, `kind === "wash" ? "drift"`) || !strings.Contains(js, `duration_ms: kind === "wash" || kind === "spin" ? null`) {
 		t.Fatal("wash add defaults")
 	}
 	wipe := strings.Index(js, `boxes.innerHTML = ""`)
@@ -2599,6 +2599,128 @@ func TestWashSlot(t *testing.T) {
 	if theme != "drift" || playback != "loop" {
 		t.Fatal("import wash defaults", theme, playback)
 	}
+}
+
+func TestSpinSlot(t *testing.T) {
+	s, ts := testSrv(t)
+	res, b := doJSON(t, "PUT", ts+"/api/slots/block", map[string]any{
+		"id": "block", "label": "Block", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "spin", "media_path": "", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	var saved Slot
+	if json.Unmarshal(b, &saved) != nil || saved.MediaKind != "spin" || saved.MediaPath != "" ||
+		saved.Look.Thickness != 18 || saved.Look.Spin != "y" || saved.Look.SpinSpeed != 70 {
+		t.Fatal("spin save", string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/block", nil)
+	if res.StatusCode != 400 || !strings.Contains(string(b), "empty_slot") {
+		t.Fatal("empty spin fire", res.StatusCode, string(b))
+	}
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "logo.png"), png1x1, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "swap.png"), png1x1, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.mediaDir, "anim.gif"), []byte("GIF89a"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/block", map[string]any{
+		"id": "block", "label": "Block", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "spin", "media_path": "logo.png", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	if json.Unmarshal(b, &saved) != nil || saved.MediaPath != "logo.png" {
+		t.Fatal("spin path", string(b))
+	}
+	c := wsDial(t, ts)
+	readType(t, c, "config", 2*time.Second)
+	readType(t, c, "snapshot", 2*time.Second)
+	res, b = doJSON(t, "POST", ts+"/api/popup/block", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show := readType(t, c, "show", 2*time.Second)
+	if show["media_kind"] != "spin" || show["media_url"] != "/media/logo.png" {
+		t.Fatal(show)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/block?media=swap.png", nil)
+	if res.StatusCode != 200 {
+		t.Fatal("swap", res.StatusCode, string(b))
+	}
+	show = readType(t, c, "show", 2*time.Second)
+	if show["media_url"] != "/media/swap.png" {
+		t.Fatal(show)
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/block?media=anim.gif", nil)
+	if res.StatusCode != 400 || !strings.Contains(string(b), "bad_media") {
+		t.Fatal("gif on spin", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
+		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
+		"media_kind": "group", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/block", map[string]any{
+		"id": "block", "label": "Block", "x": 0, "y": 0, "w": 80, "h": 40, "z": 1,
+		"media_kind": "spin", "media_path": "logo.png", "playback": "once", "enabled": true, "parent_id": "box",
+	})
+	if res.StatusCode != 200 {
+		t.Fatal("spin in a group", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/block", map[string]any{
+		"id": "block", "label": "Block", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "spin", "media_path": "logo.png", "playback": "once", "enabled": true,
+		"look": map[string]any{"spin": "sideways"},
+	})
+	if res.StatusCode != 400 {
+		t.Fatal("unknown look spin", res.StatusCode, string(b))
+	}
+	html := mustRead(t, "web/composer/index.html")
+	if !strings.Contains(html, `data-add-kind="spin"`) || !strings.Contains(html, `aria-label="spin"`) || !strings.Contains(html, "A spinning block") {
+		t.Fatal("add spin")
+	}
+	js := mustRead(t, "web/composer/app.js")
+	if !strings.Contains(js, `inspSec("spin", "Spin"`) || !strings.Contains(js, `sliderRow("f-thickness", "Thickness"`) {
+		t.Fatal("Spin section")
+	}
+	if !strings.Contains(mustRead(t, "web/triggers/app.js"), `media_kind === "spin"`) || !strings.Contains(mustRead(t, "web/triggers/app.js"), `return "rotate-3d"`) {
+		t.Fatal("triggers spin icon")
+	}
+	if !strings.Contains(mustRead(t, "web/composer/icons.svg"), `id="tabler-rotate-3d"`) {
+		t.Fatal("spin icon")
+	}
+	if _, err := os.Stat("web/shared/vendor/three/LICENSE"); err != nil {
+		t.Fatal("three LICENSE", err)
+	}
+	ovHTML := mustRead(t, "web/overlay/index.html")
+	ovJS := mustRead(t, "web/overlay/app.js")
+	spinJS := mustRead(t, "web/shared/spin.js")
+	for _, src := range []string{ovHTML, ovJS, spinJS, html, js} {
+		if strings.Contains(src, "cdn.") || strings.Contains(src, "unpkg.com") || strings.Contains(src, "jsdelivr") || strings.Contains(src, "cdnjs") {
+			t.Fatal("CDN")
+		}
+	}
+	if !strings.Contains(ovHTML, `/shared/spin.js`) || strings.Contains(ovHTML, "three.module.js") {
+		t.Fatal("overlay loads spin.js, not Three up front")
+	}
+	gr, err := http.Get(ts + "/shared/vendor/three/three.module.js")
+	if err != nil || gr.StatusCode != 200 {
+		t.Fatal("three module", gr)
+	}
+	gr.Body.Close()
+	gr, err = http.Get(ts + "/shared/spin.js")
+	if err != nil || gr.StatusCode != 200 {
+		t.Fatal("spin.js", gr)
+	}
+	gr.Body.Close()
 }
 
 func TestHeartsSlot(t *testing.T) {
