@@ -2661,6 +2661,36 @@ func TestSpinSlot(t *testing.T) {
 	if res.StatusCode != 400 || !strings.Contains(string(b), "bad_media") {
 		t.Fatal("gif on spin", res.StatusCode, string(b))
 	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/block", map[string]any{
+		"id": "block", "label": "Block", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "spin", "media_path": "anim.gif", "playback": "once", "enabled": true,
+	})
+	if res.StatusCode != 400 || !strings.Contains(string(b), "bad_media") {
+		t.Fatal("put gif on spin", res.StatusCode, string(b))
+	}
+	res, b = doJSON(t, "PUT", ts+"/api/slots/block", map[string]any{
+		"id": "block", "label": "Block", "x": 40, "y": 50, "w": 300, "h": 160, "z": 1,
+		"media_kind": "spin", "media_path": "logo.png", "playback": "once", "enabled": true,
+		"look": map[string]any{"thickness": 18, "spin": "still", "spin_speed": 0},
+	})
+	if res.StatusCode != 200 {
+		t.Fatal("spin still", res.StatusCode, string(b))
+	}
+	if json.Unmarshal(b, &saved) != nil || saved.Look.Spin != "still" || saved.Look.SpinSpeed != 0 {
+		t.Fatal("spin_speed 0 save", string(b))
+	}
+	res, b = doJSON(t, "POST", ts+"/api/popup/block", nil)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode, string(b))
+	}
+	show = readType(t, c, "show", 2*time.Second)
+	look, _ := show["look"].(map[string]any)
+	if look == nil || look["spin"] != "still" {
+		t.Fatal("show still", show)
+	}
+	if sp, ok := look["spin_speed"].(float64); !ok || sp != 0 {
+		t.Fatal("show spin_speed 0", show["look"])
+	}
 	res, b = doJSON(t, "PUT", ts+"/api/slots/box", map[string]any{
 		"id": "box", "label": "Box", "x": 0, "y": 0, "w": 200, "h": 100, "z": 1,
 		"media_kind": "group", "playback": "once", "enabled": true,
@@ -2714,6 +2744,11 @@ func TestSpinSlot(t *testing.T) {
 	gr, err := http.Get(ts + "/shared/vendor/three/three.module.js")
 	if err != nil || gr.StatusCode != 200 {
 		t.Fatal("three module", gr)
+	}
+	gr.Body.Close()
+	gr, err = http.Get(ts + "/shared/vendor/three/three.core.js")
+	if err != nil || gr.StatusCode != 200 {
+		t.Fatal("three core", gr)
 	}
 	gr.Body.Close()
 	gr, err = http.Get(ts + "/shared/spin.js")

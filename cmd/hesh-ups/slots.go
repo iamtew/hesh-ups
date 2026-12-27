@@ -162,6 +162,15 @@ func fileKind(kind string) bool {
 	return false
 }
 
+// Spin takes a still from the image library. Empty is a draft.
+func spinPathOK(path string) bool {
+	if path == "" {
+		return true
+	}
+	kind, ok := mediaKindFromExt(path)
+	return ok && kind == "image"
+}
+
 func (s *Server) groupUnion(ctx context.Context, id string, vars map[string]string) ([]showMember, int, string, string) {
 	seen := map[string]bool{}
 	var members []showMember
@@ -171,6 +180,9 @@ func (s *Server) groupUnion(ctx context.Context, id string, vars map[string]stri
 				continue
 			}
 			if fileKind(c.MediaKind) && c.MediaPath == "" {
+				continue
+			}
+			if c.MediaKind == "spin" && !spinPathOK(c.MediaPath) {
 				continue
 			}
 			seen[c.ID] = true
@@ -195,6 +207,9 @@ func (s *Server) fire(id string, vars map[string]string, opt fireOpts) (text str
 	path, code, errKey, errMsg := s.fireMedia(sl, opt, sl.MediaPath)
 	if code != 200 {
 		return "", code, errKey, errMsg
+	}
+	if sl.MediaKind == "spin" && !spinPathOK(path) {
+		return "", 400, "bad_media", "bad media"
 	}
 	if fileKind(sl.MediaKind) && path == "" {
 		return "", 400, "empty_slot", "empty slot"
@@ -300,6 +315,9 @@ func (s *Server) update(id string, vars map[string]string, opt fireOpts) (text s
 	path, code, errKey, errMsg := s.fireMedia(sl, opt, lv.MediaPath)
 	if code != 200 {
 		return "", code, errKey, errMsg
+	}
+	if sl.MediaKind == "spin" && path != "" && !spinPathOK(path) {
+		return "", 400, "bad_media", "bad media"
 	}
 	vol := lv.Volume
 	if opt.Volume != nil {
@@ -678,6 +696,9 @@ func (s *Server) validSlot(sl Slot) (errKey, msg string) {
 		}
 	}
 	if sl.MediaKind == "spin" {
+		if !spinPathOK(sl.MediaPath) {
+			return "bad_media", "bad media"
+		}
 		sl.Look = spinLook(sl.Look)
 		if key, msg := validSpin(sl.Look); key != "" {
 			return key, msg
