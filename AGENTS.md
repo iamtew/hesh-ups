@@ -2,6 +2,8 @@
 
 Source of truth: [docs/SPEC.md](docs/SPEC.md) (behavior) and [docs/LAYOUT.md](docs/LAYOUT.md) (where files live). Do not invent a second product. Session notes that are not product yet go in [HANDOFF.md](HANDOFF.md).
 
+Read `HANDOFF.md` at the start of a session. Close each unit in that file: off **Open** when that list exists, top index matches when that file has an index, **Landed**, and a live-check line when the item named one. Mark **Live-checked** only after Meat Bag says the check passed. When Meat Bag asks for the open list, and again before the next item, pause on any unconfirmed live check. Rule: [`.cursor/rules/handoff.mdc`](.cursor/rules/handoff.mdc).
+
 The operator is a Meat Bag. Clankers test and develop. Ship a normal Windows tray app (established patterns for that class). Do not leak Clanker computers into the product. Judge the whole desk (install, start, tray, pages, OBS, URLs, quit, data), not the line you edited. `.cursor/rules/meat-bag.mdc`.
 
 Work on `master`. Do not open a PR or a side branch unless asked.
